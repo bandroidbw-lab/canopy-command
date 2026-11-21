@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block body %}
+  <div class="d6-pinned-sb">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+      <strong>D6 ADMIN SCOREBOARD (PINNED)</strong>
+      <a class="btn btn-sm" style="background:#334155;color:#fff;border-color:#475569;" href="{{ url_for('logout') }}">Sign Out</a>
+    </div>
+    <div class="sb-grid">
+      <div class="sb-item"><div class="sb-label">Pilot Tenants</div><div class="sb-val">{{ sb.pilot_count }}</div></div>
+      <div class="sb-item"><div class="sb-label">Member Tenants</div><div class="sb-val">{{ sb.member_count }}</div></div>
+      <div class="sb-item"><div class="sb-label">Leads Run</div><div class="sb-val">{{ sb.leads_run }}</div></div>
+      <div class="sb-item"><div class="sb-label">Ad Hocs</div><div class="sb-val">{{ sb.ad_hocs }}</div></div>
+      <div class="sb-item"><div class="sb-label">Appointments Set</div><div class="sb-val">{{ sb.appointments_set }}</div></div>
+      <div class="sb-item"><div class="sb-label">Callbacks</div><div class="sb-val">{{ sb.callbacks }}</div></div>
+      <div class="sb-item"><div class="sb-label">Missed Texts</div><div class="sb-val">{{ sb.missed_texts }}</div></div>
+      <div class="sb-item"><div class="sb-label">Revenue</div><div class="sb-val">${{ "%.0f"|format(sb.revenue) }}</div></div>
+    </div>
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">D6 Admin Console</div>
+      <nav class="nav-list">
+        <a href="{{ url_for('d6_switchboard') }}" class="{% if active_nav == 'switchboard' %}active{% endif %}">Switchboard</a>
+        <a href="{{ url_for('d6_broadcaster') }}" class="{% if active_nav == 'broadcaster' %}active{% endif %}">Broadcaster</a>
+        <a href="{{ url_for('d6_tenants') }}" class="{% if active_nav == 'tenants' %}active{% endif %}">Tenants</a>
+        <a href="{{ url_for('d6_global_reports') }}" class="{% if active_nav == 'global_reports' %}active{% endif %}">Global Reporting</a>
+        <a href="{{ url_for('publications_page') }}" class="{% if active_nav == 'publications' %}active{% endif %}">Publications</a>
+      </nav>
+    </aside>
+    <main class="main">
+      {% if flash_msg %}
+        <div class="flash">{{ flash_msg }}</div>
+      {% endif %}
+      <div class="card">
+        {% block d6_content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "d2_base.html" %}
+{% block d2_content %}
+  <h2 style="margin-top:0;">{{ tenant.short_name }} — D2 Home</h2>
+  <p style="color:var(--muted);">Pre-clustered zip routing active across <strong>{{ tenant.zips | join(', ') }}</strong> · Appt Spread: <strong>{{ tenant.appt_spread_hours }} hrs</strong> · Storm Radius: <strong>{{ tenant.storm_watch_radius_miles }} mi</strong>.</p>
+  <div class="metrics-grid">
+    <div class="metric"><div class="lbl">D3 Route Status</div><div class="val">{{ status_label }}</div></div>
+    <div class="metric"><div class="lbl">Drops Completed</div><div class="val">{{ completed_count }} / {{ total_stops }}</div></div>
+    <div class="metric"><div class="lbl">D5 Today's Appts</div><div class="val">{{ tenant.d5_state.appointments | length }}</div></div>
+    <div class="metric"><div class="lbl">Account Tier</div><div class="val">{{ tenant.tier }}</div></div>
+  </div>
+  <p>Use the <strong>Command Stack</strong> on the left to buy/pull pre-clustered zip leads, launch <strong>D3 Live View</strong>, work <strong>D5 Live View</strong>, download separate daily <strong>Reports</strong>, or manage <strong>Account</strong> settings.</p>
+{% endblock %}

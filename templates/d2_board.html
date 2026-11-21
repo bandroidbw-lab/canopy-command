@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}D2 Operator Board — {{ tenant.name }}{% endblock %}
+{% block content %}
+<div class="header-banner">
+    <div>
+        <h1 style="font-size:1.3rem; font-weight:800; color:var(--primary-color); margin:0;">
+            D2 Board: {{ tenant.name }}
+            {% if tenant.contact_name %}<span style="font-weight:600; color:var(--text-muted); font-size:0.98rem;"> &mdash; Contact: {{ tenant.contact_name }}</span>{% endif %}
+        </h1>
+        <p class="section-desc" style="margin:0.2rem 0 0 0;">Auto-logged in as D2 user <strong>{{ tenant.d2_username }}</strong> | Nested D3 & D5 access unlocked</p>
+    </div>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <a href="{{ url_for('manage_tenant_page', tenant_id=tenant.id) }}" class="btn-sm">&larr; Tenant Controls</a>
+        <a href="{{ url_for('switchboard_page') }}" class="btn-sm">Switchboard</a>
+    </div>
+</div>
+
+{% if action_msg %}
+<div style="background: var(--accent-soft); border: 1px solid var(--accent-color); color: var(--primary-color); padding: 0.85rem 1rem; border-radius: 8px; margin-bottom: 1.25rem; font-weight: 700;">
+    {{ action_msg }}
+</div>
+{% endif %}
+
+<div class="middle-grid">
+    <!-- D2 Hamburger Stack: Per-Lead Publication Packet Links to Gmail (NO SMS) -->
+    <div class="card">
+        <h2>D2 Hamburger Stack — Leads & Gmail Publication Packets</h2>
+        <p class="section-desc">Each lead links directly to Gmail (<strong>{{ canopy_gmail }}</strong>) with the D2 Letter and Hazard Printout (SMS text excluded).</p>
+
+        <form method="POST" style="display:grid; grid-template-columns: 1fr 1fr; gap:0.65rem; margin-bottom:1rem; background:var(--bg-surface-alt); padding:0.85rem; border-radius:8px; border:1px solid var(--border-color);">
+            <input type="hidden" name="sub_action" value="add_lead">
+            <input type="text" name="homeowner_name" required class="search-input" placeholder="Homeowner Name">
+            <input type="text" name="property_address" required class="search-input" placeholder="Property Address">
+            <input type="text" name="species_1" class="search-input" placeholder="Flag 1 Species (S Roofline)">
+            <input type="text" name="species_2" class="search-input" placeholder="Flag 2 Species (E Yard/Drv)">
+            <input type="text" name="species_3" class="search-input" placeholder="Flag 3 Reference Tree Species">
+            <button type="submit" class="btn-primary">Add Lead to D2 Stack</button>
+        </form>
+
+        {% if not lead_packets %}
+        <p class="section-desc" style="margin:0;">No leads in this D2 stack yet. Add a lead above to generate its Gmail publication packet button.</p>
+        {% else %}
+        <div class="queue-list">
+            {% for item in lead_packets %}
+            <div class="queue-row" style="cursor:default;">
+                <span class="queue-vital">
+                    <strong>{{ item.lead.homeowner_name }}</strong> &mdash; {{ item.lead.property_address }}
+                </span>
+                <a href="{{ item.gmail_url }}" target="_blank" rel="noopener" class="btn-primary" style="padding:0.42rem 0.85rem; font-size:0.82rem;">Open Packet in Gmail</a>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- D2 Account Area: Editable Username & Password -->
+    <div class="card">
+        <h2>D2 Account Settings & Login Credentials</h2>
+        <p class="section-desc">Operators can update their D2 username and password here; admin access remains auto-linked from the D2 button.</p>
+
+        <form method="POST" style="display:flex; flex-direction:column; gap:0.85rem;">
+            <input type="hidden" name="sub_action" value="update_credentials">
+            <div>
+                <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">D2 Username</label>
+                <input type="text" name="d2_username" required class="search-input" style="width:100%;" value="{{ tenant.d2_username }}">
+            </div>
+            <div>
+                <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">D2 Password</label>
+                <input type="text" name="d2_password" required class="search-input" style="width:100%;" value="{{ tenant.d2_password }}">
+            </div>
+            <button type="submit" class="btn-primary">Update D2 Credentials</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

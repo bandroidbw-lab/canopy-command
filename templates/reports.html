@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Global Reporting - Canopy Command{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>Global Executive Summary & Reports</h2>
+    <p class="section-desc">Active operators, canceled tenant records, and scheduled callbacks.</p>
+
+    <div class="metrics-grid">
+        <div class="metric-box">
+            <h3>{{ total_active }}</h3>
+            <p>Active Operators</p>
+        </div>
+        <div class="metric-box">
+            <h3>{{ total_canceled }}</h3>
+            <p>Canceled Tenants</p>
+        </div>
+        <div class="metric-box">
+            <h3>{{ pending_callbacks }}</h3>
+            <p>Pending Callbacks</p>
+        </div>
+    </div>
+
+    <h3 style="margin-top:1.5rem; font-size:1rem; color:var(--primary-color);">Canceled Tenant Archive</h3>
+    {% if canceled_archive %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Operator</th>
+                <th>Reason</th>
+                <th>Callback Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in canceled_archive %}
+            <tr>
+                <td>{{ c.name }}</td>
+                <td>{{ c.cancellation_reason }}</td>
+                <td>{{ c.callback_date or 'None Scheduled' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p class="section-desc" style="margin-top:0.5rem;">No canceled tenants recorded.</p>
+    {% endif %}
+</div>
+{% endblock %}

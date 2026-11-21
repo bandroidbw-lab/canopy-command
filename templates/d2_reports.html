@@ -1,0 +1,26 @@
+{% extends "d2_base.html" %}
+{% block d2_content %}
+  <h2 style="margin-top:0;">Daily Reports (Saved Separately by D3 &amp; D5)</h2>
+  <p style="color:var(--muted);">Download daily D3 or D5 reports to build callback lists and follow up using whatever calling method you choose. No global reports are shown here.</p>
+  <table>
+    <thead>
+      <tr><th>Date</th><th>Leads Run</th><th>Ad Hocs</th><th>Appointments Set</th><th>Callbacks</th><th>Missed Texts</th><th>Daily Downloads</th></tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><strong>{{ r.date }}</strong></td>
+        <td>{{ r.leads_run }}</td>
+        <td>{{ r.ad_hocs }}</td>
+        <td>{{ r.appointments_set }}</td>
+        <td>{{ r.callbacks }}</td>
+        <td>{{ r.missed_texts }}</td>
+        <td>
+          <a class="btn btn-sm" href="{{ url_for('d2_report_csv', stream='d3', day=r.date) }}">D3 CSV</a>
+          <a class="btn btn-sm" href="{{ url_for('d2_report_csv', stream='d5', day=r.date) }}">D5 CSV</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

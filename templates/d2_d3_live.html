@@ -1,0 +1,82 @@
+{% extends "d2_base.html" %}
+{% block d2_content %}
+  <h2 style="margin-top:0;">D3 Live View &amp; Route Control</h2>
+
+  {% if route.safety_alarm and not route.safety_alarm.acknowledged %}
+  <div style="background:#b42318;color:#fff;border-radius:10px;padding:14px;margin-bottom:16px;">
+    <strong>SAFETY ALARM ACTIVE ({{ route.safety_alarm.triggered_at }}):</strong>
+    Runner <strong>{{ route.safety_alarm.runner }}</strong> at <strong>Stop #{{ route.safety_alarm.stop_number }}</strong> —
+    {{ route.safety_alarm.address }} (Homeowner: {{ route.safety_alarm.homeowner }}, Dwell: {{ route.safety_alarm.dwell_time }}).
+    <form method="post" style="margin-top:8px;">
+      <input type="hidden" name="action" value="ack_alarm" />
+      <button type="submit" class="btn btn-sm">Acknowledge Safety Alert</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <div class="metrics-grid">
+    <div class="metric"><div class="lbl">Driving to Next Lead</div><div class="val">{{ fmt_duration(route.driving_to_next_sec) }}</div></div>
+    <div class="metric"><div class="lbl">Total Driving Time</div><div class="val">{{ fmt_duration(route.total_driving_sec) }}</div></div>
+    <div class="metric"><div class="lbl">Completed Drops</div><div class="val">{{ completed_count }} / {{ stops | length }}</div></div>
+    <div class="metric"><div class="lbl">Inferred Talk Time</div><div class="val">{{ fmt_duration(route.talk_time_sec) }}</div></div>
+  </div>
+
+  {% if long_dwell %}
+  <div style="background:#fff4e5;border:1px solid #e09132;color:#7a3e00;padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:0.86rem;">
+    <strong>Extended Dwell Flag:</strong> Current stop dwell exceeds learned drop baseline ({{ fmt_duration(route.baseline_talk_sec) }}). Check runner safety and ensure D3 is not crossing into tree estimates or unauthorized bids.
+  </div>
+  {% endif %}
+
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px;padding:12px;background:#faf8f4;border:1px solid var(--border);border-radius:10px;">
+    <form method="post" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <input type="hidden" name="action" value="pick_count" />
+      <label><strong>Zip:</strong></label>
+      <select name="zip_code">
+        {% for zc in zip_clusters.keys() %}
+          <option value="{{ zc }}" {% if route.zip == zc %}selected{% endif %}>{{ zc }}</option>
+        {% endfor %}
+      </select>
+      <label><strong>Leads Today:</strong></label>
+      <input type="number" name="lead_count" min="1" max="6" value="{{ route.requested_count }}" style="width:70px;" />
+      <button type="submit" class="btn btn-sm">Stage Count</button>
+    </form>
+
+    <form method="post">
+      <input type="hidden" name="action" value="start_route" />
+      <button type="submit" class="btn btn-primary btn-sm">Start Route</button>
+    </form>
+
+    <a class="btn btn-sm" href="{{ url_for('d2_d3_packet_pdf') }}">Download Combined Packet PDF (Stop #1..#{{ stops | length if stops else 1 }})</a>
+  </div>
+
+  {% if cur_stop %}
+  <div style="border: 3px solid {% if route.started %}#d92d20{% else %}#667085{% endif %}; border-radius: 12px; padding: 16px; background: #fff; margin-bottom: 16px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+      <span style="background:{% if route.started %}#d92d20{% else %}#475467{% endif %};color:#fff;padding:4px 10px;border-radius:999px;font-weight:800;font-size:0.82rem;">
+        {% if route.started %}ACTIVE STOP #{{ cur_stop.stop_number }} OF {{ stops | length }}{% else %}STANDBY STOP #{{ cur_stop.stop_number }} OF {{ stops | length }}{% endif %}
+      </span>
+      <span style="font-size:0.82rem;color:var(--muted);">Corridor: <strong>{{ cur_stop.corridor }}</strong> · Status: <strong>{% if cur_stop.completed %}Complete{% else %}Pending{% endif %}</strong></span>
+    </div>
+    <div style="font-size:1.05rem;font-weight:800;">{{ cur_stop.address }}</div>
+    <div style="font-size:0.88rem;color:var(--muted);margin:4px 0 10px;">Homeowner: {{ cur_stop.homeowner }} · Hazard: {{ cur_stop.hazard }} · Dwell: {{ fmt_duration(cur_stop.dwell_sec) }}</div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      <form method="post"><input type="hidden" name="action" value="nav_back" /><button type="submit" class="btn btn-sm">← Back</button></form>
+      <form method="post"><input type="hidden" name="action" value="nav_next" /><button type="submit" class="btn btn-sm">Next →</button></form>
+      <form method="post"><input type="hidden" name="action" value="complete_stop" /><button type="submit" class="btn btn-primary btn-sm">Complete</button></form>
+      <form method="post"><input type="hidden" name="action" value="simulate_talk_dwell" /><button type="submit" class="btn btn-sm">+2.5m Customer Dwell</button></form>
+      <form method="post"><input type="hidden" name="action" value="safety_alarm" /><button type="submit" class="btn btn-danger btn-sm">Safety Alarm</button></form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div style="padding:12px;background:#faf8f4;border:1px solid var(--border);border-radius:10px;">
+    <strong>Mid-Route D3 Runner Handoff</strong> (Current Runner: <strong>{{ route.runner_name }}</strong> | PIN: <code>{{ route.runner_pin }}</code>)
+    <form method="post" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;">
+      <input type="hidden" name="action" value="handoff_runner" />
+      <input type="text" name="new_runner" placeholder="Relief D3 Runner Name" required />
+      <input type="text" name="new_pin" value="7394" style="width:90px;" />
+      <button type="submit" class="btn btn-sm">Hand Off Active Route</button>
+    </form>
+  </div>
+{% endblock %}

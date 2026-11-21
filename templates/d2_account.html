@@ -1,0 +1,52 @@
+{% extends "d2_base.html" %}
+{% block d2_content %}
+  <h2 style="margin-top:0;">D2 Account Settings</h2>
+  <p style="color:var(--muted);">Core company vitals are locked to D6 Admin. You may add emails/phones, update Stripe payment card, change login password, set default appointment time spread (default 1.5 hrs), and set Storm Watch Radius.</p>
+
+  <div style="background:#faf8f4;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;font-size:0.88rem;">
+    <strong>Locked Vitals:</strong> {{ tenant.company_legal_name }} · {{ tenant.vitals_address }} · Tier: <strong>{{ tenant.tier }}</strong>
+  </div>
+
+  <form method="post" style="display:grid;gap:12px;max-width:640px;">
+    <input type="hidden" name="action" value="save_contacts_prefs" />
+    <div>
+      <label><strong>Current Emails:</strong> {{ tenant.emails | join(', ') }}</label><br/>
+      <input type="email" name="new_email" placeholder="Add another email address..." style="width:100%;margin-top:4px;" />
+    </div>
+    <div>
+      <label><strong>Current Phones:</strong> {{ tenant.phones | join(', ') }}</label><br/>
+      <input type="text" name="new_phone" placeholder="Add another phone number..." style="width:100%;margin-top:4px;" />
+    </div>
+    <div>
+      <label><strong>Stripe Card Last 4:</strong> •••• {{ tenant.stripe_card_last4 }}</label><br/>
+      <input type="text" name="stripe_last4" maxlength="4" placeholder="New 4 digits (e.g. 9010)" style="width:180px;margin-top:4px;" />
+    </div>
+    <div>
+      <label><strong>Update D2 Login Password</strong></label><br/>
+      <input type="password" name="new_password" placeholder="Leave blank to keep current password" style="width:100%;margin-top:4px;" />
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div>
+        <label><strong>Default Appointment Spread (Hours)</strong></label><br/>
+        <input type="number" step="0.5" min="0.5" max="6" name="appt_spread_hours" value="{{ tenant.appt_spread_hours }}" style="width:100%;margin-top:4px;" />
+      </div>
+      <div>
+        <label><strong>Storm Watch Radius (Miles)</strong></label><br/>
+        <input type="number" step="1" min="5" max="500" name="storm_watch_radius_miles" value="{{ tenant.storm_watch_radius_miles }}" style="width:100%;margin-top:4px;" />
+      </div>
+    </div>
+    <div><button type="submit" class="btn btn-primary">Save Account Changes</button></div>
+  </form>
+
+  {% if tenant.white_glove_accounting %}
+  <div style="margin-top:22px;padding:14px;background:#eef6f0;border:1px solid #86c79a;border-radius:10px;max-width:640px;">
+    <h3 style="margin:0 0 6px;">White-Glove Pre-Pay Window</h3>
+    <p style="margin:0 0 10px;font-size:0.88rem;">Current White-Glove Balance: <strong>${{ "%.2f"|format(tenant.white_glove_balance) }}</strong>. Pay ahead into your White-Glove account to stay ahead.</p>
+    <form method="post" style="display:flex;gap:8px;align-items:center;">
+      <input type="hidden" name="action" value="white_glove_prepay" />
+      <input type="number" name="prepay_amount" step="50" min="50" value="500" style="width:120px;" />
+      <button type="submit" class="btn btn-primary btn-sm">Pay Into White-Glove</button>
+    </form>
+  </div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "d6_base.html" %}
+{% block d6_content %}
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+    <div>
+      <h2 style="margin:0;">D6 Broadcaster</h2>
+      <p style="color:var(--muted);margin:4px 0 0;">Send territory or storm broadcasts. Primed callback lists save directly to the Switchboard.</p>
+    </div>
+    <a class="btn btn-sm" href="{{ url_for('d6_switchboard') }}">View Primed Callback Lists on Switchboard -></a>
+  </div>
+
+  <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#faf8f4;margin-bottom:18px;">
+    <h3 style="margin:0 0 8px;">Dispatch Broadcast</h3>
+    <form method="post" style="display:grid;gap:10px;">
+      <input type="hidden" name="action" value="send_broadcast" />
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;">Target Zip</label><br/>
+          <select name="broadcast_zip" style="width:100%;">
+            {% for zc, zinfo in zip_clusters.items() %}
+              <option value="{{ zc }}">Zip {{ zc }} - {{ zinfo.city }} ({{ zinfo.leads | length }} leads)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;">Channel</label><br/>
+          <select name="broadcast_channel" style="width:100%;">
+            <option value="SMS + Voice Alert">SMS + Voice Alert</option>
+            <option value="SMS Broadcast">SMS Broadcast</option>
+            <option value="Storm Priority Dispatch">Storm Priority Dispatch</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label style="font-size:0.78rem;font-weight:700;">Broadcast Message</label><br/>
+        <textarea name="broadcast_message" rows="3" style="width:100%;" placeholder="Enter broadcast message to territory or storm corridor..."></textarea>
+      </div>
+      <label style="font-size:0.84rem;font-weight:700;">
+        <input type="checkbox" name="auto_prime_callbacks" value="yes" checked />
+        Save primed callback list to Switchboard automatically
+      </label>
+      <div>
+        <button type="submit" class="btn btn-primary btn-sm">Send Broadcast</button>
+      </div>
+    </form>
+  </div>
+
+  <h3 style="margin:0 0 8px;">Broadcast History ({{ broadcast_log | length }})</h3>
+  <table>
+    <thead>
+      <tr><th>Broadcast ID</th><th>Time</th><th>Zip</th><th>Channel</th><th>Recipients</th><th>Message</th><th>Switchboard Callback List</th></tr>
+    </thead>
+    <tbody>
+      {% for b in broadcast_log %}
+      <tr>
+        <td><strong>{{ b.id }}</strong></td>
+        <td>{{ b.created_at }}</td>
+        <td>{{ b.target_zip }}</td>
+        <td>{{ b.channel }}</td>
+        <td>{{ b.recipients_est }}</td>
+        <td>{{ b.message }}</td>
+        <td>
+          {% if b.callbacks_primed %}
+            <a class="badge badge-green" href="{{ url_for('d6_switchboard') }}">Saved on Switchboard</a>
+          {% else %}
+            <span class="badge">Not Primed</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

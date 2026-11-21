@@ -1,0 +1,99 @@
+{% extends "d6_base.html" %}
+{% block d6_content %}
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+    <div>
+      <h2 style="margin:0;">D6 Tenant Directory & Provisioning</h2>
+      <p style="color:var(--muted);margin:4px 0 0;">Manage Pilot/Member tiers, White-Glove pre-pay balances, and create new D2 tenants.</p>
+    </div>
+    <form method="get" action="{{ url_for('d6_tenants') }}" style="display:flex;gap:6px;align-items:center;">
+      <input type="text" name="q" value="{{ search_q }}" placeholder="Filter tenants..." />
+      <button type="submit" class="btn btn-sm">Filter</button>
+    </form>
+  </div>
+
+  <div id="new-tenant" style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#faf8f4;margin-bottom:18px;">
+    <h3 style="margin:0 0 8px;">Create New D2 Tenant</h3>
+    <form method="post" style="display:grid;gap:10px;">
+      <input type="hidden" name="action" value="create_tenant" />
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+        <div>
+          <label style="font-size:0.76rem;font-weight:700;">Short Name</label><br/>
+          <input type="text" name="short_name" placeholder="e.g. San Luis Tree" style="width:100%;" required />
+        </div>
+        <div>
+          <label style="font-size:0.76rem;font-weight:700;">Legal Company Name</label><br/>
+          <input type="text" name="company_legal_name" placeholder="San Luis Tree & Mitigation LLC" style="width:100%;" />
+        </div>
+        <div>
+          <label style="font-size:0.76rem;font-weight:700;">Username</label><br/>
+          <input type="text" name="username" placeholder="sanluis" style="width:100%;" required />
+        </div>
+        <div>
+          <label style="font-size:0.76rem;font-weight:700;">Password</label><br/>
+          <input type="text" name="password" value="d2pass" style="width:100%;" required />
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+        <div>
+          <label style="font-size:0.76rem;font-weight:700;">Base Address</label><br/>
+          <input type="text" name="vitals_address" value="4962 Stoner Rd, Blanca, CO 81123" style="width:100%;" />
+        </div>
+        <div>
+          <label style="font-size:0.76rem;font-weight:700;">Assigned Zips (comma-separated)</label><br/>
+          <input type="text" name="zips" value="81101, 81123" style="width:100%;" />
+        </div>
+        <div>
+          <label style="font-size:0.76rem;font-weight:700;">Tier</label><br/>
+          <select name="tier" style="width:100%;">
+            <option value="Pilot">Pilot</option>
+            <option value="Member">Member</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:0.76rem;font-weight:700;">Initial White-Glove Pre-Pay ($)</label><br/>
+          <input type="number" step="0.01" name="wg_initial_balance" value="0" style="width:100%;" />
+        </div>
+      </div>
+      <label style="font-size:0.84rem;font-weight:700;">
+        <input type="checkbox" name="white_glove_accounting" value="yes" />
+        Enable White-Glove Accounting for this tenant
+      </label>
+      <div>
+        <button type="submit" class="btn btn-primary btn-sm">Create Tenant</button>
+      </div>
+    </form>
+  </div>
+
+  <h3 style="margin:0 0 10px;">Existing Tenants ({{ tenants | length }})</h3>
+  <div style="display:grid;gap:12px;">
+    {% for tid, t in tenants.items() %}
+    <div style="border:2px solid {% if focus_tid == tid %}var(--accent){% else %}var(--border){% endif %};border-radius:10px;padding:14px;background:#fff;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div>
+          <strong style="font-size:1rem;">{{ t.short_name }}</strong> — <span style="color:var(--muted);">{{ t.company_legal_name }}</span>
+          <div style="font-size:0.8rem;color:var(--muted);">Login: <code>{{ t.username }}</code> / <code>{{ t.password }}</code> · Zips: {{ t.zips | join(', ') }} · Base: {{ t.vitals_address }}</div>
+        </div>
+        <span class="badge {% if t.tier == 'Member' %}badge-green{% else %}badge-amber{% endif %}">{{ t.tier }}</span>
+      </div>
+      <form method="post" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+        <input type="hidden" name="action" value="update_tenant" />
+        <input type="hidden" name="tenant_id" value="{{ tid }}" />
+        <label style="font-size:0.82rem;font-weight:700;">Tier:
+          <select name="tier">
+            <option value="Pilot" {% if t.tier == 'Pilot' %}selected{% endif %}>Pilot</option>
+            <option value="Member" {% if t.tier == 'Member' %}selected{% endif %}>Member</option>
+          </select>
+        </label>
+        <label style="font-size:0.82rem;font-weight:700;">
+          <input type="checkbox" name="white_glove_accounting" value="yes" {% if t.white_glove_accounting %}checked{% endif %} />
+          White-Glove Accounting (Bal: ${{ "%.2f"|format(t.white_glove_balance) }})
+        </label>
+        <label style="font-size:0.82rem;font-weight:700;">Add Credit ($):
+          <input type="number" step="0.01" name="wg_deposit" value="0" style="width:95px;" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+{% endblock %}

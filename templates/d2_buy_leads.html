@@ -1,0 +1,47 @@
+{% extends "d2_base.html" %}
+{% block d2_content %}
+  <h2 style="margin-top:0;">Buy &amp; Stage Pre-Clustered Leads</h2>
+  <p style="color:var(--muted);">Buying all available leads at once optimizes corridor clustering and lowers per-stop drive/fuel cost. Unworked leads roll over without expiring.</p>
+
+  {% if tenant.tier == 'Member' and not tenant.as_is_agreed %}
+  <div style="background:#fff7ed;border:2px solid #ea580c;border-radius:10px;padding:14px;margin-bottom:16px;">
+    <h3 style="margin:0 0 6px;color:#9a3412;">First-Time Member Acknowledgment: Leads Sold As-Is</h3>
+    <p style="margin:0 0 10px;font-size:0.88rem;">All territory leads are sold <strong>AS-IS</strong> with no guarantee of homeowner availability, tree-work conversion, or property condition. Accept once to unlock Member lead purchases.</p>
+    <form method="post">
+      <input type="hidden" name="action" value="accept_as_is" />
+      <button type="submit" class="btn btn-primary">I Agree — Leads Sold As-Is</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if tenant.tier == 'Pilot' %}
+  <div style="background:#eef6f0;border:1px solid #86c79a;border-radius:10px;padding:12px;margin-bottom:16px;font-size:0.88rem;">
+    <strong>Pilot Account Mode:</strong> You can test pre-clustered route staging here; full paid Member territory lead bundles and D3 paid routes unlock upon Member upgrade.
+  </div>
+  {% endif %}
+
+  <table>
+    <thead>
+      <tr><th>Zip</th><th>Area</th><th>Pre-Clustered Corridor</th><th>Available</th><th>Est. MPG</th><th>Batch Action</th></tr>
+    </thead>
+    <tbody>
+      {% for zs in zip_summaries %}
+      <tr>
+        <td><strong>{{ zs.zip }}</strong></td>
+        <td>{{ zs.city }}</td>
+        <td>{{ zs.cluster_name }}</td>
+        <td>{{ zs.count }} leads</td>
+        <td>{{ zs.est_mpg }} MPG</td>
+        <td>
+          <form method="post" style="display:flex;gap:6px;align-items:center;">
+            <input type="hidden" name="action" value="stage_batch" />
+            <input type="hidden" name="zip_code" value="{{ zs.zip }}" />
+            <input type="number" name="qty" min="1" max="{{ zs.count }}" value="{{ zs.count }}" style="width:68px;" />
+            <button type="submit" class="btn btn-primary btn-sm">Stage Batch</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

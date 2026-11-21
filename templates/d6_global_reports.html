@@ -1,0 +1,52 @@
+{% extends "d6_base.html" %}
+{% block d6_content %}
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+    <div>
+      <h2 style="margin:0;">D6 Global Reporting</h2>
+      <p style="color:var(--muted);margin:4px 0 0;">Cross-tenant production, appointments, callbacks, missed texts, and revenue by date range.</p>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <a class="btn btn-sm {% if preset == 'last_week' %}btn-primary{% endif %}" href="{{ url_for('d6_global_reports', preset='last_week', q=search_q) }}">Last 7d</a>
+      <a class="btn btn-sm {% if preset == '30d' %}btn-primary{% endif %}" href="{{ url_for('d6_global_reports', preset='30d', q=search_q) }}">30d</a>
+      <a class="btn btn-sm {% if preset == '60d' %}btn-primary{% endif %}" href="{{ url_for('d6_global_reports', preset='60d', q=search_q) }}">60d</a>
+      <a class="btn btn-sm {% if preset == '90d' %}btn-primary{% endif %}" href="{{ url_for('d6_global_reports', preset='90d', q=search_q) }}">90d</a>
+    </div>
+  </div>
+
+  <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px;">
+    <input type="text" name="q" value="{{ search_q }}" placeholder="Tenant or zip..." />
+    <input type="date" name="start_date" value="{{ start_dt }}" />
+    <input type="date" name="end_date" value="{{ end_dt }}" />
+    <button type="submit" class="btn btn-primary btn-sm">Apply Range</button>
+  </form>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px;">
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">LEADS RUN</div><strong style="font-size:1.2rem;">{{ agg.leads_run }}</strong></div>
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">AD HOCS</div><strong style="font-size:1.2rem;">{{ agg.ad_hocs }}</strong></div>
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">APPOINTMENTS</div><strong style="font-size:1.2rem;">{{ agg.appointments_set }}</strong></div>
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">CALLBACKS</div><strong style="font-size:1.2rem;">{{ agg.callbacks }}</strong></div>
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">MISSED TEXTS</div><strong style="font-size:1.2rem;">{{ agg.missed_texts }}</strong></div>
+    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">REVENUE</div><strong style="font-size:1.2rem;">${{ "%.2f"|format(agg.revenue) }}</strong></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Tenant</th><th>Tier</th><th>Zips</th><th>Leads Run</th><th>Ad Hocs</th><th>Appointments</th><th>Callbacks</th><th>Missed Texts</th><th>Revenue</th></tr>
+    </thead>
+    <tbody>
+      {% for item in matched_tenants %}
+      <tr>
+        <td><strong>{{ item.tenant.short_name }}</strong></td>
+        <td>{{ item.tenant.tier }}</td>
+        <td>{{ item.tenant.zips | join(', ') }}</td>
+        <td>{{ item.totals.leads_run }}</td>
+        <td>{{ item.totals.ad_hocs }}</td>
+        <td>{{ item.totals.appointments_set }}</td>
+        <td>{{ item.totals.callbacks }}</td>
+        <td>{{ item.totals.missed_texts }}</td>
+        <td>${{ "%.2f"|format(item.totals.revenue) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

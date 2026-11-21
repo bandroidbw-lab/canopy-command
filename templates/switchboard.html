@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Switchboard - Canopy Command{% endblock %}
+{% block content %}
+<section class="totals-grid" aria-label="Scoreboard">
+    <div class="total-box">
+        <div class="label">PIL</div>
+        <div class="value">{{ total_pilots }}</div>
+        <div class="sub">TOT PIL</div>
+    </div>
+    <div class="total-box">
+        <div class="label">ACT MEM</div>
+        <div class="value">{{ active_members_total }}</div>
+        <div class="sub">PIL {{ pilot_members_count }} | NON {{ non_pilot_members_count }}</div>
+    </div>
+    <div class="total-box">
+        <div class="label">LDS PUR</div>
+        <div class="value">{{ total_leads_purchased }}</div>
+        <div class="sub">TOT LDS</div>
+    </div>
+    <div class="total-box">
+        <div class="label">MNY TDY</div>
+        <div class="value">${{ "%.2f"|format(actual_money_today) }}</div>
+        <div class="sub">SET TDY | OPN $25-$30</div>
+    </div>
+</section>
+
+<header class="header-banner">
+    <div>
+        <h1 style="font-size: 1.35rem; font-weight: 800; color: var(--primary-color);">OPS SWB</h1>
+        <p style="font-size: 0.86rem; color: var(--text-muted); margin-top: 0.2rem;">QRY | CXL | BDC AI</p>
+    </div>
+    <div class="search-action-bar">
+        <input type="text" id="globalSearch" onkeyup="filterQueues()" placeholder="Search name, address, or phone..." class="search-input" style="width: 240px;">
+        <a href="{{ url_for('create_tenant') }}" class="btn-primary">+ New Tenant</a>
+    </div>
+</header>
+
+<div class="middle-grid">
+    <section class="card" style="margin-bottom: 0;">
+        <h2>ACT & CBK QRY</h2>
+        <p class="section-desc">PAD | PIL | WGL — NAM / ADR / PHN</p>
+        <ul class="queue-list" id="activeQueueList">
+            {% for item in usage_sorted_queues %}
+            <li>
+                <a href="{{ url_for('manage_tenant_page', tenant_id=item.id) }}" class="queue-row">
+                    <span class="queue-vital">
+                        <strong>{{ item.name }}</strong> &mdash; {{ item.address }} &mdash; {{ item.phone }}
+                    </span>
+                    <span class="queue-meta">{{ item.tier_tag }} | {{ item.usage_count }} USG</span>
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="card" style="margin-bottom: 0;">
+        <h2>CXL FIL</h2>
+        <p class="section-desc">EX D2 — NAM / ADR / PHN</p>
+        <ul class="queue-list" id="cancellationQueueList">
+            {% if cancellation_files %}
+                {% for c in cancellation_files %}
+                <li>
+                    <a href="{{ url_for('manage_tenant_page', tenant_id=c.id) }}" class="queue-row">
+                        <span class="queue-vital">
+                            <strong>{{ c.name }}</strong> &mdash; {{ c.address }} &mdash; {{ c.phone }}
+                        </span>
+                        <span class="queue-meta">CXL</span>
+                    </a>
+                </li>
+                {% endfor %}
+            {% else %}
+                <li class="queue-row" style="cursor: default;">
+                    <span class="queue-vital" style="color: var(--text-muted);">NON CXL</span>
+                </li>
+            {% endif %}
+        </ul>
+    </section>
+</div>
+
+<section class="card" style="margin-bottom: 0;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.5rem;">
+        <div>
+            <h2 style="margin-bottom:0.15rem;">BDC AI</h2>
+            <p class="section-desc" style="margin-bottom:0;">BCH | TXT | PUB</p>
+        </div>
+        <select id="broadcasterBatchSelect" class="search-input" style="width: 240px;">
+            {% for batch in broadcaster_files %}
+            <option value="{{ batch.file_id }}">{{ batch.file_id }} (Zip {{ batch.zip }} - {{ batch.records_count }} recs)</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div style="display:flex; gap:0.75rem; margin-bottom:0.75rem; flex-wrap:wrap;">
+        <input type="text" id="broadcasterAiPrompt" class="search-input" style="flex: 1; min-width: 240px;" placeholder="Instruction for Broadcaster AI...">
+        <button type="button" class="btn-primary" onclick="runBroadcasterAi()">Generate with AI</button>
+        <button type="button" class="btn-sm" onclick="saveBroadcasterSms()">Save to SMS Template</button>
+    </div>
+
+    <textarea id="broadcasterAiOutput" class="code-textarea" rows="4">Hi {{ homeowner_name }}, this is with {{ d2_business_name }}. We completed a preliminary tree canopy review in {{ zip_code }} and wanted to share a quick note on {{ appointment_date }} at {{ appointment_time }}.</textarea>
+    <div id="broadcasterAiStatus" style="margin-top:0.5rem; font-size:0.85rem; font-weight:600; color:var(--primary-color);"></div>
+</section>
+
+<script>
+function filterQueues() {
+    const q = document.getElementById('globalSearch').value.toLowerCase();
+    document.querySelectorAll('.queue-list li').forEach(li => {
+        li.style.display = li.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+
+async function runBroadcasterAi() {
+    const instruction = document.getElementById('broadcasterAiPrompt').value || 'Make it concise and friendly';
+    const current_draft = document.getElementById('broadcasterAiOutput').value;
+    const statusEl = document.getElementById('broadcasterAiStatus');
+    statusEl.textContent = 'Generating draft...';
+    const res = await fetch('/d6/publications/ai-compose', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ target: 'sms', instruction, current_draft })
+    });
+    if (res.ok) {
+        const data = await res.json();
+        document.getElementById('broadcasterAiOutput').value = data.draft;
+        statusEl.textContent = 'Updated via ' + data.engine;
+    }
+}
+
+async function saveBroadcasterSms() {
+    const body = document.getElementById('broadcasterAiOutput').value;
+    const statusEl = document.getElementById('broadcasterAiStatus');
+    const res = await fetch('/d6/publications/update', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ id: 'sms', body })
+    });
+    if (res.ok) {
+        statusEl.textContent = 'Saved to live SMS publication template.';
+    }
+}
+</script>
+{% endblock %}

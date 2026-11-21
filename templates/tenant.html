@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}{% if is_new %}Onboard New Tenant{% else %}Manage {{ tenant.name }}{% endif %} - Canopy Command{% endblock %}
+{% block content %}
+<div class="header-banner">
+    <div>
+        <h1 style="font-size:1.3rem; font-weight:800; color:var(--primary-color); margin:0;">
+            {% if is_new %}New Tenant{% else %}{{ tenant.name }}{% if tenant.contact_name %} <span style="font-weight:600; color:var(--text-muted); font-size:1rem;">({{ tenant.contact_name }})</span>{% endif %}{% endif %}
+        </h1>
+    </div>
+    <a href="{{ url_for('switchboard_page') }}" class="btn-sm">&larr; Back to Switchboard</a>
+</div>
+
+{% if saved or action_msg %}
+<div style="background: var(--accent-soft); border: 1px solid var(--accent-color); color: var(--primary-color); padding: 0.85rem 1rem; border-radius: 8px; margin-bottom: 1.25rem; font-weight: 700;">
+    {{ action_msg if action_msg else 'Tenant settings saved.' }}
+</div>
+{% endif %}
+
+<div class="tenant-layout-grid">
+    <!-- Left / Main Working Column -->
+    <div>
+        <form method="POST" id="tenantMainForm">
+            <input type="hidden" name="action_type" value="save">
+
+            <!-- Block 1: Vitals + Auto-Dialer Controls -->
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+                    <h2 style="margin-bottom:0;">Vitals</h2>
+                    {% if callback_list_loaded %}
+                    <div id="dialerControls" style="display:flex; gap:0.45rem; align-items:center; flex-wrap:wrap;">
+                        <button type="button" class="btn-primary" onclick="setDialerState('RUNNING')">Start Dialer</button>
+                        <button type="button" class="btn-sm" onclick="setDialerState('PAUSED')">Pause</button>
+                        <button type="button" class="btn-sm" onclick="setDialerState('STOPPED')">Stop</button>
+                        <span id="dialerStatusBadge" class="badge badge-success">READY</span>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.85rem;">
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Business Name</label>
+                        <input type="text" name="name" required class="search-input" style="width:100%;" value="{{ tenant.name if tenant else '' }}" placeholder="Legal or DBA Business Name">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Contact Name</label>
+                        <input type="text" name="contact_name" required class="search-input" style="width:100%;" value="{{ tenant.contact_name if tenant else '' }}" placeholder="Operator / Owner Full Name">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Phone</label>
+                        <input type="text" name="phone" class="search-input" style="width:100%;" value="{{ tenant.phone if tenant else '' }}" placeholder="(719) 000-0000">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Email (For Gmail Lead Packets)</label>
+                        <input type="email" name="email" class="search-input" style="width:100%;" value="{{ tenant.email if tenant else '' }}" placeholder="operator@example.com">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Address</label>
+                        <input type="text" name="address" required class="search-input" style="width:100%;" value="{{ tenant.address if tenant else '' }}" placeholder="Street, City, State">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Region</label>
+                        <input type="text" name="region" class="search-input" style="width:100%;" value="{{ tenant.region if tenant else '' }}" placeholder="Service Corridor / County">
+                    </div>
+                    <div style="grid-column: 1 / -1;">
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Zips (+ Add / - Remove)</label>
+                        <input type="hidden" name="zips" id="zipsHiddenInput" value="{{ tenant.zips|join(', ') if tenant and tenant.zips else '' }}">
+                        <div style="display:flex; gap:0.5rem; margin-bottom:0.5rem;">
+                            <input type="text" id="newZipInput" class="search-input" style="width:160px;" placeholder="Add zip">
+                            <button type="button" class="btn-sm" onclick="addZipItem()">+ Add Zip</button>
+                        </div>
+                        <div id="zipChipsList" style="display:flex; flex-wrap:wrap; gap:0.45rem;"></div>
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Tier</label>
+                        <select name="status" class="search-input" style="width:100%;">
+                            <option value="Pilot" {% if tenant and 'pilot' in (tenant.tier_tag or tenant.status)|lower %}selected{% endif %}>Pilot</option>
+                            <option value="Paid" {% if tenant and 'paid' in (tenant.tier_tag or tenant.status)|lower %}selected{% endif %}>Paid</option>
+                            <option value="White-Glove" {% if tenant and 'white-glove' in (tenant.tier_tag or tenant.status)|lower %}selected{% endif %}>White-Glove</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Usage Count</label>
+                        <input type="number" name="usage_count" class="search-input" style="width:100%;" value="{{ tenant.usage_count if tenant else 0 }}">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Leads Purchased</label>
+                        <input type="number" name="leads_purchased" class="search-input" style="width:100%;" value="{{ tenant.leads_purchased if tenant else 0 }}">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Block 2: D2 Board Login Credentials & Business / Insurance Credentials -->
+            <div class="card">
+                <h2>D2 Login Credentials & Business Verification</h2>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.75rem;">
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">D2 Username (Auto-Bound to View D2 Board)</label>
+                        <input type="text" name="d2_username" class="search-input" style="width:100%;" value="{{ tenant.d2_username if tenant else '' }}" placeholder="e.g. johnny.bailey">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">D2 Password (Editable Here & in D2 Account)</label>
+                        <input type="text" name="d2_password" class="search-input" style="width:100%;" value="{{ tenant.d2_password if tenant else '' }}" placeholder="Set D2 password">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Years in Business</label>
+                        <input type="number" name="years_in_business" class="search-input" style="width:100%;" value="{{ tenant.years_in_business if tenant else 0 }}">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Credentials / Licenses</label>
+                        <input type="text" name="credentials" class="search-input" style="width:100%;" value="{{ tenant.credentials if tenant else '' }}" placeholder="Certifications / Trade Memberships">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Insured Carrier</label>
+                        <input type="text" name="insurance_carrier" class="search-input" style="width:100%;" value="{{ tenant.insurance_carrier if tenant else '' }}" placeholder="Carrier">
+                    </div>
+                    <div>
+                        <label style="display:block; margin-bottom:0.35rem; color:var(--text-muted); font-size:0.82rem; font-weight:700;">Policy Number</label>
+                        <input type="text" name="policy_number" class="search-input" style="width:100%;" value="{{ tenant.policy_number if tenant else '' }}" placeholder="Policy #">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Block 3: Bottom Action Buttons -->
+            <div class="card" style="margin-bottom: 0;">
+                <div style="display:flex; gap:0.6rem; flex-wrap:wrap; align-items:center;">
+                    <button type="submit" class="btn-primary">Save</button>
+                    <button type="button" class="btn-sm" onclick="document.getElementById('tenantMainForm').reset(); initZipsFromInput();">Discard</button>
+                    {% if not is_new %}
+                    <a href="{{ url_for('d2_account_board', tenant_id=tenant.id) }}" class="btn-sm">View D2 Board</a>
+                    <a href="{{ url_for('publications_page', tenant_id=tenant.id) }}" class="btn-sm">D5</a>
+                    <a href="{{ url_for('global_reports_page') }}" class="btn-sm">D3</a>
+                    <button type="submit" formaction="{{ url_for('manage_tenant_page', tenant_id=tenant.id) }}" name="action_type" value="doctor_toggle" class="btn-sm">Doctor ({{ 'ON' if tenant.doctor_override else 'OFF' }})</button>
+                    <button type="submit" formaction="{{ url_for('manage_tenant_page', tenant_id=tenant.id) }}" name="action_type" value="stripe_batch" class="btn-sm">Stripe Batch</button>
+                    <button type="submit" formaction="{{ url_for('manage_tenant_page', tenant_id=tenant.id) }}" name="action_type" value="white_glove_add" class="btn-sm">+ White-Glove</button>
+                    <button type="submit" formaction="{{ url_for('manage_tenant_page', tenant_id=tenant.id) }}" name="action_type" value="log_callback" class="btn-sm">Callback (+7d)</button>
+                    <button type="submit" formaction="{{ url_for('manage_tenant_page', tenant_id=tenant.id) }}" name="action_type" value="log_discard" class="btn-sm">Log Discard</button>
+                    {% endif %}
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Right Column: Lightly Shaded Unique Reports (No Title) -->
+    <aside class="right-reports-column" aria-label="Unique Reports">
+        <a href="{{ url_for('global_reports_page') }}" class="queue-row" style="background-color: var(--bg-surface);">
+            <span class="queue-vital"><strong>EST / CNV</strong></span>
+            <span class="queue-meta">OPEN</span>
+        </a>
+        <div class="queue-row" style="background-color: var(--bg-surface); cursor: default;">
+            <span class="queue-vital"><strong>WGL</strong></span>
+            <span class="queue-meta">{{ tenant.white_glove_available if tenant else 35 }}</span>
+        </div>
+        <div class="queue-row" style="background-color: var(--bg-surface); cursor: default;">
+            <span class="queue-vital"><strong>LDP</strong></span>
+            <span class="queue-meta">{{ tenant.leads_purchased if tenant else 0 }}</span>
+        </div>
+        <div class="queue-row" style="background-color: var(--bg-surface); cursor: default;">
+            <span class="queue-vital"><strong>USG</strong></span>
+            <span class="queue-meta">{{ tenant.usage_count if tenant else 0 }}</span>
+        </div>
+        <div class="queue-row" style="background-color: var(--bg-surface); cursor: default;">
+            <span class="queue-vital"><strong>DOC</strong></span>
+            <span class="queue-meta">{{ 'ON' if tenant and tenant.doctor_override else 'OFF' }}</span>
+        </div>
+        <div class="queue-row" style="background-color: var(--bg-surface); cursor: default;">
+            <span class="queue-vital"><strong>TIR</strong></span>
+            <span class="queue-meta">{{ tenant.tier_tag if tenant else 'Pilot' }}</span>
+        </div>
+    </aside>
+</div>
+
+<script>
+let currentZips = [];
+
+function setDialerState(state) {
+    const badge = document.getElementById('dialerStatusBadge');
+    if (badge) {
+        badge.textContent = state;
+    }
+}
+
+function initZipsFromInput() {
+    const raw = document.getElementById('zipsHiddenInput').value || '';
+    currentZips = raw.split(',').map(z => z.trim()).filter(Boolean);
+    renderZipChips();
+}
+
+function addZipItem() {
+    const input = document.getElementById('newZipInput');
+    const val = (input.value || '').trim();
+    if (!val) return;
+    if (!currentZips.includes(val)) {
+        currentZips.push(val);
+    }
+    input.value = '';
+    syncZips();
+}
+
+function removeZipItem(idx) {
+    currentZips.splice(idx, 1);
+    syncZips();
+}
+
+function syncZips() {
+    document.getElementById('zipsHiddenInput').value = currentZips.join(', ');
+    renderZipChips();
+}
+
+function renderZipChips() {
+    const container = document.getElementById('zipChipsList');
+    if (!container) return;
+    container.innerHTML = '';
+    currentZips.forEach((z, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'badge badge-success';
+        chip.style.display = 'inline-flex';
+        chip.style.alignItems = 'center';
+        chip.style.gap = '0.4rem';
+        chip.innerHTML = `${z} <button type="button" onclick="removeZipItem(${idx})" style="border:none; background:none; color:#991b1b; font-weight:800; cursor:pointer; padding:0 2px;">-</button>`;
+        container.appendChild(chip);
+    });
+}
+
+window.addEventListener('DOMContentLoaded', initZipsFromInput);
+</script>
+{% endblock %}

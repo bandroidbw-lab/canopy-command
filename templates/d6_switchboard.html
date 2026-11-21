@@ -1,0 +1,116 @@
+{% extends "d6_base.html" %}
+{% block d6_content %}
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+    <div>
+      <h2 style="margin:0;">D6 Switchboard</h2>
+      <p style="color:var(--muted);margin:4px 0 0;">Search tenants, create a new tenant, append files, and manage primed callback lists saved from the Broadcaster.</p>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <form method="get" action="{{ url_for('d6_switchboard') }}" style="display:flex;gap:6px;align-items:center;">
+        <input type="text" name="q" value="{{ search_q }}" placeholder="Search tenant, zip, user..." />
+        <button type="submit" class="btn btn-sm">Search</button>
+      </form>
+      <a class="btn btn-sm" href="{{ url_for('d6_broadcaster') }}">Open Broadcaster</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for('d6_tenants') }}#new-tenant">+ New Tenant</a>
+    </div>
+  </div>
+
+  <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#faf8f4;margin-bottom:18px;">
+    <h3 style="margin:0 0 8px;">Append Files (Lead / Contact Overflow)</h3>
+    <form method="post" enctype="multipart/form-data" style="display:grid;gap:8px;">
+      <input type="hidden" name="action" value="append_file" />
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+        <input type="text" name="append_filename" placeholder="e.g. storm_append_81101.csv" />
+        <input type="text" name="append_zip" value="81101" placeholder="Target Zip" />
+        <input type="file" name="append_file_upload" accept=".csv,.txt" style="font-size:0.8rem;" />
+      </div>
+      <textarea name="append_rows_text" rows="2" placeholder="Paste CSV lines (Address, Homeowner, Phone, Hazard, Corridor) or upload a .csv/.txt file..."></textarea>
+      <div>
+        <button type="submit" class="btn btn-primary btn-sm">Append File</button>
+      </div>
+    </form>
+    {% if appended_files %}
+      <div style="margin-top:10px;font-size:0.8rem;color:var(--muted);">
+        <strong>Recent Appends:</strong>
+        {% for af in appended_files[:4] %}
+          <span class="badge" style="margin-right:4px;">{{ af.filename }} -> {{ af.target_zip }} (+{{ af.rows_added }})</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+
+  <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;margin-bottom:18px;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+      <div>
+        <h3 style="margin:0;">Prime Callback Lists (Saved on Switchboard)</h3>
+        <span style="font-size:0.8rem;color:var(--muted);">Generated from Broadcaster runs or primed manually from any broadcast below.</span>
+      </div>
+      <form method="post" style="display:flex;gap:8px;align-items:center;">
+        <input type="hidden" name="action" value="prime_callbacks" />
+        <select name="broadcast_id">
+          {% for b in broadcast_log %}
+            <option value="{{ b.id }}">{{ b.id }} - Zip {{ b.target_zip }} ({{ b.created_at }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Prime Callback List</button>
+      </form>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Callback List ID</th><th>From Broadcast</th><th>Zip</th><th>Primed At</th><th>Status</th><th>Contacts Primed</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for cb in primed_callback_lists %}
+        <tr>
+          <td><strong>{{ cb.list_id }}</strong></td>
+          <td>{{ cb.source_broadcast }}</td>
+          <td>{{ cb.target_zip }}</td>
+          <td>{{ cb.primed_at }}</td>
+          <td><span class="badge badge-green">{{ cb.status }}</span></td>
+          <td>
+            {% set item_list = cb.items if (cb.items is sequence and cb.items is not string and cb.items is not mapping) else [] %}
+            <td>
+              <strong>{{ item_list | length }}</strong>
+              {% if item_list %}
+              <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;">
+                {% for it in item_list[:3] %}
+                  {{ it.homeowner }} ({{ it.phone }}){% if not loop.last %}, {% endif %}
+                {% endfor %}
+              </div>
+            {% endif %}
+          </td>
+          <td style="white-space:nowrap;">
+            <a class="btn btn-sm" href="{{ url_for('d6_callback_list_csv', list_id=cb.list_id) }}">CSV</a>
+            <form method="post" style="display:inline;">
+              <input type="hidden" name="action" value="remove_callback_list" />
+              <input type="hidden" name="list_id" value="{{ cb.list_id }}" />
+              <button type="submit" class="btn btn-sm" style="color:var(--danger);">Remove</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="color:var(--muted);">No primed callback lists saved yet. Use the Broadcaster or select a broadcast above.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin:0 0 8px;">Active Tenants ({{ tenants | length }} shown of {{ all_tenants_count }})</h3>
+  <table>
+    <thead><tr><th>Tenant</th><th>Short Name</th><th>Tier</th><th>Zips</th><th>White-Glove</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for tid, t in tenants.items() %}
+      <tr>
+        <td>{{ t.company_legal_name }}</td>
+        <td><strong>{{ t.short_name }}</strong></td>
+        <td><span class="badge {% if t.tier == 'Member' %}badge-green{% else %}badge-amber{% endif %}">{{ t.tier }}</span></td>
+        <td>{{ t.zips | join(', ') }}</td>
+        <td>{{ "Enabled ($" ~ "%.2f"|format(t.white_glove_balance) ~ ")" if t.white_glove_accounting else "Off" }}</td>
+        <td><a class="btn btn-sm" href="{{ url_for('d6_tenants', focus=tid) }}">Open Tenant</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" style="color:var(--muted);">No tenants matched "{{ search_q }}".</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

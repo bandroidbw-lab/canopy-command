@@ -1,0 +1,246 @@
+{% extends "d6_base.html" %}
+{% block d6_content %}
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+    <div>
+      <h2 style="margin:0;">D6 Publications &amp; Gmail Lead Packets</h2>
+      <p style="color:var(--muted);margin:4px 0 0;">Sender Inbox: <strong>{{ canopy_gmail }}</strong> — Live SMS, Hazard Sheet, and D2-to-Homeowner Letter proofs per lead (Gmail packets include Letter + Hazard Sheet only; SMS excluded).</p>
+    </div>
+    <span class="badge badge-green">3 Formats Locked</span>
+  </div>
+
+  <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#faf8f4;margin-bottom:18px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+      <div>
+        <h3 style="margin:0;">Per-Lead Publication Proofs (SMS, Hazard Sheet &amp; D2 Letter)</h3>
+        <span style="font-size:0.82rem;color:var(--muted);">Inspect rendered proofs for each lead below or launch the Gmail packet (Letter + Hazard Sheet only).</span>
+      </div>
+      {% if contractors %}
+      <form method="GET" action="{{ url_for('publications_page') }}" style="display:flex;gap:6px;align-items:center;">
+        <label style="font-size:0.82rem;font-weight:700;">Tenant:</label>
+        <select name="tenant_id" onchange="this.form.submit()">
+          {% for c in contractors %}
+          <option value="{{ c.id }}" {% if selected_tenant and selected_tenant.id == c.id %}selected{% endif %}>
+            {{ c.name }}{% if c.contact_name %} ({{ c.contact_name }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if not contractors %}
+      <p style="color:var(--muted);margin:0;">No tenants onboarded yet. Add a contractor under <a href="{{ url_for('d6_tenants') }}#new-tenant">Tenants</a> to generate publication proofs.</p>
+    {% elif not lead_packets %}
+      <p style="color:var(--muted);margin:0;">No leads in <strong>{{ selected_tenant.name }}</strong>'s territory yet.</p>
+    {% else %}
+      <div style="display:grid;gap:14px;">
+        {% for item in lead_packets %}
+        <div style="border:1px solid var(--border);border-radius:10px;padding:12px;background:#fff;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+            <div>
+              <strong>{{ item.lead.homeowner_name }}</strong> — {{ item.lead.property_address }}
+              <span style="color:var(--muted);font-size:0.8rem;">({{ item.lead.scan_date }})</span>
+            </div>
+            <a href="{{ item.gmail_url }}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Open Packet in Gmail (Letter + Hazard)</a>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
+            <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#f8fafc;">
+              <div style="font-size:0.75rem;font-weight:800;color:var(--accent);text-transform:uppercase;margin-bottom:4px;">1. SMS Proof (Excluded from Gmail Packet)</div>
+              <pre style="margin:0;white-space:pre-wrap;font:inherit;font-size:0.82rem;line-height:1.4;">{{ item.sms_proof }}</pre>
+            </div>
+            <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#f8fafc;">
+              <div style="font-size:0.75rem;font-weight:800;color:var(--accent);text-transform:uppercase;margin-bottom:4px;">2. Canopy Control Hazard Sheet Proof</div>
+              <pre style="margin:0;white-space:pre-wrap;font:inherit;font-size:0.82rem;line-height:1.4;">{{ item.hazard_proof }}</pre>
+            </div>
+            <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#f8fafc;">
+              <div style="font-size:0.75rem;font-weight:800;color:var(--accent);text-transform:uppercase;margin-bottom:4px;">3. D2-to-Homeowner Letter Proof</div>
+              <pre style="margin:0;white-space:pre-wrap;font:inherit;font-size:0.82rem;line-height:1.4;">{{ item.letter_proof }}</pre>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+
+  <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;margin-bottom:18px;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+      <div>
+        <h3 style="margin:0;">Embedded AI Composer &amp; Variable Work Area</h3>
+        <span style="font-size:0.82rem;color:var(--muted);">Select a format, enter an instruction, click allowed variables to insert, and save.</span>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <label style="font-size:0.82rem;font-weight:700;">Target Format:</label>
+        <select id="workbenchTarget" onchange="loadWorkbenchFormat()">
+          <option value="letter">3. D2-to-Homeowner Introductory Letter</option>
+          <option value="hazard">2. Canopy Control Hazard Flag Printout</option>
+          <option value="sms">1. SMS Text Outreach (3 Triggers)</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+      <input type="text" id="aiPromptInput" style="flex:1;min-width:240px;" placeholder="Instruction for AI composer..." />
+      <button type="button" id="aiGenerateBtn" class="btn btn-primary btn-sm" onclick="runAiComposer()">Generate / Refine with AI</button>
+    </div>
+
+    <div style="margin-bottom:10px;padding:10px;background:#faf8f4;border:1px solid var(--border);border-radius:8px;">
+      <div style="font-size:0.74rem;color:var(--muted);margin-bottom:6px;font-weight:800;text-transform:uppercase;">Allowed Variables (Click to Insert):</div>
+      <div id="variableChipsContainer" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:2fr 1fr;gap:12px;">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <label style="color:var(--muted);font-size:0.82rem;font-weight:700;">Draft Work Area</label>
+          <span id="aiEngineBadge" style="font-size:0.78rem;color:var(--accent);font-weight:700;"></span>
+        </div>
+        <textarea id="workbenchEditor" rows="10" style="width:100%;font-family:monospace;font-size:0.82rem;"></textarea>
+      </div>
+      <div style="background:#faf8f4;border:1px solid var(--border);border-radius:8px;padding:12px;display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <h4 style="margin:0 0 6px;color:var(--accent);">Format Guardrails</h4>
+          <p id="formatRulesText" style="font-size:0.82rem;color:var(--muted);line-height:1.45;margin:0 0 10px;"></p>
+          <button type="button" class="btn btn-sm" onclick="pullCurrentToWorkbench()">Reset from Saved Template</button>
+        </div>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:grid;gap:6px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="transferAndSaveToTemplate()">Transfer &amp; Save to Template</button>
+          <span id="workbenchStatus" style="color:var(--accent);font-size:0.8rem;font-weight:700;text-align:center;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid;gap:14px;">
+    {% for key in ['sms', 'hazard', 'letter'] %}
+    {% set tpl = templates[key] %}
+    <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+        <h3 style="margin:0;">{{ tpl.title }}</h3>
+        <span class="badge badge-green">{{ tpl.category }}</span>
+      </div>
+      <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;">
+        Allowed Variables:
+        {% for v in tpl.allowed_vars %}
+          <code style="background:#faf8f4;padding:2px 6px;border-radius:4px;border:1px solid var(--border);margin-right:4px;">{{ v }}</code>
+        {% endfor %}
+      </div>
+      <textarea id="tpl_body_{{ tpl.id }}" rows="7" style="width:100%;font-family:monospace;font-size:0.82rem;">{{ tpl.body }}</textarea>
+      <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveDirectTemplate('{{ tpl.id }}')">Save Template</button>
+        <button type="button" class="btn btn-sm" onclick="editInWorkbench('{{ tpl.id }}')">Load into AI Composer</button>
+        <span id="save_status_{{ tpl.id }}" style="color:var(--accent);font-size:0.82rem;font-weight:700;"></span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <script>
+  const FORMAT_CONFIG = {
+    sms: {
+      vars: ["{{ homeowner_name }}", "{{ d2_business_name }}", "{{ appointment_date }}", "{{ appointment_time }}", "{{ d2_phone }}"],
+      rules: "SMS Rules: Separate from Gmail publication packet downloads. Includes D2 phone; no ZIP code."
+    },
+    hazard: {
+      vars: ["{{ homeowner_name }}", "{{ property_address }}", "{{ scan_date }}", "{{ species_1 }}", "{{ species_2 }}", "{{ species_3 }}"],
+      rules: "Hazard Printout Rules: Technical canopy screening methodology + shorthand flags with location & species + ground check closing."
+    },
+    letter: {
+      vars: ["{{ homeowner_name }}", "{{ property_address }}", "{{ d2_business_name }}", "{{ d2_years_in_business }}", "{{ d2_credentials }}", "{{ d2_phone }}"],
+      rules: "D2 Letter Rules: Starts with 'During' and ends opening with storm-flagged potentially hazardous trees; partners with {{ d2_business_name }}."
+    }
+  };
+
+  function loadWorkbenchFormat() {
+    const target = document.getElementById('workbenchTarget').value;
+    const config = FORMAT_CONFIG[target];
+    const chipContainer = document.getElementById('variableChipsContainer');
+    chipContainer.innerHTML = '';
+    config.vars.forEach(v => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-sm';
+      btn.style.fontFamily = 'monospace';
+      btn.textContent = v;
+      btn.onclick = () => insertAtCursor(v);
+      chipContainer.appendChild(btn);
+    });
+    document.getElementById('formatRulesText').textContent = config.rules;
+    pullCurrentToWorkbench();
+  }
+
+  function insertAtCursor(text) {
+    const textarea = document.getElementById('workbenchEditor');
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    textarea.value = textarea.value.substring(0, start) + text + textarea.value.substring(end);
+    textarea.focus();
+    textarea.selectionStart = textarea.selectionEnd = start + text.length;
+  }
+
+  function pullCurrentToWorkbench() {
+    const target = document.getElementById('workbenchTarget').value;
+    document.getElementById('workbenchEditor').value = document.getElementById('tpl_body_' + target).value;
+  }
+
+  function editInWorkbench(target) {
+    document.getElementById('workbenchTarget').value = target;
+    loadWorkbenchFormat();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function runAiComposer() {
+    const target = document.getElementById('workbenchTarget').value;
+    const instruction = document.getElementById('aiPromptInput').value;
+    const current_draft = document.getElementById('workbenchEditor').value;
+    const btn = document.getElementById('aiGenerateBtn');
+    const badge = document.getElementById('aiEngineBadge');
+    btn.disabled = true;
+    btn.textContent = 'Composing...';
+    try {
+      const res = await fetch('/d6/publications/ai-compose', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ target, instruction, current_draft })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        document.getElementById('workbenchEditor').value = data.draft;
+        badge.textContent = 'Drafted via ' + data.engine;
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Generate / Refine with AI';
+    }
+  }
+
+  async function transferAndSaveToTemplate() {
+    const target = document.getElementById('workbenchTarget').value;
+    const updatedBody = document.getElementById('workbenchEditor').value;
+    document.getElementById('tpl_body_' + target).value = updatedBody;
+    const res = await fetch('/d6/publications/update', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ id: target, body: updatedBody })
+    });
+    if (res.ok) {
+      window.location.reload();
+    }
+  }
+
+  async function saveDirectTemplate(id) {
+    const body = document.getElementById('tpl_body_' + id).value;
+    const res = await fetch('/d6/publications/update', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ id, body })
+    });
+    if (res.ok) {
+      window.location.reload();
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', loadWorkbenchFormat);
+  </script>
+{% endblock %}

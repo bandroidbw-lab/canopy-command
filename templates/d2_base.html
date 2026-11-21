@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block body %}
+  <style>
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .metric { border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: #faf8f4; }
+    .metric .lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .metric .val { font-size: 1.2rem; font-weight: 800; color: var(--ink); margin-top: 4px; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-danger:hover { opacity: 0.92; }
+  </style>
+
+  <div class="d6-pinned-sb" style="background:#1b4332;border-bottom-color:#86efac;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+      <div>
+        <strong>{{ tenant.short_name }}</strong>
+        <span style="color:#d1fae5;font-size:0.85rem;margin-left:8px;">{{ tenant.company_legal_name }} · Tier: <strong>{{ tenant.tier }}</strong></span>
+        {% if active_storms %}
+          <span class="badge badge-amber" style="margin-left:8px;">{{ active_storms | length }} Active Storm Watch</span>
+        {% endif %}
+      </div>
+      <a class="btn btn-sm" style="background:#0f172a;color:#fff;border-color:#334155;" href="{{ url_for('logout') }}">Sign Out</a>
+    </div>
+  </div>
+
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">D2 Command Stack</div>
+      <nav class="nav-list">
+        <a href="{{ url_for('d2_home') }}" class="{% if active_nav == 'home' %}active{% endif %}">Home</a>
+        <a href="{{ url_for('d2_buy_leads') }}" class="{% if active_nav == 'buy_leads' %}active{% endif %}">Buy / Stage Leads</a>
+        <a href="{{ url_for('d2_d3_live') }}" class="{% if active_nav == 'd3' %}active{% endif %}">D3 Live View</a>
+        <a href="{{ url_for('d2_d5_live') }}" class="{% if active_nav == 'd5' %}active{% endif %}">D5 Live View</a>
+        <a href="{{ url_for('d2_reports') }}" class="{% if active_nav == 'reports' %}active{% endif %}">Daily Reports</a>
+        <a href="{{ url_for('d2_account') }}" class="{% if active_nav == 'account' %}active{% endif %}">Account</a>
+        <a href="{{ url_for('d2_stormwatcher') }}" class="{% if active_nav == 'stormwatcher' %}active{% endif %}">Stormwatcher</a>
+      </nav>
+    </aside>
+    <main class="main">
+      {% if flash_msg %}
+        <div class="flash">{{ flash_msg }}</div>
+      {% endif %}
+      <div class="card">
+        {% block d2_content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+{% endblock %}

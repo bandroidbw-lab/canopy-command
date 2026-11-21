@@ -1,0 +1,58 @@
+{% extends "d2_base.html" %}
+{% block d2_content %}
+  <h2 style="margin-top:0;">Stormwatcher — Severe Weather &amp; Corridor Tracker</h2>
+
+  {% if not tenant.liability_agreed %}
+  <div style="background:#fff7ed;border:2px solid #b42318;border-radius:10px;padding:16px;margin-bottom:16px;">
+    <h3 style="margin:0 0 8px;color:#b42318;">Mandatory Travel &amp; Cost Liability Acknowledgment</h3>
+    <p style="margin:0 0 12px;font-size:0.9rem;line-height:1.5;">
+      Before viewing storm movement, routing, or impact metrics, you must agree that <strong>Canopy Control is not responsible for your movement, travel decisions, crew safety, or any costs incurred</strong> should you choose to travel toward or operate near a storm system.
+    </p>
+    <form method="post">
+      <input type="hidden" name="action" value="agree_liability" />
+      <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-weight:700;">
+        <input type="checkbox" name="accept_box" value="yes" />
+        I agree that Canopy Control is not responsible for my movement or any costs incurred if I choose to go there.
+      </label>
+      <button type="submit" class="btn btn-primary">Continue to Stormwatcher</button>
+    </form>
+  </div>
+  {% else %}
+    {% for st in visible_storms %}
+    <div style="border:1px solid var(--border);border-radius:12px;padding:16px;background:#faf8f4;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <h3 style="margin:0;">{{ st.title }}</h3>
+        <span class="badge">Rating: {{ st.rating }}/10 · {{ st.phase }}</span>
+      </div>
+      <p style="margin:8px 0;font-size:0.88rem;">
+        <strong>Distance from Vitals:</strong> {{ st.distance_miles }} mi ·
+        <strong>Expected Hit / Window:</strong> {{ st.eta_window }} ·
+        <strong>Trend:</strong> {{ st.trend }} ·
+        <strong>Corridor Expanding:</strong> {{ "Yes" if st.corridor_expanding else "No" }}
+      </p>
+      <p style="margin:6px 0;font-size:0.88rem;">
+        <strong>Heading &amp; Drive Times:</strong> {{ st.heading }} (Drive to Storm: <strong>{{ st.drive_time_to_storm }}</strong> | Drive to Heading: <strong>{{ st.drive_time_to_heading }}</strong>)
+      </p>
+      <p style="margin:6px 0;font-size:0.88rem;">
+        <strong>Hazards:</strong> {{ st.hazards | join(', ') }} ·
+        <strong>Est. Trees Over Structures:</strong> <strong>{{ st.trees_over_structures_est }}</strong>
+      </p>
+      <p style="margin:6px 0;font-size:0.88rem;">
+        <strong>Live / Post-Storm Results:</strong> {{ st.actual_results }}
+        {% if st.post_storm_rating %} · <strong>Post-Storm Rating:</strong> {{ st.post_storm_rating }}/10{% endif %}
+      </p>
+
+      <form method="post" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <input type="hidden" name="action" value="remove_storm" />
+        <input type="hidden" name="storm_id" value="{{ st.id }}" />
+        <label style="font-size:0.82rem;font-weight:700;">
+          <input type="checkbox" name="confirm_are_you_sure" value="yes" /> Are you sure you want to remove this watched/during-storm notice?
+        </label>
+        <button type="submit" class="btn btn-danger btn-sm">Remove Notice</button>
+      </form>
+    </div>
+    {% else %}
+    <p style="color:var(--muted);">No active storms rated above 5 inside your {{ tenant.storm_watch_radius_miles }}-mile radius right now.</p>
+    {% endfor %}
+  {% endif %}
+{% endblock %}

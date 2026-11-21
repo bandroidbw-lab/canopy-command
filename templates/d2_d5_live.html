@@ -1,0 +1,49 @@
+{% extends "d2_base.html" %}
+{% block d2_content %}
+  <h2 style="margin-top:0;">D5 Live View — Same-Day Appointments &amp; Engine Lookup</h2>
+  <p style="color:var(--muted);">Routes appointments set by D3 for today plus engine lookups for paid Members. D2 cannot manually inject an estimator route; estimators handle calls directly (no VoIP provided).</p>
+
+  <div class="metrics-grid">
+    <div class="metric"><div class="lbl">Leads to Run Today</div><div class="val">{{ appts | length }}</div></div>
+    <div class="metric"><div class="lbl">Ad Hoc Cards Added</div><div class="val">{{ d5.ad_hoc_cards | length }}</div></div>
+    <div class="metric"><div class="lbl">D5 Drive Time</div><div class="val">{{ fmt_duration(d5.total_driving_sec) }}</div></div>
+    <div class="metric"><div class="lbl">D5 Talk Time</div><div class="val">{{ fmt_duration(d5.talk_time_sec) }}</div></div>
+  </div>
+
+  {% if cur_appt %}
+  <div style="border:1px solid var(--border);border-radius:12px;padding:16px;background:#faf8f4;margin-bottom:16px;">
+    <div style="display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:start;">
+      <img src="{{ cur_appt.photo }}" alt="Front-facing homeowner home" style="width:100%;height:140px;object-fit:cover;border-radius:8px;border:1px solid var(--border);" />
+      <div>
+        <div style="font-weight:800;font-size:1.05rem;">{{ cur_appt.address }}</div>
+        <div style="font-size:0.86rem;color:var(--muted);margin:4px 0;">Owner: <strong>{{ cur_appt.homeowner }}</strong> · Slot: <strong>{{ cur_appt.time }}</strong> ({{ cur_appt.spread_hours }} hr spread) · Status: <strong>{{ cur_appt.outcome }}</strong></div>
+        <div style="font-size:0.86rem;margin-bottom:10px;">Hazard Flag: <strong>{{ cur_appt.hazard }}</strong></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <form method="post"><input type="hidden" name="action" value="prev_appt" /><button type="submit" class="btn btn-sm">← Back</button></form>
+          <form method="post"><input type="hidden" name="action" value="next_appt" /><button type="submit" class="btn btn-sm">Forward →</button></form>
+        </div>
+        <form method="post" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <input type="hidden" name="action" value="set_callback" />
+          <input type="text" name="callback_note" placeholder="Callback note..." />
+          <button type="submit" class="btn btn-sm">Set Callback</button>
+        </form>
+        <form method="post" style="display:flex;flex-wrap:wrap;gap:6px;">
+          <input type="hidden" name="action" value="reset_appt" />
+          <input type="text" name="new_time" value="02:30 PM" style="width:110px;" />
+          <button type="submit" class="btn btn-sm">Reset Appointment</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div style="padding:14px;background:#fff;border:1px solid var(--border);border-radius:10px;">
+    <h3 style="margin:0 0 8px;">Engine Search &amp; Ad Hoc Hazard Card (Paid Members)</h3>
+    <form method="post" style="display:flex;flex-wrap:wrap;gap:8px;">
+      <input type="hidden" name="action" value="add_adhoc" />
+      <input type="text" name="adhoc_address" placeholder="Property address from engine..." style="min-width:220px;" />
+      <input type="text" name="adhoc_hazard" placeholder="Trees of concern / hazard flag..." style="min-width:220px;" />
+      <button type="submit" class="btn btn-primary btn-sm">Add Ad Hoc Hazard Card</button>
+    </form>
+  </div>
+{% endblock %}
