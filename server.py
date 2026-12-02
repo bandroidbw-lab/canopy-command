@@ -46,6 +46,46 @@ def ensure_demo_and_partner_defaults(tenants_dict):
     demo.setdefault("d5", {})
     demo.setdefault("d5_state", {"queue": "Scheduled", "calls_today": 14, "appts_booked": 4})
 
+    baileys = tenants_dict.setdefault("baileys", {
+        "tenant_id": "T-BAILEYS",
+        "username": "baileys",
+        "password": "d2pass",
+        "short_name": "Bailey's",
+        "company_name": "Bailey's Complete Tree Service",
+        "company_legal_name": "Bailey's Complete Tree Service",
+        "vitals_address": "1138 Bridges Street, Shelby, NC 28150",
+        "service_area": "Shelby, NC (28150, 28151, 28152)",
+        "zips": ["28150", "28151", "28152"],
+        "tier": "Pre-Release Partner",
+        "is_founding_partner": True,
+        "amount_due": 0,
+        "status": "Active",
+        "email": "baileystreeservicetoday@gmail.com",
+        "emails": ["baileystreeservicetoday@gmail.com"],
+        "phones": [],
+        "leads_delivered": 0,
+        "value_delivered": 0,
+        "appt_spread_hours": 1.5,
+        "storm_watch_radius_miles": 75.0,
+        "active_route": {
+            "started": False,
+            "zip": "28150",
+            "canvasser_routes": [],
+            "inspector_routes": [],
+            "current_index": 0,
+        },
+        "d5": {},
+        "d5_state": {"queue": "Scheduled"},
+    })
+    baileys.setdefault("short_name", "Bailey's")
+    baileys.setdefault("company_name", "Bailey's Complete Tree Service")
+    baileys.setdefault("company_legal_name", "Bailey's Complete Tree Service")
+    baileys.setdefault("vitals_address", "1138 Bridges Street, Shelby, NC 28150")
+    baileys.setdefault("zips", ["28150", "28151", "28152"])
+    baileys.setdefault("email", "baileystreeservicetoday@gmail.com")
+    baileys.setdefault("is_founding_partner", True)
+    baileys.setdefault("amount_due", 0)
+
     for tid, t in tenants_dict.items():
         if not isinstance(t, dict):
             continue
@@ -1097,7 +1137,24 @@ def d2_account():
     flash_msg = None
     if request.method == "POST":
         act = request.form.get("action")
-        if act == "save_contacts_prefs":
+        if act == "change_password":
+            pw = (request.form.get("new_password") or "").strip()
+            pw_confirm = (request.form.get("confirm_password") or "").strip()
+            if len(pw) < 4:
+                flash_msg = "Password must be at least 4 characters."
+            elif pw != pw_confirm:
+                flash_msg = "Passwords do not match. Please try again."
+            else:
+                t["password"] = pw
+                for _saver in ("save_tenants", "persist_tenants", "_save_tenants"):
+                    if _saver in globals() and callable(globals()[_saver]):
+                        try:
+                            globals()[_saver](TENANTS)
+                        except TypeError:
+                            globals()[_saver]()
+                        break
+                flash_msg = "D2 login password updated. Account vitals remain managed by Admin."
+        elif act == "save_contacts_prefs":
             new_email = (request.form.get("new_email") or "").strip()
             new_phone = (request.form.get("new_phone") or "").strip()
             card4 = (request.form.get("stripe_last4") or "").strip()
