@@ -1,52 +1,257 @@
-{% extends "d2_base.html" %}
-{% block d2_content %}
-  <h2 style="margin-top:0;">D2 Account Settings</h2>
-  <p style="color:var(--muted);">Core company vitals are locked to D6 Admin. You may add emails/phones, update Stripe payment card, change login password, set default appointment time spread (default 1.5 hrs), and set Storm Watch Radius.</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — Account</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: 8px clamp(10px, 3vw, 24px);
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      position: relative;
+      z-index: 1000;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ham-btn {
+      min-width: 38px; min-height: 38px; padding: 0 10px; border-radius: 8px;
+      border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 1.1rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .page-title {
+      font-weight: 700; font-size: clamp(0.88rem, 2.3vw, 1.05rem);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .brand-center {
+      font-weight: 800; letter-spacing: 0.03em; font-size: clamp(0.92rem, 2.6vw, 1.1rem);
+      color: #38bdf8; text-align: center; white-space: nowrap;
+    }
+    .topbar-right { display: flex; justify-content: flex-end; min-width: 0; }
+    .btn-top {
+      min-height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; font-weight: 600; font-size: 0.85rem;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+      white-space: nowrap;
+    }
+    .ham-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 1090; }
+    .ham-backdrop.open { display: block; }
+    .ham-drawer {
+      position: fixed; top: 0; left: 0; bottom: 0; width: min(270px, 80vw);
+      background: #1e293b; border-right: 1px solid #334155; padding: 16px;
+      transform: translateX(-100%); transition: transform 0.2s ease; z-index: 1100;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .ham-drawer.open { transform: translateX(0); }
+    .ham-drawer-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid #334155;
+      font-weight: 800; color: #38bdf8;
+    }
+    .ham-link {
+      display: flex; align-items: center; min-height: 44px; padding: 0 12px;
+      border-radius: 8px; color: #f8fafc; text-decoration: none; font-weight: 600; font-size: 0.95rem;
+    }
+    .ham-link:hover, .ham-link.active { background: #0f172a; color: #38bdf8; }
+    .shell {
+      width: 100%; max-width: 960px; margin: 0 auto;
+      padding: 12px clamp(10px, 3vw, 24px) 24px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .notice-banner {
+      background: #172554; border: 1px solid #3b82f6; color: #dbeafe;
+      border-radius: 10px; padding: 10px 14px; font-size: 0.88rem;
+    }
+    .zip-warn-banner {
+      background: #422006; border: 1px solid #f59e0b; color: #fef3c7;
+      border-radius: 10px; padding: 10px 14px; font-size: 0.88rem; line-height: 1.45;
+    }
+    .panel {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .panel-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .panel h2 { margin: 0; font-size: 1rem; color: #38bdf8; }
+    .panel p { margin: 0; font-size: 0.88rem; color: #cbd5e1; line-height: 1.45; }
+    .vitals-grid {
+      display: grid; grid-template-columns: 1fr; gap: 10px;
+    }
+    @media (min-width: 640px) {
+      .vitals-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .vital-box {
+      background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px 12px;
+      min-width: 0;
+    }
+    .vital-label { font-size: 0.74rem; font-weight: 600; color: #94a3b8; margin-bottom: 3px; }
+    .vital-val { font-size: 0.95rem; font-weight: 700; color: #f8fafc; word-break: break-word; }
+    .btn-stripe {
+      min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #6366f1;
+      background: #312e81; color: #e0e7ff; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .badge-ro {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      background: #1e293b; color: #cbd5e1; border: 1px solid #475569;
+    }
+    .badge-ok {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      background: #064e3b; color: #6ee7b7; border: 1px solid #10b981;
+    }
+    .badge-due {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      background: #450a0a; color: #fca5a5; border: 1px solid #ef4444;
+    }
+    .billing-row {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .balance-val { font-size: 1.2rem; font-weight: 800; color: #f8fafc; }
+  </style>
+</head>
+<body>
+  {% set wg_enabled = (Member_enabled if Member_enabled is defined else (tenant.Member if tenant and tenant.Member is defined else false)) %}
+  {% set wg_bal = (Member_balance if Member_balance is defined else (tenant.Member_balance if tenant and tenant.Member_balance is defined else 0)) | float %}
+  {% set zip_due_at = (zip_reservation_due if zip_reservation_due is defined else (tenant.zip_reservation_due if tenant and tenant.zip_reservation_due is defined else '')) %}
+  {% set reserved_zips = (reserved_zips if reserved_zips is defined else (tenant.reserved_zips if tenant and tenant.reserved_zips is defined else [])) %}
 
-  <div style="background:#faf8f4;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;font-size:0.88rem;">
-    <strong>Locked Vitals:</strong> {{ tenant.company_legal_name }} · {{ tenant.vitals_address }} · Tier: <strong>{{ tenant.tier }}</strong>
-  </div>
+  <div class="ham-backdrop" id="ham-backdrop"></div>
+  <nav class="ham-drawer" id="ham-drawer" aria-label="Primary Navigation">
+    <div class="ham-drawer-head">
+      <span>Canopy Command</span>
+      <button type="button" class="ham-btn" id="ham-close" aria-label="Close menu">&times;</button>
+    </div>
+    <a href="/d2/home" class="ham-link">Home</a>
+    <a href="/d2/buy-leads" class="ham-link">Buy Leads</a>
+    <a href="/d2/d3-live" class="ham-link">Canvasser Live</a>
+    <a href="/d2/d5-live" class="ham-link">Inspector Live</a>
+    <a href="/d2/reports" class="ham-link">Daily Reports</a>
+    <a href="/d2/stormwatcher" class="ham-link">Stormwatcher</a>
+    <a href="/d2/account" class="ham-link active">Account</a>
+  </nav>
 
-  <form method="post" style="display:grid;gap:12px;max-width:640px;">
-    <input type="hidden" name="action" value="save_contacts_prefs" />
-    <div>
-      <label><strong>Current Emails:</strong> {{ tenant.emails | join(', ') }}</label><br/>
-      <input type="email" name="new_email" placeholder="Add another email address..." style="width:100%;margin-top:4px;" />
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
+      <div class="page-title">Account</div>
     </div>
-    <div>
-      <label><strong>Current Phones:</strong> {{ tenant.phones | join(', ') }}</label><br/>
-      <input type="text" name="new_phone" placeholder="Add another phone number..." style="width:100%;margin-top:4px;" />
+    <div class="brand-center">Canopy Command</div>
+    <div class="topbar-right">
+      <a href="/logout" class="btn-top">Log Out</a>
     </div>
-    <div>
-      <label><strong>Stripe Card Last 4:</strong> •••• {{ tenant.stripe_card_last4 }}</label><br/>
-      <input type="text" name="stripe_last4" maxlength="4" placeholder="New 4 digits (e.g. 9010)" style="width:180px;margin-top:4px;" />
+  </header>
+
+  <main class="shell">
+    {% if request.args.get('stripe_notice') %}
+    <div class="notice-banner">
+      Stripe Billing Portal link is ready to connect once <code>STRIPE_BILLING_PORTAL_URL</code> is configured in your environment.
     </div>
-    <div>
-      <label><strong>Update D2 Login Password</strong></label><br/>
-      <input type="password" name="new_password" placeholder="Leave blank to keep current password" style="width:100%;margin-top:4px;" />
+    {% endif %}
+
+    {% if zip_due_at %}
+    <div class="zip-warn-banner">
+      <strong>ZIP Reservation Notice:</strong>
+      {% if reserved_zips %}
+        Reserved ZIP(s) <strong>{{ reserved_zips|join(', ') }}</strong> will be released and removed from your hold on <strong>{{ zip_due_at }}</strong> unless renewed.
+      {% else %}
+        Your current ZIP reservation hold will be released and removed on <strong>{{ zip_due_at }}</strong> unless renewed.
+      {% endif %}
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-      <div>
-        <label><strong>Default Appointment Spread (Hours)</strong></label><br/>
-        <input type="number" step="0.5" min="0.5" max="6" name="appt_spread_hours" value="{{ tenant.appt_spread_hours }}" style="width:100%;margin-top:4px;" />
+    {% endif %}
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Account Vitals</h2>
+        <span class="badge-ro">Managed in Admin &bull; Read-Only</span>
       </div>
-      <div>
-        <label><strong>Storm Watch Radius (Miles)</strong></label><br/>
-        <input type="number" step="1" min="5" max="500" name="storm_watch_radius_miles" value="{{ tenant.storm_watch_radius_miles }}" style="width:100%;margin-top:4px;" />
+      <div class="vitals-grid">
+        <div class="vital-box">
+          <div class="vital-label">Company Name</div>
+          <div class="vital-val">{{ tenant.name if tenant and tenant.name else '—' }}</div>
+        </div>
+        <div class="vital-box">
+          <div class="vital-label">Primary Email</div>
+          <div class="vital-val">{{ tenant.email if tenant and tenant.email else '—' }}</div>
+        </div>
+        <div class="vital-box">
+          <div class="vital-label">Assigned Address / Territory</div>
+          <div class="vital-val">{{ (tenant.vitals_address if tenant and tenant.vitals_address) or (tenant.service_area if tenant and tenant.service_area) or '—' }}</div>
+        </div>
+        <div class="vital-box">
+          <div class="vital-label">Dispatch Phone</div>
+          <div class="vital-val">{{ tenant.phone if tenant and tenant.phone else '—' }}</div>
+        </div>
       </div>
-    </div>
-    <div><button type="submit" class="btn btn-primary">Save Account Changes</button></div>
-  </form>
+    </section>
 
-  {% if tenant.white_glove_accounting %}
-  <div style="margin-top:22px;padding:14px;background:#eef6f0;border:1px solid #86c79a;border-radius:10px;max-width:640px;">
-    <h3 style="margin:0 0 6px;">White-Glove Pre-Pay Window</h3>
-    <p style="margin:0 0 10px;font-size:0.88rem;">Current White-Glove Balance: <strong>${{ "%.2f"|format(tenant.white_glove_balance) }}</strong>. Pay ahead into your White-Glove account to stay ahead.</p>
-    <form method="post" style="display:flex;gap:8px;align-items:center;">
-      <input type="hidden" name="action" value="white_glove_prepay" />
-      <input type="number" name="prepay_amount" step="50" min="50" value="500" style="width:120px;" />
-      <button type="submit" class="btn btn-primary btn-sm">Pay Into White-Glove</button>
-    </form>
-  </div>
-  {% endif %}
-{% endblock %}
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Payment Method (Stripe)</h2>
+      </div>
+      <div class="billing-row">
+        <div>
+          <p>Update or replace your payment card on file directly in Stripe.</p>
+        </div>
+        <form method="POST" action="/d2/account/stripe-portal">
+          <button type="submit" class="btn-stripe">Change Card in Stripe</button>
+        </form>
+      </div>
+    </section>
+
+    {% if wg_enabled %}
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Member Concierge</h2>
+        {% if wg_bal > 0 %}
+          <span class="badge-due">Member Balance Due: ${{ "%.2f"|format(wg_bal) }}</span>
+        {% else %}
+          <span class="badge-ok">Active &bull; Paid</span>
+        {% endif %}
+      </div>
+      <div class="billing-row">
+        <div>
+          {% if wg_bal > 0 %}
+            <div class="balance-val">${{ "%.2f"|format(wg_bal) }}</div>
+            <p style="margin-top:4px;">Member service balance remaining. Use <strong>Change Card in Stripe</strong> above to update your card if needed.</p>
+          {% else %}
+            <p>Member setup and route staging support are active on your account with $0.00 balance due.</p>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+    {% endif %}
+  </main>
+
+  <script>
+    const hamOpen = document.getElementById("ham-open");
+    const hamClose = document.getElementById("ham-close");
+    const hamDrawer = document.getElementById("ham-drawer");
+    const hamBackdrop = document.getElementById("ham-backdrop");
+    if (hamOpen && hamDrawer && hamBackdrop) {
+      const toggleMenu = (open) => {
+        hamDrawer.classList.toggle("open", open);
+        hamBackdrop.classList.toggle("open", open);
+      };
+      hamOpen.addEventListener("click", () => toggleMenu(true));
+      hamClose.addEventListener("click", () => toggleMenu(false));
+      hamBackdrop.addEventListener("click", () => toggleMenu(false));
+    }
+  </script>
+</body>
+</html>

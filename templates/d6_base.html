@@ -1,40 +1,295 @@
+
+<style id="d6-obsidian-theme">
+  :root {
+    --d6-bg: #0b1120;
+    --d6-surface: #131c2e;
+    --d6-surface-alt: #0f172a;
+    --d6-border: #263348;
+    --d6-text: #f1f5f9;
+    --d6-muted: #94a3b8;
+    --d6-accent: #f59e0b;
+    --d6-accent-soft: rgba(245, 158, 11, 0.16);
+    --d6-cyan: #38bdf8;
+  }
+  html, body {
+    background-color: var(--d6-bg) !important;
+    color: var(--d6-text) !important;
+  }
+  header, nav, .navbar, .topbar, .sidebar, .card, .panel, .box, .tile, .stat-card, .table-wrap, .modal-content, details {
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+    border-color: var(--d6-border) !important;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+  }
+  th {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-accent) !important;
+    border-bottom: 1px solid var(--d6-border) !important;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+    padding: 10px 12px;
+  }
+  td {
+    border-bottom: 1px solid var(--d6-border) !important;
+    color: var(--d6-text) !important;
+    padding: 9px 12px;
+  }
+  tr:nth-child(even) td {
+    background-color: rgba(15, 23, 42, 0.55) !important;
+  }
+  input, select, textarea {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-text) !important;
+    border: 1px solid var(--d6-border) !important;
+  }
+  a { color: var(--d6-cyan); }
+  .badge-d6, .d6-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--d6-accent-soft);
+    color: var(--d6-accent);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    text-decoration: none;
+  }
+  .d6-nested-links {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .d6-nested-links a {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: #1e293b;
+    color: #38bdf8;
+    border: 1px solid #334155;
+    text-decoration: none;
+  }
+  .d6-nested-links a:hover {
+    background: #f59e0b;
+    color: #0b1120;
+    border-color: #f59e0b;
+  }
+  /* 4-Zone Executive Reports Layout */
+  .d6-report-shell { max-width: 1320px; margin: 0 auto; padding: 14px; }
+  .d6-report-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    padding: 12px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface); margin-bottom: 14px;
+  }
+  .d6-kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .d6-kpi-card {
+    padding: 14px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface);
+  }
+  .d6-kpi-label { font-size: 0.76rem; text-transform: uppercase; color: var(--d6-muted); letter-spacing: 0.04em; }
+  .d6-kpi-val { font-size: 1.55rem; font-weight: 700; color: var(--d6-accent); margin-top: 4px; }
+  .d6-report-split {
+    display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; margin-bottom: 16px;
+  }
+  @media (max-width: 960px) { .d6-report-split { grid-template-columns: 1fr; } }
+  .d6-zone-card {
+    border: 1px solid var(--d6-border); border-radius: 10px; padding: 14px; background: var(--d6-surface);
+  }
+  .d6-zone-title {
+    font-size: 0.92rem; font-weight: 700; color: var(--d6-accent);
+    margin: 0 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--d6-border);
+  }
+</style>
+
 {% extends "base.html" %}
 {% block body %}
-  <div class="d6-pinned-sb">
+  {% set sb_view = sb if sb is defined and sb else (scoreboard if scoreboard is defined and scoreboard else {}) %}
+  {% set holds_view = hold_callers if hold_callers is defined and hold_callers else [] %}
+  {% set active_t = active_tenant if active_tenant is defined and active_tenant else None %}
+  {% set show_tenant_extras = show_tenant_extras if show_tenant_extras is defined else False %}
+
+  <style>
+    @keyframes d6FlashLight {
+      0%, 49% { opacity: 1; transform: scale(1); }
+      50%, 100% { opacity: 0.35; transform: scale(0.97); }
+    }
+    .d6-top-board {
+      background: #0f172a;
+      color: #131c2e;
+      border-bottom: 1px solid #334155;
+      padding: 12px 16px;
+    }
+    .d6-hold-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      background: #111827;
+      border-bottom: 1px solid #1f2937;
+    }
+    .d6-hold-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #131c2e;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .d6-bulb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+      animation: d6FlashLight 0.9s infinite;
+    }
+    .d6-bulb-green { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .d6-bulb-yellow { background: #eab308; box-shadow: 0 0 8px #eab308; }
+    .d6-bulb-red { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+    .d6-ham-link {
+      color: #131c2e;
+      text-decoration: none;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      display: block;
+    }
+    .d6-ham-link:hover { background: #334155; }
+    .d6-ham-sub {
+      margin-left: 14px;
+      padding-left: 10px;
+      border-left: 2px solid #38bdf8;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+  </style>
+
+  <div id="d6-ham-backdrop" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.65);z-index:1090;"></div>
+  <nav id="d6-ham-drawer" aria-label="Admin Navigation" style="position:fixed;top:0;left:0;bottom:0;width:min(280px,82vw);background:#1e293b;border-right:1px solid #334155;padding:16px;transform:translateX(-100%);transition:transform 0.2s ease;z-index:1100;display:flex;flex-direction:column;gap:6px;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid #334155;font-weight:800;color:#38bdf8;">
+      <span>Admin Menu</span>
+      <button type="button" id="d6-ham-close" style="background:#0f172a;color:#131c2e;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;">&times;</button>
+    </div>
+
+    <a href="/d6/tenants" class="d6-ham-link">Home</a>
+    <a href="/d6/switchboard" class="d6-ham-link">Live Dialer</a>
+    {% if request.path.startswith('/d6/switchboard') or request.path.startswith('/d6/broadcaster') %}
+      <div class="d6-ham-sub">
+        <a href="/d6/switchboard" class="d6-ham-link" style="font-size:0.9rem;color:#bae6fd;">Single Call</a>
+        <a href="/d6/switchboard?mode=auto" class="d6-ham-link" style="font-size:0.9rem;color:#bae6fd;">Auto Dialer</a>
+        <div class="d6-ham-sub">
+          <a href="/d6/broadcaster" class="d6-ham-link" style="font-size:0.86rem;color:#7dd3fc;">Broadcaster</a>
+        </div>
+      </div>
+    {% endif %}
+    <a href="/d6/global-reports" class="d6-ham-link">Reports</a>
+    <a href="/d6/publications" class="d6-ham-link">Publications</a>
+
+    {% if show_tenant_extras and active_t %}
+      {% set t_slug = active_t.username or active_t.tenant_id or 'tenant' %}
+      <div style="margin-top:10px;padding-top:10px;border-top:1px solid #334155;">
+        <div style="font-size:0.75rem;font-weight:800;color:#38bdf8;text-transform:uppercase;margin-bottom:6px;">
+          {{ active_t.short_name or active_t.company_legal_name or t_slug }}
+        </div>
+        <a href="/d2/board/{{ t_slug }}" class="d6-ham-link" style="font-size:0.9rem;">D2 Board</a>
+        <div class="d6-ham-sub">
+          <a href="/d2/d3-live" class="d6-ham-link" style="font-size:0.86rem;color:#cbd5e1;">D3 Live</a>
+          <a href="/d2/d5-live" class="d6-ham-link" style="font-size:0.86rem;color:#cbd5e1;">D5 Live</a>
+        </div>
+        <button type="button" onclick="window.d6OpenStripeModal && window.d6OpenStripeModal()" class="d6-ham-link" style="width:100%;text-align:left;background:#0f172a;border:1px solid #38bdf8;color:#38bdf8;margin-top:6px;cursor:pointer;">
+          Stripe Billing
+        </button>
+      </div>
+    {% endif %}
+  </nav>
+
+  <div class="d6-top-board">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
-      <strong>D6 ADMIN SCOREBOARD (PINNED)</strong>
-      <a class="btn btn-sm" style="background:#334155;color:#fff;border-color:#475569;" href="{{ url_for('logout') }}">Sign Out</a>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button type="button" id="d6-ham-open" aria-label="Open admin menu" style="background:#1e293b;color:#131c2e;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;">&#9776;</button>
+        <strong>D6 ADMIN SCOREBOARD</strong>
+      </div>
+      <a class="btn btn-sm" style="background:#334155;color:#131c2e;border-color:#475569;" href="{{ url_for('logout') }}">Log Out</a>
     </div>
     <div class="sb-grid">
-      <div class="sb-item"><div class="sb-label">Pilot Tenants</div><div class="sb-val">{{ sb.pilot_count }}</div></div>
-      <div class="sb-item"><div class="sb-label">Member Tenants</div><div class="sb-val">{{ sb.member_count }}</div></div>
-      <div class="sb-item"><div class="sb-label">Leads Run</div><div class="sb-val">{{ sb.leads_run }}</div></div>
-      <div class="sb-item"><div class="sb-label">Ad Hocs</div><div class="sb-val">{{ sb.ad_hocs }}</div></div>
-      <div class="sb-item"><div class="sb-label">Appointments Set</div><div class="sb-val">{{ sb.appointments_set }}</div></div>
-      <div class="sb-item"><div class="sb-label">Callbacks</div><div class="sb-val">{{ sb.callbacks }}</div></div>
-      <div class="sb-item"><div class="sb-label">Missed Texts</div><div class="sb-val">{{ sb.missed_texts }}</div></div>
-      <div class="sb-item"><div class="sb-label">Revenue</div><div class="sb-val">${{ "%.0f"|format(sb.revenue) }}</div></div>
+      <div class="sb-item"><div class="sb-label">Pilot Tenants</div><div class="sb-val">{{ sb_view.pilot_count if sb_view.pilot_count is defined else (sb_view.pilot_tenants if sb_view.pilot_tenants is defined else 0) }}</div></div>
+      <div class="sb-item"><div class="sb-label">Member Tenants</div><div class="sb-val">{{ sb_view.member_count if sb_view.member_count is defined else (sb_view.member_tenants if sb_view.member_tenants is defined else 0) }}</div></div>
+      <div class="sb-item"><div class="sb-label">Leads Run</div><div class="sb-val">{{ sb_view.leads_run if sb_view.leads_run is defined else 0 }}</div></div>
+      <div class="sb-item"><div class="sb-label">Ad Hocs</div><div class="sb-val">{{ sb_view.ad_hocs if sb_view.ad_hocs is defined else 0 }}</div></div>
+      <div class="sb-item"><div class="sb-label">Appts Set</div><div class="sb-val">{{ sb_view.appointments_set if sb_view.appointments_set is defined else 0 }}</div></div>
+      <div class="sb-item"><div class="sb-label">Callbacks</div><div class="sb-val">{{ sb_view.callbacks if sb_view.callbacks is defined else 0 }}</div></div>
+      <div class="sb-item"><div class="sb-label">Missed Texts</div><div class="sb-val">{{ sb_view.missed_texts if sb_view.missed_texts is defined else 0 }}</div></div>
+      <div class="sb-item"><div class="sb-label">Revenue</div><div class="sb-val">${{ "%.0f"|format(sb_view.revenue if sb_view.revenue is defined else 0) }}</div></div>
     </div>
   </div>
 
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="brand">D6 Admin Console</div>
-      <nav class="nav-list">
-        <a href="{{ url_for('d6_switchboard') }}" class="{% if active_nav == 'switchboard' %}active{% endif %}">Switchboard</a>
-        <a href="{{ url_for('d6_broadcaster') }}" class="{% if active_nav == 'broadcaster' %}active{% endif %}">Broadcaster</a>
-        <a href="{{ url_for('d6_tenants') }}" class="{% if active_nav == 'tenants' %}active{% endif %}">Tenants</a>
-        <a href="{{ url_for('d6_global_reports') }}" class="{% if active_nav == 'global_reports' %}active{% endif %}">Global Reporting</a>
-        <a href="{{ url_for('publications_page') }}" class="{% if active_nav == 'publications' %}active{% endif %}">Publications</a>
-      </nav>
-    </aside>
-    <main class="main">
-      {% if flash_msg %}
-        <div class="flash">{{ flash_msg }}</div>
-      {% endif %}
-      <div class="card">
-        {% block d6_content %}{% endblock %}
-      </div>
-    </main>
+  <div id="d6-global-hold-strip" class="d6-hold-strip" aria-label="Press 1 On-Hold Callers">
+    <span style="font-size:0.78rem;font-weight:800;color:#94a3b8;text-transform:uppercase;">Press #1 Hold:</span>
+    {% if holds_view %}
+      {% for hc in holds_view %}
+        {% set wait_s = hc.wait_seconds if hc.wait_seconds is defined else 0 %}
+        {% set tier_cls = 'd6-bulb-red' if wait_s > 40 else ('d6-bulb-yellow' if wait_s >= 20 else 'd6-bulb-green') %}
+        <button type="button" class="d6-hold-box" data-call-id="{{ hc.id or loop.index }}" data-caller="{{ hc.caller or ('Caller #' ~ loop.index) }}" onclick="window.d6RouteHoldCall && window.d6RouteHoldCall(this)">
+          <span class="d6-bulb {{ tier_cls }}"></span>
+          <span>{{ hc.caller or ('Press #1 #' ~ loop.index) }} ({{ wait_s }}s)</span>
+        </button>
+      {% endfor %}
+    {% else %}
+      <span id="d6-no-hold-note" style="font-size:0.8rem;color:#64748b;">No active Press #1 hold callers</span>
+    {% endif %}
+    <span id="d6-hold-status" style="font-size:0.8rem;font-weight:700;color:#38bdf8;margin-left:auto;"></span>
   </div>
+
+  <main class="main" style="width:100%;">
+    {% if flash_msg %}
+      <div class="flash">{{ flash_msg }}</div>
+    {% endif %}
+    <div class="card">
+      {% block d6_content %}{% endblock %}
+    </div>
+  </main>
+
+  <script>
+  (function(){
+    const openBtn = document.getElementById("d6-ham-open");
+    const closeBtn = document.getElementById("d6-ham-close");
+    const drawer = document.getElementById("d6-ham-drawer");
+    const backdrop = document.getElementById("d6-ham-backdrop");
+    function setOpen(v){
+      if(!drawer || !backdrop) return;
+      drawer.style.transform = v ? "translateX(0)" : "translateX(-100%)";
+      backdrop.style.display = v ? "block" : "none";
+    }
+    if(openBtn) openBtn.addEventListener("click", () => setOpen(true));
+    if(closeBtn) closeBtn.addEventListener("click", () => setOpen(false));
+    if(backdrop) backdrop.addEventListener("click", () => setOpen(false));
+
+    window.d6RouteHoldCall = function(btn){
+      const caller = (btn && btn.dataset && btn.dataset.caller) || "Press #1 Caller";
+      const statusEl = document.getElementById("d6-hold-status");
+      if(statusEl){
+        statusEl.textContent = "Connected in-screen to " + caller;
+      }
+      if(btn){
+        btn.style.borderColor = "#38bdf8";
+      }
+    };
+  })();
+  </script>
 {% endblock %}

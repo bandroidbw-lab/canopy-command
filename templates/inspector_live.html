@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — Inspector Live</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100dvh; max-height: 100dvh; overflow: hidden;
+      background: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
+      display: flex; flex-direction: column;
+    }
+    .topbar {
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+      padding: 6px clamp(10px, 3vw, 24px); background: #1e293b;
+      border-bottom: 1px solid #334155; flex-shrink: 0; z-index: 1000;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ham-btn {
+      min-width: 36px; min-height: 36px; padding: 0 9px; border-radius: 8px;
+      border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 1.1rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .crew-title {
+      font-weight: 700; font-size: clamp(0.85rem, 2.3vw, 1rem);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+    }
+    .brand-center {
+      font-weight: 800; letter-spacing: 0.03em; font-size: clamp(0.9rem, 2.6vw, 1.08rem);
+      color: #38bdf8; text-align: center; white-space: nowrap;
+    }
+    .topbar-right { display: flex; justify-content: flex-end; min-width: 0; }
+    .btn-top {
+      min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; font-weight: 600; font-size: 0.85rem;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn-signout { border-color: #ef4444; color: #fca5a5; }
+    .ham-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 1090; }
+    .ham-backdrop.open { display: block; }
+    .ham-drawer {
+      position: fixed; top: 0; left: 0; bottom: 0; width: min(270px, 80vw);
+      background: #1e293b; border-right: 1px solid #334155; padding: 16px;
+      transform: translateX(-100%); transition: transform 0.2s ease; z-index: 1100;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .ham-drawer.open { transform: translateX(0); }
+    .ham-drawer-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid #334155;
+      font-weight: 800; color: #38bdf8;
+    }
+    .ham-link {
+      display: flex; align-items: center; min-height: 44px; padding: 0 12px;
+      border-radius: 8px; color: #f8fafc; text-decoration: none; font-weight: 600; font-size: 0.95rem;
+    }
+    .ham-link:hover, .ham-link.active { background: #0f172a; color: #38bdf8; }
+    .counter-strip {
+      background: #162032; border-bottom: 1px solid #334155;
+      padding: 4px 12px; text-align: center; font-size: 0.82rem; font-weight: 600; color: #cbd5e1;
+      flex-shrink: 0;
+    }
+    .shell {
+      width: 100%; max-width: 1120px; margin: 0 auto;
+      padding: 8px clamp(10px, 3vw, 24px) 10px;
+      display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0;
+    }
+    .appt-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 8px 12px;
+      display: grid; grid-template-columns: 88px 1fr; gap: 10px; align-items: center;
+      max-width: 640px; width: 100%; margin: 0 auto; flex-shrink: 0;
+    }
+    .appt-thumb {
+      height: 58px; border-radius: 8px; border: 1px dashed #475569; background: #0f172a;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      font-size: 0.72rem; color: #94a3b8; padding: 4px;
+    }
+    .appt-info h2 { margin: 0 0 2px; font-size: 0.98rem; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .appt-info p { margin: 0; font-size: 0.8rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .controls-stack {
+      display: flex; flex-direction: column; gap: 6px;
+      max-width: 560px; width: 100%; margin: 0 auto; flex-shrink: 0;
+    }
+    .transport-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .outcome-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .ctrl-btn { min-height: 36px; border-radius: 8px; border: none; font-weight: 700; font-size: 0.86rem; cursor: pointer; }
+    .btn-nav { background: #334155; color: #f8fafc; }
+    .btn-start { background: #22c55e; color: #052e16; }
+    .btn-stop { background: #ef4444; color: #fef2f2; }
+    .btn-sold { background: #16a34a; color: #f0fdf4; }
+    .btn-callback { background: #ea580c; color: #fff7ed; }
+    .gps-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 10px; overflow: hidden;
+      width: 100%; display: flex; flex-direction: column; flex: 1; min-height: 0;
+    }
+    .gps-header {
+      padding: 6px 12px; background: #162032; border-bottom: 1px solid #334155;
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 8px; font-size: 0.8rem; flex-shrink: 0;
+    }
+    .gps-title { font-weight: 700; color: #38bdf8; white-space: nowrap; }
+    .gps-stops { color: #cbd5e1; font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #inspector-map { width: 100%; flex: 1; min-height: 0; }
+  </style>
+</head>
+<body>
+  {% set total_appts = appointments|length if appointments else 0 %}
+  {% set sold_count = sold_today if sold_today is defined else 0 %}
+  {% set rem_count = remaining_count if remaining_count is defined else ((total_appts - sold_count) if total_appts > sold_count else 0) %}
+  {% set cb_count = callback_count if callback_count is defined else 0 %}
+
+  {% if not is_inspector_session %}
+  <div class="ham-backdrop" id="ham-backdrop"></div>
+  <nav class="ham-drawer" id="ham-drawer" aria-label="Primary Navigation">
+    <div class="ham-drawer-head">
+      <span>Canopy Command</span>
+      <button type="button" class="ham-btn" id="ham-close" aria-label="Close menu">&times;</button>
+    </div>
+    <a href="/d2/home" class="ham-link">Home</a>
+    <a href="/d2/buy-leads" class="ham-link">Buy Leads</a>
+    <a href="/d2/d3-live" class="ham-link">Canvasser Live</a>
+    <a href="/d2/inspector-live" class="ham-link active">Inspector Live</a>
+    <a href="/d2/reports" class="ham-link">Daily Reports</a>
+    <a href="/d2/stormwatcher" class="ham-link">Stormwatcher</a>
+    <a href="/d2/account" class="ham-link">Account</a>
+  </nav>
+  {% endif %}
+
+  <header class="topbar">
+    <div class="topbar-left">
+      {% if not is_inspector_session %}
+        <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
+      {% endif %}
+      <div class="crew-title">{{ inspector_name or "Inspector #1" }}</div>
+    </div>
+    <div class="brand-center">Canopy Command</div>
+    <div class="topbar-right">
+      {% if is_inspector_session %}
+        <form method="POST" action="/inspector/sign-out" onsubmit="return confirm('End your inspector session and sign out?');">
+          <button type="submit" class="btn-top btn-signout">Sign Out</button>
+        </form>
+      {% else %}
+        <a href="/logout" class="btn-top">Log Out</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="counter-strip">
+    Appointments: {{ total_appts }} &nbsp;&bull;&nbsp; Remaining: {{ rem_count }} &nbsp;&bull;&nbsp; Sold Today: {{ sold_count }}
+  </div>
+
+  <main class="shell">
+    <section class="appt-card">
+      <div class="appt-thumb">
+        {% if cur_appt %}
+          Appt #{{ cur_appt.stop_number or 1 }}
+        {% else %}
+          No Active Appointment
+        {% endif %}
+      </div>
+      <div class="appt-info">
+        <h2>{{ cur_appt.address if cur_appt else "No Appointments Yet" }}</h2>
+        <p>
+          {% if cur_appt %}
+            {{ cur_appt.homeowner or "Homeowner" }}{% if cur_appt.window %} &bull; {{ cur_appt.window }}{% endif %}
+          {% else %}
+            Live GPS active &bull; Waiting for scheduled appointments.
+          {% endif %}
+        </p>
+      </div>
+    </section>
+
+    <form method="POST" class="controls-stack">
+      <div class="transport-row">
+        <button type="submit" name="action" value="nav_back" class="ctrl-btn btn-nav">&#9664; Back</button>
+        <button type="submit" name="action" value="start_appt" class="ctrl-btn btn-start">Start</button>
+        <button type="submit" name="action" value="stop_appt" class="ctrl-btn btn-stop">Stop</button>
+        <button type="submit" name="action" value="nav_next" class="ctrl-btn btn-nav">Next &#9654;</button>
+      </div>
+      <div class="outcome-row">
+        <button type="submit" name="action" value="mark_sold" class="ctrl-btn btn-sold">Sold ({{ sold_count }})</button>
+        <button type="submit" name="action" value="mark_callback" class="ctrl-btn btn-callback">Callback ({{ cb_count }})</button>
+      </div>
+    </form>
+
+    <section class="gps-card">
+      <div class="gps-header">
+        <span class="gps-title">Live GPS ({{ total_appts }} {{ 'Appointment' if total_appts == 1 else 'Appointments' }})</span>
+        <span class="gps-stops">
+          {% if appointments and total_appts > 0 %}
+            {% for a in appointments %}{{ loop.index }}. {{ a.address }}{% if not loop.last %} &bull; {% endif %}{% endfor %}
+          {% else %}
+            No appointments scheduled &bull; Live GPS tracking ready
+          {% endif %}
+        </span>
+      </div>
+      <div id="inspector-map"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const hamOpen = document.getElementById("ham-open");
+    const hamClose = document.getElementById("ham-close");
+    const hamDrawer = document.getElementById("ham-drawer");
+    const hamBackdrop = document.getElementById("ham-backdrop");
+    if (hamOpen && hamDrawer && hamBackdrop) {
+      const toggleMenu = (open) => {
+        hamDrawer.classList.toggle("open", open);
+        hamBackdrop.classList.toggle("open", open);
+      };
+      hamOpen.addEventListener("click", () => toggleMenu(true));
+      hamClose.addEventListener("click", () => toggleMenu(false));
+      hamBackdrop.addEventListener("click", () => toggleMenu(false));
+    }
+
+    const rawAppts = {{ (appointments if appointments else []) | tojson }};
+    const pts = rawAppts.filter(a => typeof a.lat === "number" && typeof a.lng === "number");
+    const centerPt = {{ ([center_lat, center_lng] if center_lat is defined and center_lng is defined else [37.4694, -105.8700]) | tojson }};
+
+    const map = L.map("inspector-map");
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    if (pts.length > 0) {
+      const latlngs = pts.map(p => [p.lat, p.lng]);
+      latlngs.forEach((ll, idx) => {
+        L.marker(ll).addTo(map).bindPopup(`${idx + 1}. ${pts[idx].address || "Appointment"}`);
+      });
+      if (latlngs.length > 1) {
+        L.polyline(latlngs, { color: "#38bdf8", weight: 4 }).addTo(map);
+        map.fitBounds(latlngs, { padding: [20, 20] });
+      } else {
+        map.setView(latlngs[0], 14);
+      }
+    } else {
+      map.setView(centerPt, 12);
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          pos => map.setView([pos.coords.latitude, pos.coords.longitude], 13),
+          () => {}
+        );
+      }
+    }
+
+    new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("inspector-map"));
+  </script>
+
+        <!-- Read-Only Likely Tree Species & Typical Lifespan Quick-Reference -->
+        {% set sp_name = (cur_appt.species or cur_appt.tree_species or 'Visual Check on Site') if cur_appt is defined and cur_appt else 'Visual Check on Site' %}
+        {% set sp_life = (cur_appt.species_lifespan or cur_appt.lifespan_note or 'Confirm species on arrival; focus on structure clearance & storm exposure') if cur_appt is defined and cur_appt else 'Confirm species on arrival; focus on structure clearance & storm exposure' %}
+        <div id="d5-species-quickref" data-lead-locked="true" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.06);border:1px solid rgba(148,163,184,0.35);font-size:0.84rem;">
+          <div><strong>Likely Tree Species:</strong> {{ sp_name }}</div>
+          <div style="margin-top:2px;"><strong>Typical Yard Lifespan &amp; Trait:</strong> {{ sp_life }}</div>
+        </div>
+
+</body>
+</html>

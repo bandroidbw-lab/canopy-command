@@ -1,72 +1,232 @@
+
+<style id="d6-obsidian-theme">
+  :root {
+    --d6-bg: #0b1120;
+    --d6-surface: #131c2e;
+    --d6-surface-alt: #0f172a;
+    --d6-border: #263348;
+    --d6-text: #f1f5f9;
+    --d6-muted: #94a3b8;
+    --d6-accent: #f59e0b;
+    --d6-accent-soft: rgba(245, 158, 11, 0.16);
+    --d6-cyan: #38bdf8;
+  }
+  html, body {
+    background-color: var(--d6-bg) !important;
+    color: var(--d6-text) !important;
+  }
+  header, nav, .navbar, .topbar, .sidebar, .card, .panel, .box, .tile, .stat-card, .table-wrap, .modal-content, details {
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+    border-color: var(--d6-border) !important;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+  }
+  th {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-accent) !important;
+    border-bottom: 1px solid var(--d6-border) !important;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+    padding: 10px 12px;
+  }
+  td {
+    border-bottom: 1px solid var(--d6-border) !important;
+    color: var(--d6-text) !important;
+    padding: 9px 12px;
+  }
+  tr:nth-child(even) td {
+    background-color: rgba(15, 23, 42, 0.55) !important;
+  }
+  input, select, textarea {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-text) !important;
+    border: 1px solid var(--d6-border) !important;
+  }
+  a { color: var(--d6-cyan); }
+  .badge-d6, .d6-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--d6-accent-soft);
+    color: var(--d6-accent);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    text-decoration: none;
+  }
+  .d6-nested-links {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .d6-nested-links a {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: #1e293b;
+    color: #38bdf8;
+    border: 1px solid #334155;
+    text-decoration: none;
+  }
+  .d6-nested-links a:hover {
+    background: #f59e0b;
+    color: #0b1120;
+    border-color: #f59e0b;
+  }
+  /* 4-Zone Executive Reports Layout */
+  .d6-report-shell { max-width: 1320px; margin: 0 auto; padding: 14px; }
+  .d6-report-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    padding: 12px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface); margin-bottom: 14px;
+  }
+  .d6-kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .d6-kpi-card {
+    padding: 14px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface);
+  }
+  .d6-kpi-label { font-size: 0.76rem; text-transform: uppercase; color: var(--d6-muted); letter-spacing: 0.04em; }
+  .d6-kpi-val { font-size: 1.55rem; font-weight: 700; color: var(--d6-accent); margin-top: 4px; }
+  .d6-report-split {
+    display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; margin-bottom: 16px;
+  }
+  @media (max-width: 960px) { .d6-report-split { grid-template-columns: 1fr; } }
+  .d6-zone-card {
+    border: 1px solid var(--d6-border); border-radius: 10px; padding: 14px; background: var(--d6-surface);
+  }
+  .d6-zone-title {
+    font-size: 0.92rem; font-weight: 700; color: var(--d6-accent);
+    margin: 0 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--d6-border);
+  }
+</style>
+
 {% extends "d6_base.html" %}
 {% block d6_content %}
+  {% set cfg = broadcaster_cfg if broadcaster_cfg is defined else {} %}
+  {% set buffer_list = buffer_items if buffer_items is defined else [] %}
+  {% set corridors = canopy_corridors if canopy_corridors is defined else [] %}
+  {% set active_corridor = current_corridor if current_corridor is defined else None %}
+  {% set test_note = test_result if test_result is defined else None %}
+
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
     <div>
-      <h2 style="margin:0;">D6 Broadcaster</h2>
-      <p style="color:var(--muted);margin:4px 0 0;">Send territory or storm broadcasts. Primed callback lists save directly to the Switchboard.</p>
+      <h2 style="margin:0;">Broadcaster — Post-Storm Canopy Engine</h2>
+      <div style="font-size:0.86rem;color:var(--muted);">
+        Runs automatically in the background from Live Dialer &bull; Max 10 ahead &bull; Auto-leapfrogs on falling pressure
+      </div>
     </div>
-    <a class="btn btn-sm" href="{{ url_for('d6_switchboard') }}">View Primed Callback Lists on Switchboard -></a>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <span style="padding:5px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #10b981;color:#065f46;font-size:0.82rem;font-weight:700;">
+        Rolling Buffer: {{ buffer_list|length }} / 10
+      </span>
+      {% if active_corridor %}
+        <span style="padding:5px 10px;border-radius:8px;background:#eff6ff;border:1px solid #3b82f6;color:#1e40af;font-size:0.82rem;font-weight:700;">
+          Active Corridor: {{ active_corridor.zone }} ({{ active_corridor.baro_trend }})
+        </span>
+      {% endif %}
+    </div>
   </div>
 
-  <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#faf8f4;margin-bottom:18px;">
-    <h3 style="margin:0 0 8px;">Dispatch Broadcast</h3>
-    <form method="post" style="display:grid;gap:10px;">
-      <input type="hidden" name="action" value="send_broadcast" />
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
-        <div>
-          <label style="font-size:0.78rem;font-weight:700;">Target Zip</label><br/>
-          <select name="broadcast_zip" style="width:100%;">
-            {% for zc, zinfo in zip_clusters.items() %}
-              <option value="{{ zc }}">Zip {{ zc }} - {{ zinfo.city }} ({{ zinfo.leads | length }} leads)</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div>
-          <label style="font-size:0.78rem;font-weight:700;">Channel</label><br/>
-          <select name="broadcast_channel" style="width:100%;">
-            <option value="SMS + Voice Alert">SMS + Voice Alert</option>
-            <option value="SMS Broadcast">SMS Broadcast</option>
-            <option value="Storm Priority Dispatch">Storm Priority Dispatch</option>
-          </select>
-        </div>
-      </div>
-      <div>
-        <label style="font-size:0.78rem;font-weight:700;">Broadcast Message</label><br/>
-        <textarea name="broadcast_message" rows="3" style="width:100%;" placeholder="Enter broadcast message to territory or storm corridor..."></textarea>
-      </div>
-      <label style="font-size:0.84rem;font-weight:700;">
-        <input type="checkbox" name="auto_prime_callbacks" value="yes" checked />
-        Save primed callback list to Switchboard automatically
-      </label>
-      <div>
-        <button type="submit" class="btn btn-primary btn-sm">Send Broadcast</button>
-      </div>
-    </form>
-  </div>
+  {% if test_note %}
+    <div style="padding:10px 14px;border-radius:8px;background:#eff6ff;border:1px solid #3b82f6;color:#1e3a8a;margin-bottom:14px;font-size:0.88rem;font-weight:600;">
+      {{ test_note }}
+    </div>
+  {% endif %}
 
-  <h3 style="margin:0 0 8px;">Broadcast History ({{ broadcast_log | length }})</h3>
-  <table>
-    <thead>
-      <tr><th>Broadcast ID</th><th>Time</th><th>Zip</th><th>Channel</th><th>Recipients</th><th>Message</th><th>Switchboard Callback List</th></tr>
-    </thead>
-    <tbody>
-      {% for b in broadcast_log %}
-      <tr>
-        <td><strong>{{ b.id }}</strong></td>
-        <td>{{ b.created_at }}</td>
-        <td>{{ b.target_zip }}</td>
-        <td>{{ b.channel }}</td>
-        <td>{{ b.recipients_est }}</td>
-        <td>{{ b.message }}</td>
-        <td>
-          {% if b.callbacks_primed %}
-            <a class="badge badge-green" href="{{ url_for('d6_switchboard') }}">Saved on Switchboard</a>
-          {% else %}
-            <span class="badge">Not Primed</span>
-          {% endif %}
-        </td>
-      </tr>
+  <!-- Script & D2 Shop Weather Filter Editor (Save & Test only — no Start/Stop buttons) -->
+  <form method="post" action="{{ url_for('d6_broadcaster') }}" style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#faf8f4;margin-bottom:16px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px;">
+      <div>
+        <label style="font-size:0.78rem;font-weight:700;">Barometric Rule (D2 Shop Condition)</label><br/>
+        <select name="baro_rule" style="width:100%;">
+          <option value="rising_post_storm" {{ 'selected' if cfg.baro_rule == 'rising_post_storm' else '' }}>Rising Pressure + Wet/Windy Field (Shop-Bound)</option>
+          <option value="steady_post_storm" {{ 'selected' if cfg.baro_rule == 'steady_post_storm' else '' }}>Steady Post-Storm + High Canopy Wind</option>
+        </select>
+      </div>
+      <div>
+        <label style="font-size:0.78rem;font-weight:700;">Minimum Pressure Trend (hPa / 3h)</label><br/>
+        <input type="text" name="min_baro_delta" value="{{ cfg.min_baro_delta or '+2.0' }}" style="width:100%;" />
+      </div>
+      <div>
+        <label style="font-size:0.78rem;font-weight:700;">Target Canopy Density</label><br/>
+        <input type="text" name="canopy_density" value="{{ cfg.canopy_density or 'High-Density Post-Storm Canopy' }}" style="width:100%;" />
+      </div>
+      <div>
+        <label style="font-size:0.78rem;font-weight:700;">Max Rolling Buffer Ahead</label><br/>
+        <input type="text" value="10 Contractors (Fixed Rolling Cap)" readonly style="width:100%;background:#131c2e;color:#475569;" />
+      </div>
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <label style="font-size:0.78rem;font-weight:700;">Press #1 Broadcast Voice Script</label><br/>
+      <textarea name="broadcast_script" rows="3" style="width:100%;">{{ cfg.broadcast_script or 'Canopy Command post-storm alert for tree service operators: homeowners in your high-density canopy corridor are requesting immediate tree and limb assessments. Press 1 now to connect live.' }}</textarea>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <button type="submit" name="action" value="save_broadcaster" class="btn btn-sm" style="background:#16a34a;color:#131c2e;border-color:#16a34a;font-weight:700;">
+        Save Settings
+      </button>
+      <button type="submit" name="action" value="test_broadcaster" class="btn btn-sm" style="background:#0284c7;color:#131c2e;border-color:#0284c7;font-weight:700;">
+        Test Weather &amp; 10-Lead Buffer
+      </button>
+    </div>
+  </form>
+
+  <!-- Canopy Corridor Leapfrog Monitor -->
+  <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#131c2e;margin-bottom:16px;">
+    <h3 style="margin:0 0 10px;">Canopy Corridor Weather &amp; Auto-Leapfrog Status</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;">
+      {% for c in corridors %}
+        {% set is_selected = active_corridor and active_corridor.id == c.id %}
+        <div style="border:1px solid {{ '#10b981' if is_selected else ('#ef4444' if c.leapfrogged else 'var(--border)') }};border-radius:8px;padding:10px;background:{{ '#ecfdf5' if is_selected else ('#fef2f2' if c.leapfrogged else '#131c2e') }};">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+            <strong style="font-size:0.9rem;">{{ c.zone }} (ZIP {{ c.zip }})</strong>
+            <span style="font-size:0.74rem;font-weight:800;padding:2px 7px;border-radius:999px;background:{{ '#065f46' if is_selected else '#991b1b' }};color:#131c2e;">
+              {{ 'ACTIVE SHOP WINDOW' if is_selected else 'LEAPFROGGED' }}
+            </span>
+          </div>
+          <div style="font-size:0.82rem;color:#334155;">Barometer: <strong>{{ c.baro_trend }}</strong> &bull; Field: {{ c.field_condition }}</div>
+          <div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">{{ c.reason }}</div>
+        </div>
       {% endfor %}
-    </tbody>
-  </table>
+    </div>
+  </div>
+
+  <!-- 10-Item Rolling Queue Feeding Auto Dialer Slot 3 -->
+  <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#131c2e;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+      <h3 style="margin:0;">Rolling 10-Item Buffer (Feeds Auto Dialer Slot 3 One at a Time)</h3>
+      <span style="font-size:0.8rem;color:var(--muted);">Next Ready item surfaces in Slot 3</span>
+    </div>
+    {% if buffer_list %}
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        {% for item in buffer_list[:10] %}
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid {{ '#10b981' if loop.first else 'var(--border)' }};border-radius:8px;background:{{ '#ecfdf5' if loop.first else '#131c2e' }};">
+            <div>
+              <strong>#{{ loop.index }} {{ item.name }}</strong>
+              <span style="font-size:0.84rem;color:var(--muted);">&bull; {{ item.phone }} &bull; ZIP {{ item.zip }} &bull; {{ item.weather_note }}</span>
+            </div>
+            <span style="font-size:0.76rem;font-weight:700;color:{{ '#065f46' if loop.first else '#64748b' }};">
+              {{ 'NEXT IN SLOT 3' if loop.first else 'QUEUED AHEAD' }}
+            </span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="padding:16px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:8px;">
+        Buffer stands by until Live Dialer opens, then keeps 10 shop-bound canopy contractors queued ahead.
+      </div>
+    {% endif %}
+  </div>
 {% endblock %}

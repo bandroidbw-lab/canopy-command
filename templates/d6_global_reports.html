@@ -1,52 +1,387 @@
+
+<style id="d6-obsidian-theme">
+  :root {
+    --d6-bg: #0b1120;
+    --d6-surface: #131c2e;
+    --d6-surface-alt: #0f172a;
+    --d6-border: #263348;
+    --d6-text: #f1f5f9;
+    --d6-muted: #94a3b8;
+    --d6-accent: #f59e0b;
+    --d6-accent-soft: rgba(245, 158, 11, 0.16);
+    --d6-cyan: #38bdf8;
+  }
+  html, body {
+    background-color: var(--d6-bg) !important;
+    color: var(--d6-text) !important;
+  }
+  header, nav, .navbar, .topbar, .sidebar, .card, .panel, .box, .tile, .stat-card, .table-wrap, .modal-content, details {
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+    border-color: var(--d6-border) !important;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+  }
+  th {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-accent) !important;
+    border-bottom: 1px solid var(--d6-border) !important;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+    padding: 10px 12px;
+  }
+  td {
+    border-bottom: 1px solid var(--d6-border) !important;
+    color: var(--d6-text) !important;
+    padding: 9px 12px;
+  }
+  tr:nth-child(even) td {
+    background-color: rgba(15, 23, 42, 0.55) !important;
+  }
+  input, select, textarea {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-text) !important;
+    border: 1px solid var(--d6-border) !important;
+  }
+  a { color: var(--d6-cyan); }
+  .badge-d6, .d6-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--d6-accent-soft);
+    color: var(--d6-accent);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    text-decoration: none;
+  }
+  .d6-nested-links {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .d6-nested-links a {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: #1e293b;
+    color: #38bdf8;
+    border: 1px solid #334155;
+    text-decoration: none;
+  }
+  .d6-nested-links a:hover {
+    background: #f59e0b;
+    color: #0b1120;
+    border-color: #f59e0b;
+  }
+  /* 4-Zone Executive Reports Layout */
+  .d6-report-shell { max-width: 1320px; margin: 0 auto; padding: 14px; }
+  .d6-report-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    padding: 12px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface); margin-bottom: 14px;
+  }
+  .d6-kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .d6-kpi-card {
+    padding: 14px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface);
+  }
+  .d6-kpi-label { font-size: 0.76rem; text-transform: uppercase; color: var(--d6-muted); letter-spacing: 0.04em; }
+  .d6-kpi-val { font-size: 1.55rem; font-weight: 700; color: var(--d6-accent); margin-top: 4px; }
+  .d6-report-split {
+    display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; margin-bottom: 16px;
+  }
+  @media (max-width: 960px) { .d6-report-split { grid-template-columns: 1fr; } }
+  .d6-zone-card {
+    border: 1px solid var(--d6-border); border-radius: 10px; padding: 14px; background: var(--d6-surface);
+  }
+  .d6-zone-title {
+    font-size: 0.92rem; font-weight: 700; color: var(--d6-accent);
+    margin: 0 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--d6-border);
+  }
+</style>
+
 {% extends "d6_base.html" %}
 {% block d6_content %}
-  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+
+<div id="d6-exec-report-zones" class="d6-report-shell">
+  <div class="d6-report-bar">
     <div>
-      <h2 style="margin:0;">D6 Global Reporting</h2>
-      <p style="color:var(--muted);margin:4px 0 0;">Cross-tenant production, appointments, callbacks, missed texts, and revenue by date range.</p>
+      <span class="badge-d6">D6 EXECUTIVE REPORTS</span>
+      <strong style="margin-left:8px;font-size:1.05rem;">Territory Capacity, Appts &amp; Tenant Performance</strong>
     </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      <a class="btn btn-sm {% if preset == 'last_week' %}btn-primary{% endif %}" href="{{ url_for('d6_global_reports', preset='last_week', q=search_q) }}">Last 7d</a>
-      <a class="btn btn-sm {% if preset == '30d' %}btn-primary{% endif %}" href="{{ url_for('d6_global_reports', preset='30d', q=search_q) }}">30d</a>
-      <a class="btn btn-sm {% if preset == '60d' %}btn-primary{% endif %}" href="{{ url_for('d6_global_reports', preset='60d', q=search_q) }}">60d</a>
-      <a class="btn btn-sm {% if preset == '90d' %}btn-primary{% endif %}" href="{{ url_for('d6_global_reports', preset='90d', q=search_q) }}">90d</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="/d6/global-reports" class="d6-pill">All Territories</a>
+      <a href="/d6/global-reports?region=CO" class="d6-pill">CO (800–816)</a>
+      <a href="/d6/global-reports?region=NC" class="d6-pill">NC (270–289)</a>
+    </div>
+  </div>
+  <div class="d6-kpi-grid">
+    <div class="d6-kpi-card"><div class="d6-kpi-label">Active Tiers</div><div class="d6-kpi-val">Member &amp; Pilot</div></div>
+    <div class="d6-kpi-card"><div class="d6-kpi-label">Total Appts</div><div class="d6-kpi-val">{{ total_appts if total_appts is defined else (appts|length if appts is defined else 0) }}</div></div>
+    <div class="d6-kpi-card"><div class="d6-kpi-label">Territories</div><div class="d6-kpi-val">CO • NC</div></div>
+    <div class="d6-kpi-card"><div class="d6-kpi-label">SMS Engine</div><div class="d6-kpi-val">4-Flow Active</div></div>
+  </div>
+</div>
+
+  {% set cur_preset = preset if preset is defined else '90d' %}
+  {% set cur_scope = report_scope if report_scope is defined else 'global' %}
+  {% set sel_tenant = selected_tenant if selected_tenant is defined else None %}
+  {% set rows_list = matched_tenants if matched_tenants is defined else [] %}
+  {% set metrics = agg if agg is defined else {'leads_run': 0, 'ad_hocs': 0, 'appointments_set': 0, 'callbacks': 0, 'missed_texts': 0, 'revenue': 0} %}
+
+  <div style="margin-bottom:14px;">
+    <h2 style="margin:0 0 10px;">Reports</h2>
+
+    <!-- Date Buttons (30d, 60d, 90d default) + Calendar From/To from Release -->
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+      <a class="btn btn-sm" style="{{ 'background:#0f172a;color:#131c2e;border-color:#0f172a;' if cur_preset == '30d' else '' }}" href="{{ url_for('d6_global_reports', preset='30d', scope=cur_scope, q=search_q, tenant=(sel_tenant.username if sel_tenant else '')) }}">30 Days</a>
+      <a class="btn btn-sm" style="{{ 'background:#0f172a;color:#131c2e;border-color:#0f172a;' if cur_preset == '60d' else '' }}" href="{{ url_for('d6_global_reports', preset='60d', scope=cur_scope, q=search_q, tenant=(sel_tenant.username if sel_tenant else '')) }}">60 Days</a>
+      <a class="btn btn-sm" style="{{ 'background:#0f172a;color:#131c2e;border-color:#0f172a;' if cur_preset == '90d' else '' }}" href="{{ url_for('d6_global_reports', preset='90d', scope=cur_scope, q=search_q, tenant=(sel_tenant.username if sel_tenant else '')) }}">90 Days</a>
+
+      <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;">
+        <input type="hidden" name="preset" value="custom" />
+        <input type="hidden" name="scope" value="{{ cur_scope }}" />
+        <input type="hidden" name="q" value="{{ search_q or '' }}" />
+        {% if sel_tenant %}
+          <input type="hidden" name="tenant" value="{{ sel_tenant.username or sel_tenant.tenant_id }}" />
+        {% endif %}
+        <label style="font-size:0.78rem;font-weight:700;">From:</label>
+        <input type="date" name="start_date" min="2026-11-01" value="{{ start_dt or '2026-11-01' }}" />
+        <label style="font-size:0.78rem;font-weight:700;">To:</label>
+        <input type="date" name="end_date" min="2026-11-01" value="{{ end_dt or '' }}" />
+        <button type="submit" class="btn btn-sm">Apply Dates</button>
+      </form>
+    </div>
+
+    <!-- Global / Single Tenant Buttons + Search Bar -->
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--border);">
+      <a class="btn btn-sm" style="{{ 'background:#0284c7;color:#131c2e;border-color:#0284c7;' if cur_scope == 'global' else '' }}" href="{{ url_for('d6_global_reports', preset=cur_preset, start_date=start_dt, end_date=end_dt, scope='global') }}">Global Report</a>
+      <a class="btn btn-sm" style="{{ 'background:#0284c7;color:#131c2e;border-color:#0284c7;' if cur_scope == 'single' else '' }}" href="{{ url_for('d6_global_reports', preset=cur_preset, start_date=start_dt, end_date=end_dt, scope='single', q=search_q, tenant=(sel_tenant.username if sel_tenant else '')) }}">Single Tenant Report</a>
+
+      <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;">
+        <input type="hidden" name="preset" value="{{ cur_preset }}" />
+        <input type="hidden" name="start_date" value="{{ start_dt or '' }}" />
+        <input type="hidden" name="end_date" value="{{ end_dt or '' }}" />
+        <input type="hidden" name="scope" value="single" />
+        <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Search tenant..." />
+        <button type="submit" class="btn btn-sm">Search</button>
+      </form>
     </div>
   </div>
 
-  <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px;">
-    <input type="text" name="q" value="{{ search_q }}" placeholder="Tenant or zip..." />
-    <input type="date" name="start_date" value="{{ start_dt }}" />
-    <input type="date" name="end_date" value="{{ end_dt }}" />
-    <button type="submit" class="btn btn-primary btn-sm">Apply Range</button>
-  </form>
-
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px;">
-    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">LEADS RUN</div><strong style="font-size:1.2rem;">{{ agg.leads_run }}</strong></div>
-    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">AD HOCS</div><strong style="font-size:1.2rem;">{{ agg.ad_hocs }}</strong></div>
-    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">APPOINTMENTS</div><strong style="font-size:1.2rem;">{{ agg.appointments_set }}</strong></div>
-    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">CALLBACKS</div><strong style="font-size:1.2rem;">{{ agg.callbacks }}</strong></div>
-    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">MISSED TEXTS</div><strong style="font-size:1.2rem;">{{ agg.missed_texts }}</strong></div>
-    <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">REVENUE</div><strong style="font-size:1.2rem;">${{ "%.2f"|format(agg.revenue) }}</strong></div>
-  </div>
-
-  <table>
-    <thead>
-      <tr><th>Tenant</th><th>Tier</th><th>Zips</th><th>Leads Run</th><th>Ad Hocs</th><th>Appointments</th><th>Callbacks</th><th>Missed Texts</th><th>Revenue</th></tr>
-    </thead>
-    <tbody>
-      {% for item in matched_tenants %}
-      <tr>
-        <td><strong>{{ item.tenant.short_name }}</strong></td>
-        <td>{{ item.tenant.tier }}</td>
-        <td>{{ item.tenant.zips | join(', ') }}</td>
-        <td>{{ item.totals.leads_run }}</td>
-        <td>{{ item.totals.ad_hocs }}</td>
-        <td>{{ item.totals.appointments_set }}</td>
-        <td>{{ item.totals.callbacks }}</td>
-        <td>{{ item.totals.missed_texts }}</td>
-        <td>${{ "%.2f"|format(item.totals.revenue) }}</td>
-      </tr>
+  {% if cur_scope == 'single' and search_q and rows_list %}
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px;padding:10px;border:1px solid var(--border);border-radius:8px;background:#131c2e;">
+      <span style="font-size:0.8rem;font-weight:700;">Select Tenant:</span>
+      {% for row in rows_list %}
+        {% set t_obj = row.tenant %}
+        {% set t_key = t_obj.username or t_obj.tenant_id %}
+        <a href="{{ url_for('d6_global_reports', preset=cur_preset, start_date=start_dt, end_date=end_dt, scope='single', q=search_q, tenant=t_key) }}" class="btn btn-sm" style="background:{{ '#0f172a' if (sel_tenant and (sel_tenant.username == t_obj.username)) else '#334155' }};color:#131c2e;text-decoration:none;">
+          {{ t_obj.short_name or t_obj.company_legal_name or t_key }}
+        </a>
       {% endfor %}
-    </tbody>
-  </table>
+    </div>
+  {% endif %}
+
+  <!-- Reports Output Area (Below Controls) -->
+  <div id="reports-output-panel" style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#131c2e;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+      <strong>
+        {% if cur_scope == 'single' %}
+          Single Tenant Report{% if sel_tenant %} — {{ sel_tenant.short_name or sel_tenant.company_legal_name }}{% endif %}
+        {% else %}
+          Global Report (All Active Tenants)
+        {% endif %}
+      </strong>
+      <span style="font-size:0.82rem;color:var(--muted);">Window: {{ start_dt }} to {{ end_dt }}</span>
+    </div>
+
+    {% if cur_scope == 'single' and not sel_tenant %}
+      <div style="padding:20px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:8px;">
+        Search and select a tenant above to view their Single Tenant Report.
+      </div>
+    {% else %}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:16px;">
+        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">LEADS RUN</div><strong style="font-size:1.2rem;">{{ metrics.leads_run }}</strong></div>
+        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">AD HOCS</div><strong style="font-size:1.2rem;">{{ metrics.ad_hocs }}</strong></div>
+        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">APPOINTMENTS</div><strong style="font-size:1.2rem;">{{ metrics.appointments_set }}</strong></div>
+        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">CALLBACKS</div><strong style="font-size:1.2rem;">{{ metrics.callbacks }}</strong></div>
+        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">MISSED TEXTS</div><strong style="font-size:1.2rem;">{{ metrics.missed_texts }}</strong></div>
+        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">REVENUE</div><strong style="font-size:1.2rem;">${{ "%.2f"|format(metrics.revenue or 0) }}</strong></div>
+      </div>
+
+      {% if rows_list %}
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:0.86rem;">
+            <thead>
+              <tr style="background:#131c2e;text-align:left;">
+                <th style="padding:8px;border-bottom:1px solid var(--border);">Tenant</th>
+                <th style="padding:8px;border-bottom:1px solid var(--border);">Tier</th>
+                <th style="padding:8px;border-bottom:1px solid var(--border);">Leads</th>
+                <th style="padding:8px;border-bottom:1px solid var(--border);">Ad Hocs</th>
+                <th style="padding:8px;border-bottom:1px solid var(--border);">Appts</th>
+                <th style="padding:8px;border-bottom:1px solid var(--border);">Callbacks</th>
+                <th style="padding:8px;border-bottom:1px solid var(--border);">Missed Texts</th>
+                <th style="padding:8px;border-bottom:1px solid var(--border);">Revenue</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows_list %}
+                {% set t_obj = row.tenant %}
+                {% set tot = row.totals %}
+                <tr>
+                  <td style="padding:8px;border-bottom:1px solid var(--border);font-weight:700;">{{ t_obj.short_name or t_obj.company_legal_name or t_obj.username }}</td>
+                  <td style="padding:8px;border-bottom:1px solid var(--border);">{{ t_obj.tier or 'Pilot' }}</td>
+                  <td style="padding:8px;border-bottom:1px solid var(--border);">{{ tot.leads_run }}</td>
+                  <td style="padding:8px;border-bottom:1px solid var(--border);">{{ tot.ad_hocs }}</td>
+                  <td style="padding:8px;border-bottom:1px solid var(--border);">{{ tot.appointments_set }}</td>
+                  <td style="padding:8px;border-bottom:1px solid var(--border);">{{ tot.callbacks }}</td>
+                  <td style="padding:8px;border-bottom:1px solid var(--border);">{{ tot.missed_texts }}</td>
+                  <td style="padding:8px;border-bottom:1px solid var(--border);">${{ "%.2f"|format(tot.revenue or 0) }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div style="color:var(--muted);font-size:0.88rem;">No tenant activity recorded in this date window yet.</div>
+      {% endif %}
+    {% endif %}
+  </div>
+
+  {% set z_rep = zip_report if zip_report is defined else {'zips': [], 'zips_text': '', 'quota': 40, 'total_scanned': 0, 'passed_validity': 0, 'tier_a_count': 0, 'tier_b_count': 0, 'cooldown_excluded': 0, 'hazard_counts': {}, 'per_zip_rows': [], 'tier_a_runway_months': 0.0, 'combined_runway_months': 0.0} %}
+  {% set h_flags = hazard_flags if hazard_flags is defined else [] %}
+  {% set v_gates = validity_gates if validity_gates is defined else {'require_structure': True, 'require_canopy_reach': True, 'require_address': True, 'cooldown_days': 180} %}
+
+  <!-- ZIP Territory Inventory & Capacity Report (On Same Reports Page) -->
+  <div id="zip-inventory-panel" style="margin-top:16px;border:1px solid var(--border);border-radius:10px;padding:14px;background:#131c2e;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+      <strong>ZIP Territory Inventory &amp; Capacity</strong>
+      <span style="font-size:0.82rem;color:var(--muted);">Tier A (Phone + Field) vs. Tier B (Field / Door-Only)</span>
+    </div>
+
+    <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+      <input type="hidden" name="preset" value="{{ cur_preset }}" />
+      <input type="hidden" name="start_date" value="{{ start_dt or '' }}" />
+      <input type="hidden" name="end_date" value="{{ end_dt or '' }}" />
+      <input type="hidden" name="scope" value="{{ cur_scope }}" />
+      <input type="hidden" name="q" value="{{ search_q or '' }}" />
+      <label style="font-size:0.8rem;font-weight:700;">ZIP(s):</label>
+      <input type="text" name="zip_q" value="{{ zip_query or '' }}" placeholder="e.g. 81101, 81123" style="min-width:160px;" />
+      <label style="font-size:0.8rem;font-weight:700;">Monthly Lead Quota:</label>
+      <input type="number" name="quota" min="1" max="5000" value="{{ z_rep.quota or 40 }}" style="width:82px;" />
+      <button type="submit" class="btn btn-sm">Run ZIP Inventory</button>
+    </form>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;margin-bottom:12px;">
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">PARCELS SCANNED</div><strong style="font-size:1.2rem;">{{ z_rep.total_scanned }}</strong></div>
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">PASSED VALIDITY</div><strong style="font-size:1.2rem;">{{ z_rep.passed_validity }}</strong></div>
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">TIER A (PHONE + FIELD)</div><strong style="font-size:1.2rem;">{{ z_rep.tier_a_count }}</strong></div>
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">TIER B (DOOR-ONLY)</div><strong style="font-size:1.2rem;">{{ z_rep.tier_b_count }}</strong></div>
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">TIER A RUNWAY (MO)</div><strong style="font-size:1.2rem;">{{ z_rep.tier_a_runway_months }}</strong></div>
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:#faf8f4;"><div style="font-size:0.74rem;color:var(--muted);">COMBINED RUNWAY (MO)</div><strong style="font-size:1.2rem;">{{ z_rep.combined_runway_months }}</strong></div>
+    </div>
+
+    {% if z_rep.per_zip_rows %}
+      <div style="overflow-x:auto;margin-bottom:10px;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+          <thead>
+            <tr style="background:#131c2e;text-align:left;">
+              <th style="padding:7px;border-bottom:1px solid var(--border);">ZIP</th>
+              <th style="padding:7px;border-bottom:1px solid var(--border);">Scanned</th>
+              <th style="padding:7px;border-bottom:1px solid var(--border);">Passed Validity</th>
+              <th style="padding:7px;border-bottom:1px solid var(--border);">Tier A (Phone + Field)</th>
+              <th style="padding:7px;border-bottom:1px solid var(--border);">Tier B (Door-Only)</th>
+              <th style="padding:7px;border-bottom:1px solid var(--border);">Cooldown Hold</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for zr in z_rep.per_zip_rows %}
+              <tr>
+                <td style="padding:7px;border-bottom:1px solid var(--border);font-weight:700;">{{ zr.zip }}</td>
+                <td style="padding:7px;border-bottom:1px solid var(--border);">{{ zr.scanned }}</td>
+                <td style="padding:7px;border-bottom:1px solid var(--border);">{{ zr.passed }}</td>
+                <td style="padding:7px;border-bottom:1px solid var(--border);">{{ zr.tier_a }}</td>
+                <td style="padding:7px;border-bottom:1px solid var(--border);">{{ zr.tier_b }}</td>
+                <td style="padding:7px;border-bottom:1px solid var(--border);">{{ zr.cooldown }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div style="color:var(--muted);font-size:0.86rem;">Enter one or more ZIP codes above to inspect parcel inventory, Tier A/Tier B split, and monthly runway capacity.</div>
+    {% endif %}
+  </div>
+
+  <!-- Plain-English Hazard & Validity Rules (On Same Reports Page) -->
+  <div id="hazard-validity-panel" style="margin-top:16px;border:1px solid var(--border);border-radius:10px;padding:14px;background:#131c2e;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+      <strong>Hazard &amp; Validity Rules</strong>
+      <span style="font-size:0.82rem;color:var(--muted);">Plain-English Clearance Flags &amp; Validity Gates</span>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+      <!-- Validity Gates Form -->
+      <form method="post" action="{{ url_for('d6_global_reports', preset=cur_preset, start_date=start_dt, end_date=end_dt, scope=cur_scope, q=search_q, zip_q=zip_query, quota=z_rep.quota) }}" style="border:1px solid var(--border);border-radius:8px;padding:12px;background:#faf8f4;">
+        <input type="hidden" name="action" value="save_validity_gates" />
+        <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Validity Gates</div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;margin-bottom:6px;">
+          <input type="checkbox" name="require_structure" {% if v_gates.require_structure %}checked{% endif %} />
+          <span>Real structure on parcel (excludes vacant lots)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;margin-bottom:6px;">
+          <input type="checkbox" name="require_canopy_reach" {% if v_gates.require_canopy_reach %}checked{% endif %} />
+          <span>Tree tall &amp; close enough to reach target</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;margin-bottom:8px;">
+          <input type="checkbox" name="require_address" {% if v_gates.require_address %}checked{% endif %} />
+          <span>Deliverable street address</span>
+        </label>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <label style="font-size:0.82rem;font-weight:700;">Cooldown Days:</label>
+          <input type="number" name="cooldown_days" min="0" max="730" value="{{ v_gates.cooldown_days if v_gates.cooldown_days is not none else 180 }}" style="width:76px;" />
+        </div>
+        <button type="submit" class="btn btn-sm">Save Validity Gates</button>
+      </form>
+
+      <!-- Hazard Flags List + Add New Flag -->
+      <div style="border:1px solid var(--border);border-radius:8px;padding:12px;background:#faf8f4;">
+        <div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Hazard Flags</div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
+          {% for hf in h_flags %}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:#131c2e;font-size:0.83rem;">
+              <div>
+                <strong>{{ hf.label }}</strong>
+                <span style="color:var(--muted);">— {{ hf.target }}</span>
+              </div>
+              <form method="post" action="{{ url_for('d6_global_reports', preset=cur_preset, start_date=start_dt, end_date=end_dt, scope=cur_scope, q=search_q, zip_q=zip_query, quota=z_rep.quota) }}" style="margin:0;">
+                <input type="hidden" name="action" value="toggle_hazard_flag" />
+                <input type="hidden" name="flag_id" value="{{ hf.id }}" />
+                <button type="submit" class="btn btn-sm">{{ 'Active' if hf.active else 'Off' }}</button>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+
+        <form method="post" action="{{ url_for('d6_global_reports', preset=cur_preset, start_date=start_dt, end_date=end_dt, scope=cur_scope, q=search_q, zip_q=zip_query, quota=z_rep.quota) }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <input type="hidden" name="action" value="add_hazard_flag" />
+          <input type="text" name="hazard_label" placeholder="New hazard flag (plain words)..." style="flex:1;min-width:160px;" />
+          <input type="text" name="hazard_target" placeholder="Target (e.g. Roof, Driveway)" style="width:140px;" />
+          <button type="submit" class="btn btn-sm">Add Hazard</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
 {% endblock %}

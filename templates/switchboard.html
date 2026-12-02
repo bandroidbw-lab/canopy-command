@@ -1,6 +1,142 @@
 {% extends "base.html" %}
-{% block title %}Switchboard - Canopy Command{% endblock %}
+{% block title %}Switchboard - Canopy Command
+<div id="d6-autodialer-queues" class="d6-zone-card" style="margin:12px 0;">
+  <div class="d6-zone-title">Auto Dialer Queue Priority (Below Hold Queue)</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
+    <div style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #263348;">
+      <div style="font-size:0.72rem;color:#94a3b8;">1 • CALLBACK FIELD</div>
+      <div style="font-weight:700;color:#f59e0b;font-size:0.95rem;">Scheduled</div>
+    </div>
+    <div style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #263348;">
+      <div style="font-size:0.72rem;color:#94a3b8;">2 • CALLBACK FIELD</div>
+      <div style="font-weight:700;color:#f59e0b;font-size:0.95rem;">Usage</div>
+    </div>
+    <div style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #263348;">
+      <div style="font-size:0.72rem;color:#94a3b8;">3 • PILOT ≥ 7 DAYS</div>
+      <div style="font-weight:700;color:#f59e0b;font-size:0.95rem;">No Usage</div>
+    </div>
+    <div style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #263348;">
+      <div style="font-size:0.72rem;color:#94a3b8;">4 • PRIME LISTS</div>
+      <div style="font-weight:700;color:#f59e0b;font-size:0.95rem;">Broadcaster</div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
 {% block content %}
+
+<style id="d6-obsidian-theme">
+  :root {
+    --d6-bg: #0b1120;
+    --d6-surface: #131c2e;
+    --d6-surface-alt: #0f172a;
+    --d6-border: #263348;
+    --d6-text: #f1f5f9;
+    --d6-muted: #94a3b8;
+    --d6-accent: #f59e0b;
+    --d6-accent-soft: rgba(245, 158, 11, 0.16);
+    --d6-cyan: #38bdf8;
+  }
+  html, body {
+    background-color: var(--d6-bg) !important;
+    color: var(--d6-text) !important;
+  }
+  header, nav, .navbar, .topbar, .sidebar, .card, .panel, .box, .tile, .stat-card, .table-wrap, .modal-content, details {
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+    border-color: var(--d6-border) !important;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+  }
+  th {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-accent) !important;
+    border-bottom: 1px solid var(--d6-border) !important;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+    padding: 10px 12px;
+  }
+  td {
+    border-bottom: 1px solid var(--d6-border) !important;
+    color: var(--d6-text) !important;
+    padding: 9px 12px;
+  }
+  tr:nth-child(even) td {
+    background-color: rgba(15, 23, 42, 0.55) !important;
+  }
+  input, select, textarea {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-text) !important;
+    border: 1px solid var(--d6-border) !important;
+  }
+  a { color: var(--d6-cyan); }
+  .badge-d6, .d6-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--d6-accent-soft);
+    color: var(--d6-accent);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    text-decoration: none;
+  }
+  .d6-nested-links {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .d6-nested-links a {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: #1e293b;
+    color: #38bdf8;
+    border: 1px solid #334155;
+    text-decoration: none;
+  }
+  .d6-nested-links a:hover {
+    background: #f59e0b;
+    color: #0b1120;
+    border-color: #f59e0b;
+  }
+  /* 4-Zone Executive Reports Layout */
+  .d6-report-shell { max-width: 1320px; margin: 0 auto; padding: 14px; }
+  .d6-report-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    padding: 12px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface); margin-bottom: 14px;
+  }
+  .d6-kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .d6-kpi-card {
+    padding: 14px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface);
+  }
+  .d6-kpi-label { font-size: 0.76rem; text-transform: uppercase; color: var(--d6-muted); letter-spacing: 0.04em; }
+  .d6-kpi-val { font-size: 1.55rem; font-weight: 700; color: var(--d6-accent); margin-top: 4px; }
+  .d6-report-split {
+    display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; margin-bottom: 16px;
+  }
+  @media (max-width: 960px) { .d6-report-split { grid-template-columns: 1fr; } }
+  .d6-zone-card {
+    border: 1px solid var(--d6-border); border-radius: 10px; padding: 14px; background: var(--d6-surface);
+  }
+  .d6-zone-title {
+    font-size: 0.92rem; font-weight: 700; color: var(--d6-accent);
+    margin: 0 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--d6-border);
+  }
+</style>
+
 <section class="totals-grid" aria-label="Scoreboard">
     <div class="total-box">
         <div class="label">PIL</div>

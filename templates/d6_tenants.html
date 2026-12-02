@@ -1,99 +1,309 @@
+
+<!-- CANOPY_D6_PILOT_PARTNER_UI -->
+<div id="canopy-pilot-bar" style="background:#0f172a;border:1px solid #334155;border-left:4px solid #f59e0b;border-radius:10px;padding:14px 18px;margin:14px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;color:#f8fafc;">
+  <div>
+    <div style="font-weight:700;color:#f59e0b;font-size:14px;">Live Sales &amp; Pre-Release Controls</div>
+    <div style="font-size:13px;color:#cbd5e1;margin-top:2px;">
+      30-Day Pilot Trial ($0 due today, card on file, <strong>20% ZIP lead cap</strong>) &bull; Pre-Release Partner ($0 due, tracks <strong>Value Delivered</strong>)
+    </div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+    <input id="quick-zip-calc" type="text" placeholder="Enter ZIPs (e.g. 81101, 28202)" oninput="updatePilotCalc(this.value)" style="background:#0b1120;border:1px solid #475569;color:#f8fafc;padding:7px 11px;border-radius:6px;font-size:13px;width:210px;" />
+    <span id="quick-zip-result" style="background:#1e293b;border:1px solid #f59e0b;color:#fbbf24;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:600;">
+      20% Pilot Cap: 0 leads (0/mo)
+    </span>
+    <a href="/d2/board/demo/home" target="_blank" style="background:#f59e0b;color:#0b1120;font-weight:700;padding:7px 13px;border-radius:6px;text-decoration:none;font-size:13px;">
+      Launch Demo Board
+    </a>
+  </div>
+</div>
+<script>
+function updatePilotCalc(raw) {
+  const zips = (raw || "").split(",").map(s => s.trim()).filter(Boolean);
+  const monthly = zips.length * 25;
+  const cap = monthly > 0 ? Math.max(1, Math.round(monthly * 0.20)) : 0;
+  const el = document.getElementById("quick-zip-result");
+  if (el) {
+    el.textContent = `20% Pilot Cap: ${cap} leads (${monthly}/mo full)`;
+  }
+}
+</script>
+<!-- END_CANOPY_D6_PILOT_PARTNER_UI -->
+
+
+<style id="d6-obsidian-theme">
+  :root {
+    --d6-bg: #0b1120;
+    --d6-surface: #131c2e;
+    --d6-surface-alt: #0f172a;
+    --d6-border: #263348;
+    --d6-text: #f1f5f9;
+    --d6-muted: #94a3b8;
+    --d6-accent: #f59e0b;
+    --d6-accent-soft: rgba(245, 158, 11, 0.16);
+    --d6-cyan: #38bdf8;
+  }
+  html, body {
+    background-color: var(--d6-bg) !important;
+    color: var(--d6-text) !important;
+  }
+  header, nav, .navbar, .topbar, .sidebar, .card, .panel, .box, .tile, .stat-card, .table-wrap, .modal-content, details {
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+    border-color: var(--d6-border) !important;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--d6-surface) !important;
+    color: var(--d6-text) !important;
+  }
+  th {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-accent) !important;
+    border-bottom: 1px solid var(--d6-border) !important;
+    text-transform: uppercase;
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+    padding: 10px 12px;
+  }
+  td {
+    border-bottom: 1px solid var(--d6-border) !important;
+    color: var(--d6-text) !important;
+    padding: 9px 12px;
+  }
+  tr:nth-child(even) td {
+    background-color: rgba(15, 23, 42, 0.55) !important;
+  }
+  input, select, textarea {
+    background-color: var(--d6-surface-alt) !important;
+    color: var(--d6-text) !important;
+    border: 1px solid var(--d6-border) !important;
+  }
+  a { color: var(--d6-cyan); }
+  .badge-d6, .d6-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--d6-accent-soft);
+    color: var(--d6-accent);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    text-decoration: none;
+  }
+  .d6-nested-links {
+    display: inline-flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .d6-nested-links a {
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: #1e293b;
+    color: #38bdf8;
+    border: 1px solid #334155;
+    text-decoration: none;
+  }
+  .d6-nested-links a:hover {
+    background: #f59e0b;
+    color: #0b1120;
+    border-color: #f59e0b;
+  }
+  /* 4-Zone Executive Reports Layout */
+  .d6-report-shell { max-width: 1320px; margin: 0 auto; padding: 14px; }
+  .d6-report-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    padding: 12px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface); margin-bottom: 14px;
+  }
+  .d6-kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 16px;
+  }
+  .d6-kpi-card {
+    padding: 14px 16px; border-radius: 10px; border: 1px solid var(--d6-border);
+    background: var(--d6-surface);
+  }
+  .d6-kpi-label { font-size: 0.76rem; text-transform: uppercase; color: var(--d6-muted); letter-spacing: 0.04em; }
+  .d6-kpi-val { font-size: 1.55rem; font-weight: 700; color: var(--d6-accent); margin-top: 4px; }
+  .d6-report-split {
+    display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; margin-bottom: 16px;
+  }
+  @media (max-width: 960px) { .d6-report-split { grid-template-columns: 1fr; } }
+  .d6-zone-card {
+    border: 1px solid var(--d6-border); border-radius: 10px; padding: 14px; background: var(--d6-surface);
+  }
+  .d6-zone-title {
+    font-size: 0.92rem; font-weight: 700; color: var(--d6-accent);
+    margin: 0 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--d6-border);
+  }
+</style>
+
 {% extends "d6_base.html" %}
 {% block d6_content %}
+  {% set show_form = open_new_form if open_new_form is defined else False %}
+  {% set results_list = matched_tenants if matched_tenants is defined else [] %}
+  {% set sel_tenant = active_tenant if active_tenant is defined else None %}
+  {% set t_slug = (sel_tenant.username or sel_tenant.tenant_id or 'tenant') if sel_tenant else '' %}
+
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
-    <div>
-      <h2 style="margin:0;">D6 Tenant Directory & Provisioning</h2>
-      <p style="color:var(--muted);margin:4px 0 0;">Manage Pilot/Member tiers, White-Glove pre-pay balances, and create new D2 tenants.</p>
-    </div>
-    <form method="get" action="{{ url_for('d6_tenants') }}" style="display:flex;gap:6px;align-items:center;">
-      <input type="text" name="q" value="{{ search_q }}" placeholder="Filter tenants..." />
-      <button type="submit" class="btn btn-sm">Filter</button>
+    <h2 style="margin:0;">Home — Tenant Board</h2>
+    <form method="get" action="{{ url_for('d6_tenants') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Search tenant..." />
+      <button type="submit" class="btn btn-sm">Search</button>
+      <button type="button" id="btn-toggle-new-tenant" class="btn btn-sm" style="background:#0284c7;color:#f8fafc;border-color:#0284c7;">New Tenant</button>
     </form>
   </div>
 
-  <div id="new-tenant" style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#faf8f4;margin-bottom:18px;">
-    <h3 style="margin:0 0 8px;">Create New D2 Tenant</h3>
-    <form method="post" style="display:grid;gap:10px;">
+  {% if search_q %}
+    <div id="search-results-panel" style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;background:#131c2e;">
+      <div style="font-weight:700;margin-bottom:8px;">Search Results for "{{ search_q }}"</div>
+      {% if results_list %}
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          {% for t in results_list %}
+            {% set tid_val = t.username or t.tenant_id %}
+            <a href="{{ url_for('d6_tenants', q=search_q, tenant=tid_val) }}" class="btn btn-sm" style="background:#0f172a;color:#f8fafc;text-decoration:none;">
+              {{ t.short_name or t.company_legal_name or tid_val }}
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div style="color:var(--muted);font-size:0.9rem;">No tenant found. New Tenant form opened below.</div>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div id="new-tenant-panel" style="display:{{ 'block' if show_form else 'none' }};border:1px solid var(--border);border-radius:10px;padding:14px;background:#faf8f4;margin-bottom:18px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+      <h3 style="margin:0;">New Tenant</h3>
+      <button type="button" onclick="window.d6OpenStripeModal()" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;">Stripe</button>
+    </div>
+    <form method="post" action="{{ url_for('d6_tenants') }}" style="display:grid;gap:10px;">
       <input type="hidden" name="action" value="create_tenant" />
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
         <div>
-          <label style="font-size:0.76rem;font-weight:700;">Short Name</label><br/>
-          <input type="text" name="short_name" placeholder="e.g. San Luis Tree" style="width:100%;" required />
+          <label style="font-size:0.78rem;font-weight:700;">Tenant Name</label><br/>
+          <input type="text" name="short_name" value="{{ search_q or '' }}" placeholder="e.g. Johnny" style="width:100%;" required />
         </div>
         <div>
-          <label style="font-size:0.76rem;font-weight:700;">Legal Company Name</label><br/>
-          <input type="text" name="company_legal_name" placeholder="San Luis Tree & Mitigation LLC" style="width:100%;" />
+          <label style="font-size:0.78rem;font-weight:700;">Company Name</label><br/>
+          <input type="text" name="company_legal_name" placeholder="Johnny Tree Service LLC" style="width:100%;" />
         </div>
         <div>
-          <label style="font-size:0.76rem;font-weight:700;">Username</label><br/>
-          <input type="text" name="username" placeholder="sanluis" style="width:100%;" required />
+          <label style="font-size:0.78rem;font-weight:700;">Username</label><br/>
+          <input type="text" name="username" placeholder="johnny" style="width:100%;" />
         </div>
         <div>
-          <label style="font-size:0.76rem;font-weight:700;">Password</label><br/>
+          <label style="font-size:0.78rem;font-weight:700;">Password</label><br/>
           <input type="text" name="password" value="d2pass" style="width:100%;" required />
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
         <div>
-          <label style="font-size:0.76rem;font-weight:700;">Base Address</label><br/>
+          <label style="font-size:0.78rem;font-weight:700;">Address</label><br/>
           <input type="text" name="vitals_address" value="4962 Stoner Rd, Blanca, CO 81123" style="width:100%;" />
         </div>
         <div>
-          <label style="font-size:0.76rem;font-weight:700;">Assigned Zips (comma-separated)</label><br/>
-          <input type="text" name="zips" value="81101, 81123" style="width:100%;" />
+          <label style="font-size:0.78rem;font-weight:700;">ZIP Codes</label><br/>
+          <input type="text" name="zips" value="81101" style="width:100%;" />
         </div>
         <div>
-          <label style="font-size:0.76rem;font-weight:700;">Tier</label><br/>
+          <label style="font-size:0.78rem;font-weight:700;">Tier</label><br/>
           <select name="tier" style="width:100%;">
             <option value="Pilot">Pilot</option>
             <option value="Member">Member</option>
           </select>
         </div>
-        <div>
-          <label style="font-size:0.76rem;font-weight:700;">Initial White-Glove Pre-Pay ($)</label><br/>
-          <input type="number" step="0.01" name="wg_initial_balance" value="0" style="width:100%;" />
-        </div>
       </div>
-      <label style="font-size:0.84rem;font-weight:700;">
-        <input type="checkbox" name="white_glove_accounting" value="yes" />
-        Enable White-Glove Accounting for this tenant
-      </label>
       <div>
-        <button type="submit" class="btn btn-primary btn-sm">Create Tenant</button>
+        <button type="submit" class="btn btn-sm" style="background:#16a34a;color:#f8fafc;border-color:#16a34a;">Save</button>
       </div>
     </form>
   </div>
 
-  <h3 style="margin:0 0 10px;">Existing Tenants ({{ tenants | length }})</h3>
-  <div style="display:grid;gap:12px;">
-    {% for tid, t in tenants.items() %}
-    <div style="border:2px solid {% if focus_tid == tid %}var(--accent){% else %}var(--border){% endif %};border-radius:10px;padding:14px;background:#fff;">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-        <div>
-          <strong style="font-size:1rem;">{{ t.short_name }}</strong> — <span style="color:var(--muted);">{{ t.company_legal_name }}</span>
-          <div style="font-size:0.8rem;color:var(--muted);">Login: <code>{{ t.username }}</code> / <code>{{ t.password }}</code> · Zips: {{ t.zips | join(', ') }} · Base: {{ t.vitals_address }}</div>
+  <div id="tenant-board-area">
+    {% if sel_tenant %}
+      <div style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#131c2e;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+          <div>
+            <h3 style="margin:0;">{{ sel_tenant.short_name or sel_tenant.company_legal_name or t_slug }}</h3>
+            <div style="font-size:0.85rem;color:var(--muted);">Tier: {{ sel_tenant.tier or 'Pilot' }} &bull; ZIPs: {{ (sel_tenant.zips or []) | join(', ') }}</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <a href="/d2/board/{{ t_slug }}" class="btn btn-sm" style="text-decoration:none;">D2 Board</a>
+            <a href="/d2/board/{{ t_slug }}/d3-live" class="btn btn-sm" style="text-decoration:none;">D3 Live</a>
+            <a href="/d2/board/{{ t_slug }}/d5-live" class="btn btn-sm" style="text-decoration:none;">D5 Live</a>
+            <button type="button" onclick="window.d6OpenStripeModal()" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;">Stripe Payment</button>
+          </div>
         </div>
-        <span class="badge {% if t.tier == 'Member' %}badge-green{% else %}badge-amber{% endif %}">{{ t.tier }}</span>
+        <iframe src="/d2/board/{{ t_slug }}" title="Tenant D2 Board" style="width:100%;min-height:460px;border:1px solid var(--border);border-radius:8px;background:#131c2e;"></iframe>
       </div>
-      <form method="post" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-        <input type="hidden" name="action" value="update_tenant" />
-        <input type="hidden" name="tenant_id" value="{{ tid }}" />
-        <label style="font-size:0.82rem;font-weight:700;">Tier:
-          <select name="tier">
-            <option value="Pilot" {% if t.tier == 'Pilot' %}selected{% endif %}>Pilot</option>
-            <option value="Member" {% if t.tier == 'Member' %}selected{% endif %}>Member</option>
-          </select>
-        </label>
-        <label style="font-size:0.82rem;font-weight:700;">
-          <input type="checkbox" name="white_glove_accounting" value="yes" {% if t.white_glove_accounting %}checked{% endif %} />
-          White-Glove Accounting (Bal: ${{ "%.2f"|format(t.white_glove_balance) }})
-        </label>
-        <label style="font-size:0.82rem;font-weight:700;">Add Credit ($):
-          <input type="number" step="0.01" name="wg_deposit" value="0" style="width:95px;" />
-        </label>
-        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
-      </form>
-    </div>
-    {% endfor %}
+    {% else %}
+      <div style="padding:28px;border:1px dashed var(--border);border-radius:10px;text-align:center;color:var(--muted);">
+        No tenant selected. Use Search or New Tenant above.
+      </div>
+    {% endif %}
   </div>
+
+  <div id="d6-stripe-modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.65);z-index:1200;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#131c2e;color:#0f172a;border-radius:12px;max-width:460px;width:100%;padding:18px;box-shadow:0 20px 40px rgba(0,0,0,0.35);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;">Stripe Payment — {{ sel_tenant.short_name if sel_tenant else 'Tenant' }}</h3>
+        <button type="button" onclick="window.d6CloseStripeModal()" style="background:none;border:none;font-size:1.25rem;cursor:pointer;">&times;</button>
+      </div>
+      <p style="font-size:0.88rem;color:#475569;margin-top:0;">
+        {% if sel_tenant %}
+          Account: <strong>{{ sel_tenant.short_name or t_slug }}</strong> &bull; Card ending in {{ sel_tenant.stripe_card_last4 or '4242' }}
+        {% else %}
+          Create or select a tenant to attach billing details.
+        {% endif %}
+      </p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+        <a href="/d2/account" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;text-decoration:none;">Open Stripe Billing</a>
+        <button type="button" onclick="window.d6CloseStripeModal()" class="btn btn-sm">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (function(){
+    const toggleBtn = document.getElementById("btn-toggle-new-tenant");
+    const panel = document.getElementById("new-tenant-panel");
+    if(toggleBtn && panel){
+      toggleBtn.addEventListener("click", () => {
+        panel.style.display = (panel.style.display === "none" || !panel.style.display) ? "block" : "none";
+      });
+    }
+    window.d6OpenStripeModal = function(){
+      const m = document.getElementById("d6-stripe-modal");
+      if(m) m.style.display = "flex";
+    };
+    window.d6CloseStripeModal = function(){
+      const m = document.getElementById("d6-stripe-modal");
+      if(m) m.style.display = "none";
+    };
+  })();
+  </script>
+
+<div id="d6-nested-workspace-bar" class="d6-zone-card" style="margin:12px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+  <div>
+    <span class="badge-d6">NESTED TENANT WORKSPACES</span>
+    <span style="font-size:0.84rem;color:#94a3b8;margin-left:8px;">Jump directly into active tenant boards:</span>
+  </div>
+  {% set fallback_slug = t_slug if t_slug else ((results_list[0].username or results_list[0].tenant_id) if results_list else '') %}
+  <div class="d6-nested-links">
+    {% if fallback_slug %}
+      <a href="/d2/board/{{ fallback_slug }}/home">D2 • Owner Board ({{ fallback_slug }})</a>
+      <a href="/d2/board/{{ fallback_slug }}/d3-live">D3 • Canvasser Live</a>
+      <a href="/d2/board/{{ fallback_slug }}/d5-live">D5 • Inspector Live</a>
+    {% else %}
+      <span style="font-size:0.8rem;color:#94a3b8;">Select or create a tenant above to launch D2, D3, or D5.</span>
+    {% endif %}
+  </div>
+</div>
+
 {% endblock %}

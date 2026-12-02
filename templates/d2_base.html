@@ -1,47 +1,92 @@
 {% extends "base.html" %}
 {% block body %}
-  <style>
-    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
-    .metric { border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: #faf8f4; }
-    .metric .lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
-    .metric .val { font-size: 1.2rem; font-weight: 800; color: var(--ink); margin-top: 4px; }
-    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
-    .btn-danger:hover { opacity: 0.92; }
-  </style>
+<style>
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .metric { border: 1px solid #334155; border-radius: 10px; padding: 12px; background: #0f172a; }
+  .metric .lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; font-weight: 700; }
+  .metric .val { font-size: 1.2rem; font-weight: 800; color: #f8fafc; margin-top: 4px; }
+  .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .btn-danger:hover { opacity: 0.92; }
+  .cc-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .cc-top-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .cc-mini-badge {
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.1;
+    padding: 3px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .cc-badge-storm {
+    background: #7f1d1d;
+    color: #fecaca;
+    border: 1px solid #ef4444;
+  }
+  .cc-badge-weather {
+    background: #14532d;
+    color: #bbf7d0;
+    border: 1px solid #22c55e;
+  }
+  .cc-top-center {
+    flex: 1;
+    text-align: center;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #f8fafc;
+    letter-spacing: 0.04em;
+    min-width: 90px;
+  }
+</style>
 
-  <div class="d6-pinned-sb" style="background:#1b4332;border-bottom-color:#86efac;">
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
-      <div>
-        <strong>{{ tenant.short_name }}</strong>
-        <span style="color:#d1fae5;font-size:0.85rem;margin-left:8px;">{{ tenant.company_legal_name }} · Tier: <strong>{{ tenant.tier }}</strong></span>
-        {% if active_storms %}
-          <span class="badge badge-amber" style="margin-left:8px;">{{ active_storms | length }} Active Storm Watch</span>
-        {% endif %}
-      </div>
-      <a class="btn btn-sm" style="background:#0f172a;color:#fff;border-color:#334155;" href="{{ url_for('logout') }}">Sign Out</a>
+<div class="d6-pinned-sb" style="background:#0f172a;border-bottom-color:#334155;">
+  <div class="cc-top-bar">
+    <div class="cc-top-left">
+      <strong style="font-size:1.05rem;">{{ tenant.short_name if tenant and tenant.short_name else "Bailey's" }}</strong>
+      <span class="cc-mini-badge cc-badge-storm">
+        Storm Watch: {{ johnny_weather.storm_count if johnny_weather else (active_storms | length if active_storms else 0) }}
+      </span>
+      <span class="cc-mini-badge cc-badge-weather">
+        {% if johnny_weather %}{{ johnny_weather.weather_summary }}{% else %}Sunny{% endif %}
+      </span>
     </div>
+    <div class="cc-top-center">
+      {{ tenant.tier if tenant and tenant.get("tier") in ["Pilot", "Member"] else ("Pilot" if is_pilot else "Member") }}
+    </div>
+    <a class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border-color:#475569;" href="{{ url_for('logout') }}">Sign Out</a>
   </div>
+</div>
 
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="brand">D2 Command Stack</div>
-      <nav class="nav-list">
-        <a href="{{ url_for('d2_home') }}" class="{% if active_nav == 'home' %}active{% endif %}">Home</a>
-        <a href="{{ url_for('d2_buy_leads') }}" class="{% if active_nav == 'buy_leads' %}active{% endif %}">Buy / Stage Leads</a>
-        <a href="{{ url_for('d2_d3_live') }}" class="{% if active_nav == 'd3' %}active{% endif %}">D3 Live View</a>
-        <a href="{{ url_for('d2_d5_live') }}" class="{% if active_nav == 'd5' %}active{% endif %}">D5 Live View</a>
-        <a href="{{ url_for('d2_reports') }}" class="{% if active_nav == 'reports' %}active{% endif %}">Daily Reports</a>
-        <a href="{{ url_for('d2_account') }}" class="{% if active_nav == 'account' %}active{% endif %}">Account</a>
-        <a href="{{ url_for('d2_stormwatcher') }}" class="{% if active_nav == 'stormwatcher' %}active{% endif %}">Stormwatcher</a>
-      </nav>
-    </aside>
-    <main class="main">
-      {% if flash_msg %}
-        <div class="flash">{{ flash_msg }}</div>
-      {% endif %}
-      <div class="card">
-        {% block d2_content %}{% endblock %}
-      </div>
-    </main>
-  </div>
+<div class="shell">
+  <aside class="sidebar" style="background:#1e293b;color:#f8fafc;border-right:1px solid #334155;">
+    <div class="brand">Command Stack</div>
+    <nav class="nav-list">
+      <a href="{{ url_for('d2_home') }}" class="{% if active_nav == 'home' %}active{% endif %}">Home</a>
+      <a href="{{ url_for('d2_buy_leads') }}" class="{% if active_nav == 'buy_leads' %}active{% endif %}">Buy / Stage Leads</a>
+      <a href="{{ url_for('d2_d3_live') }}" class="{% if active_nav == 'd3' %}active{% endif %}">Canvasser Live</a>
+      <a href="{{ url_for('d2_d5_live') }}" class="{% if active_nav == 'd5' %}active{% endif %}">Inspector Live</a>
+      <a href="{{ url_for('d2_reports') }}" class="{% if active_nav == 'reports' %}active{% endif %}">Daily Reports</a>
+      <a href="{{ url_for('d2_account') }}" class="{% if active_nav == 'account' %}active{% endif %}">Account</a>
+      <a href="{{ url_for('d2_stormwatcher') }}" class="{% if active_nav == 'stormwatcher' %}active{% endif %}">Stormwatcher</a>
+    </nav>
+  </aside>
+  <main class="main">
+    {% if flash_msg %}
+    <div class="flash">{{ flash_msg }}</div>
+    {% endif %}
+    <div class="card">
+      {% block d2_content %}{% endblock %}
+    </div>
+  </main>
+</div>
 {% endblock %}

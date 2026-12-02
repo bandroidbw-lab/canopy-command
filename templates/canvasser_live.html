@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — Canvasser Live</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; background: #0f172a; color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex; flex-direction: column; overflow-x: hidden;
+    }
+    .topbar {
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px;
+      padding: 10px clamp(12px, 3vw, 24px); background: #1e293b;
+      border-bottom: 1px solid #334155; position: relative; z-index: 1000;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ham-btn {
+      min-width: 40px; min-height: 40px; padding: 0 10px; border-radius: 8px;
+      border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 1.15rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .crew-title {
+      font-weight: 700; font-size: clamp(0.88rem, 2.4vw, 1.05rem);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+    }
+    .brand-center {
+      font-weight: 800; letter-spacing: 0.03em; font-size: clamp(0.92rem, 2.7vw, 1.1rem);
+      color: #38bdf8; text-align: center; white-space: nowrap;
+    }
+    .topbar-right { display: flex; justify-content: flex-end; min-width: 0; }
+    .btn-top {
+      min-height: 40px; padding: 0 14px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; font-weight: 600; font-size: 0.9rem;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn-signout { border-color: #ef4444; color: #fca5a5; }
+    .ham-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 1090; }
+    .ham-backdrop.open { display: block; }
+    .ham-drawer {
+      position: fixed; top: 0; left: 0; bottom: 0; width: min(270px, 80vw);
+      background: #1e293b; border-right: 1px solid #334155; padding: 16px;
+      transform: translateX(-100%); transition: transform 0.2s ease; z-index: 1100;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .ham-drawer.open { transform: translateX(0); }
+    .ham-drawer-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid #334155;
+      font-weight: 800; color: #38bdf8;
+    }
+    .ham-link {
+      display: flex; align-items: center; min-height: 44px; padding: 0 12px;
+      border-radius: 8px; color: #f8fafc; text-decoration: none; font-weight: 600; font-size: 0.95rem;
+    }
+    .ham-link:hover, .ham-link.active { background: #0f172a; color: #38bdf8; }
+    .counter-strip {
+      background: #162032; border-bottom: 1px solid #334155;
+      padding: 7px 12px; text-align: center; font-size: 0.9rem; font-weight: 600; color: #cbd5e1;
+    }
+    .shell {
+      width: 100%; max-width: 1120px; margin: 0 auto;
+      padding: 12px clamp(12px, 3vw, 24px) 16px;
+      display: flex; flex-direction: column; gap: 12px; flex: 1;
+    }
+    .lead-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px;
+      display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: center;
+      max-width: 640px; width: 100%; margin: 0 auto;
+    }
+    .lead-thumb {
+      height: 92px; border-radius: 10px; border: 1px dashed #475569; background: #0f172a;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      font-size: 0.8rem; color: #94a3b8; padding: 8px;
+    }
+    .lead-info h2 { margin: 0 0 4px; font-size: 1.08rem; color: #f8fafc; }
+    .lead-info p { margin: 0; font-size: 0.9rem; color: #94a3b8; }
+    .controls-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+      max-width: 560px; width: 100%; margin: 0 auto;
+    }
+    .ctrl-btn { min-height: 44px; border-radius: 8px; border: none; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+    .btn-nav { background: #334155; color: #f8fafc; }
+    .btn-start { background: #22c55e; color: #052e16; }
+    .btn-stop { background: #ef4444; color: #fef2f2; }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (min-width: 768px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+    .stat-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+      padding: 12px 10px; text-align: center; min-width: 0;
+    }
+    .stat-label { font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; color: #94a3b8; margin-bottom: 4px; }
+    .stat-val { font-size: 1.2rem; font-weight: 800; color: #f8fafc; }
+    .gps-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px; overflow: hidden;
+      width: 100%; display: flex; flex-direction: column; flex: 1; min-height: 230px;
+    }
+    .gps-header {
+      padding: 9px 14px; background: #162032; border-bottom: 1px solid #334155;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 6px 12px; font-size: 0.84rem;
+    }
+    .gps-title { font-weight: 700; color: #38bdf8; }
+    .gps-stops { color: #cbd5e1; font-size: 0.8rem; }
+    #route-map { width: 100%; flex: 1; min-height: 200px; }
+  </style>
+</head>
+<body>
+  {% if not is_d3_session %}
+  <div class="ham-backdrop" id="ham-backdrop"></div>
+  <nav class="ham-drawer" id="ham-drawer" aria-label="Primary Navigation">
+    <div class="ham-drawer-head">
+      <span>Canopy Command</span>
+      <button type="button" class="ham-btn" id="ham-close" aria-label="Close menu">&times;</button>
+    </div>
+    <a href="/d2/home" class="ham-link">Home</a>
+    <a href="/d2/buy-leads" class="ham-link">Buy Leads</a>
+    <a href="/d2/d3-live" class="ham-link active">Canvasser Live</a>
+    <a href="/d2/d5-live" class="ham-link">Inspector Live</a>
+    <a href="/d2/reports" class="ham-link">Daily Reports</a>
+    <a href="/d2/stormwatcher" class="ham-link">Stormwatcher</a>
+    <a href="/d2/account" class="ham-link">Account</a>
+  </nav>
+  {% endif %}
+
+  <header class="topbar">
+    <div class="topbar-left">
+      {% if not is_d3_session %}
+        <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
+      {% endif %}
+      <div class="crew-title">{{ crew_name or "Bailey's Canvassers #1" }}</div>
+    </div>
+    <div class="brand-center">Canopy Command</div>
+    <div class="topbar-right">
+      {% if is_d3_session %}
+        <form method="POST" action="/d3/sign-out" onsubmit="return confirm('End your 24-hour shift and sign out?');">
+          <button type="submit" class="btn-top btn-signout">Sign Out</button>
+        </form>
+      {% else %}
+        <a href="/logout" class="btn-top">Log Out</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <div class="counter-strip">
+    Leads Set: {{ leads_set or 0 }} &nbsp;&bull;&nbsp; Leads Left: {{ leads_left or 0 }}
+  </div>
+
+  <main class="shell">
+    <section class="lead-card">
+      <div class="lead-thumb">
+        {% if active_lead and active_lead.photo_url %}
+          <img src="{{ active_lead.photo_url }}" alt="Property" style="width:100%;height:100%;object-fit:cover;border-radius:8px;" />
+        {% else %}
+          No Active Lead
+        {% endif %}
+      </div>
+      <div class="lead-info" data-lead-locked="true">
+        <h2>{{ active_lead.address if active_lead else "No Route Available" }}</h2>
+        <p id="cl_lead_meta">
+          {% if active_lead %}
+            {{ active_lead.hazard or "Hazard Report Packet" }}
+            {% if active_lead.added_homeowner or active_lead.added_phone %}
+              &bull; Added: {{ active_lead.added_homeowner or "" }} {{ active_lead.added_phone or "" }}
+            {% endif %}
+          {% else %}
+            Waiting for staged route from dispatch.
+          {% endif %}
+        </p>
+        {% if active_lead %}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+          <input type="text" id="cl_add_name" placeholder="Homeowner Name" style="padding:4px 7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.78rem;width:130px;" />
+          <input type="tel" id="cl_add_phone1" placeholder="Phone" style="padding:4px 7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.78rem;width:115px;" />
+          <input type="tel" id="cl_add_phone2" placeholder="Verify Phone" style="padding:4px 7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.78rem;width:115px;" />
+          <input type="text" id="cl_add_slot" placeholder="Appt Time" style="padding:4px 7px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.78rem;width:95px;" />
+          <button type="button" id="cl_save_addition" class="btn-top" style="min-height:28px;padding:0 10px;font-size:0.76rem;">Save Addition</button>
+          <span id="cl_addition_status" style="font-size:0.75rem;color:#38bdf8;align-self:center;"></span>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="controls-row">
+      <button type="button" class="ctrl-btn btn-nav" id="btn-back">&#9664; Back</button>
+      <button type="button" class="ctrl-btn btn-start" id="btn-start">Start</button>
+      <button type="button" class="ctrl-btn btn-stop" id="btn-stop">Stop</button>
+      <button type="button" class="ctrl-btn btn-nav" id="btn-next">Next &#9654;</button>
+    </section>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Driving to Next Lead</div>
+        <div class="stat-val" id="stat-drive-next">{{ drive_to_next or "0m 00s" }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Driving Time</div>
+        <div class="stat-val" id="stat-drive-total">{{ total_driving or "0m 00s" }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Completed Drops</div>
+        <div class="stat-val" id="stat-drops">{{ completed_drops or "0 / 0" }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Inferred Talk Time</div>
+        <div class="stat-val" id="stat-talk">{{ inferred_talk or "0m 00s" }}</div>
+      </div>
+    </section>
+
+    <section class="gps-card">
+      <div class="gps-header">
+        <span class="gps-title">GPS Route Preview ({{ stops|length if stops else 0 }} Stops)</span>
+        <span class="gps-stops">
+          {% if stops %}
+            {% for s in stops %}{{ loop.index }}. {{ s.address }}{% if not loop.last %} &bull; {% endif %}{% endfor %}
+          {% else %}
+            No staged stops
+          {% endif %}
+        </span>
+      </div>
+      <div id="route-map"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const hamOpen = document.getElementById("ham-open");
+    const hamClose = document.getElementById("ham-close");
+    const hamDrawer = document.getElementById("ham-drawer");
+    const hamBackdrop = document.getElementById("ham-backdrop");
+    if (hamOpen && hamDrawer && hamBackdrop) {
+      const toggleMenu = (open) => {
+        hamDrawer.classList.toggle("open", open);
+        hamBackdrop.classList.toggle("open", open);
+      };
+      hamOpen.addEventListener("click", () => toggleMenu(true));
+      hamClose.addEventListener("click", () => toggleMenu(false));
+      hamBackdrop.addEventListener("click", () => toggleMenu(false));
+    }
+
+    const stopsData = {{ (stops if stops else []) | tojson }};
+
+    const map = L.map("route-map");
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(map);
+
+    const latlngs = stopsData.map(s => [s.lat, s.lng]);
+    latlngs.forEach((pt, idx) => {
+      L.marker(pt).addTo(map).bindPopup(`${idx + 1}. ${stopsData[idx].address}`);
+    });
+    if (latlngs.length > 1) {
+      L.polyline(latlngs, { color: "#38bdf8", weight: 4 }).addTo(map);
+      map.fitBounds(latlngs, { padding: [24, 24] });
+    } else if (latlngs.length === 1) {
+      map.setView(latlngs[0], 14);
+    }
+
+    new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("route-map"));
+  </script>
+</body>
+</html>

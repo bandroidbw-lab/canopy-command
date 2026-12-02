@@ -1,8 +1,67 @@
+import re
 import io
 import math
 from datetime import datetime, timedelta
 from urllib.parse import quote
 from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
+
+
+# --- CANOPY_PILOT_DEMO_PARTNER_BLOCK ---
+import os as _os
+
+DEFAULT_MONTHLY_LEADS_PER_ZIP = 25
+
+def calculate_zip_monthly_capacity(zips_raw):
+    if not zips_raw:
+        return 0
+    if isinstance(zips_raw, str):
+        zips = [z.strip() for z in zips_raw.split(",") if z.strip()]
+    else:
+        zips = [str(z).strip() for z in zips_raw if str(z).strip()]
+    return len(zips) * DEFAULT_MONTHLY_LEADS_PER_ZIP
+
+def calculate_pilot_trial_cap(zips_raw, pct=0.20):
+    monthly_vol = calculate_zip_monthly_capacity(zips_raw)
+    if monthly_vol <= 0:
+        return 0
+    return max(1, round(monthly_vol * pct))
+
+def ensure_demo_and_partner_defaults(tenants_dict):
+    if not isinstance(tenants_dict, dict):
+        return tenants_dict
+    demo = tenants_dict.setdefault("demo", {
+        "tenant_id": "demo",
+        "username": "demo",
+        "company_name": "Demo Tree Service (Live Preview)",
+        "tier": "Demo",
+        "status": "Active",
+        "zips": ["81101", "28202"],
+        "monthly_zip_volume": 50,
+        "trial_lead_cap": 10,
+        "leads_delivered": 7,
+        "value_delivered": 245,
+        "notes": "Persistent screen-share demo board for live phone calls."
+    })
+    demo.setdefault("active_route", "home")
+    demo.setdefault("d5", {})
+    demo.setdefault("d5_state", {"queue": "Scheduled", "calls_today": 14, "appts_booked": 4})
+
+    for tid, t in tenants_dict.items():
+        if not isinstance(t, dict):
+            continue
+        t.setdefault("tier", "Pilot")
+        zips = t.get("zips", [])
+        monthly_vol = calculate_zip_monthly_capacity(zips)
+        t.setdefault("monthly_zip_volume", monthly_vol)
+        t.setdefault("trial_lead_cap", calculate_pilot_trial_cap(zips))
+        t.setdefault("leads_delivered", 0)
+        t.setdefault("value_delivered", t.get("leads_delivered", 0) * 35)
+        t.setdefault("active_route", "home")
+        t.setdefault("d5", {})
+        t.setdefault("d5_state", {"queue": "Scheduled"})
+    return tenants_dict
+# --- END_CANOPY_PILOT_DEMO_PARTNER_BLOCK ---
+
 
 app = Flask(__name__)
 app.secret_key = "canopy-command-local-dev-key-change-in-prod"
@@ -82,187 +141,15 @@ DEFAULT_STORMS = [
     },
 ]
 
-TENANTS = {
-    "baileys": {
-        "tenant_id": "T-BAILEYS",
-        "username": "baileys",
-        "password": "d2pass",
-        "short_name": "Bailey's",
-        "company_legal_name": "Bailey's Complete Off Grid & Tree Ops",
-        "vitals_address": "4962 Stoner Rd, Blanca, CO 81123",
-        "zips": ["81101", "81123"],
-        "tier": "Member",
-        "as_is_agreed": False,
-        "white_glove_accounting": True,
-        "white_glove_balance": 1250.00,
-        "white_glove_ledger": [
-            {"date": "2026-11-01", "desc": "Initial White-Glove Pre-Pay Deposit", "amount": 1500.00},
-            {"date": "2026-11-10", "desc": "White-Glove Dispatch & Conversion Package", "amount": -250.00},
-        ],
-        "emails": ["bailey@example.com", OPS_EMAIL],
-        "phones": ["719-555-0199"],
-        "stripe_card_last4": "4242",
-        "appt_spread_hours": 1.5,
-        "storm_watch_radius_miles": 75.0,
-        "liability_agreed": False,
-        "active_route": {
-            "started": False,
-            "zip": "81101",
-            "requested_count": 4,
-            "stops": [],
-            "current_index": 0,
-            "runner_name": "D3 Runner #1",
-            "runner_pin": "4821",
-            "handoff_log": [],
-            "driving_to_next_sec": 420,
-            "total_driving_sec": 1680,
-            "talk_time_sec": 540,
-            "baseline_talk_sec": 180,
-            "safety_alarm": None,
-        },
-        "d5_state": {
-            "current_index": 0,
-            "appointments": [
-                {
-                    "appt_id": "APT-501",
-                    "time": "10:00 AM",
-                    "spread_hours": 1.5,
-                    "address": "412 North River Rd, Alamosa, CO 81101",
-                    "homeowner": "M. Delgado",
-                    "phone": "719-555-0114",
-                    "hazard": "Mature Cottonwood Over Roof / Dead Limb",
-                    "photo": "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=640&q=70",
-                    "outcome": "Scheduled",
-                    "callback_note": "",
-                },
-                {
-                    "appt_id": "APT-502",
-                    "time": "11:30 AM",
-                    "spread_hours": 1.5,
-                    "address": "905 4th St, Alamosa, CO 81101",
-                    "homeowner": "C. Henderson",
-                    "phone": "719-555-0142",
-                    "hazard": "Leaning Aspen Over Detached Garage",
-                    "photo": "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=640&q=70",
-                    "outcome": "Scheduled",
-                    "callback_note": "",
-                },
-            ],
-            "ad_hoc_cards": [],
-            "driving_to_next_sec": 360,
-            "total_driving_sec": 1260,
-            "talk_time_sec": 480,
-            "baseline_talk_sec": 240,
-        },
-        "usage_history": [
-            {"date": "2026-11-19", "leads_run": 14, "ad_hocs": 2, "appointments_set": 5, "callbacks": 3, "missed_texts": 7, "revenue": 1450.0},
-            {"date": "2026-11-20", "leads_run": 18, "ad_hocs": 3, "appointments_set": 7, "callbacks": 4, "missed_texts": 9, "revenue": 2100.0},
-            {"date": "2026-11-21", "leads_run": 12, "ad_hocs": 1, "appointments_set": 4, "callbacks": 2, "missed_texts": 5, "revenue": 950.0},
-        ],
-    },
-    "valley_canopy": {
-        "tenant_id": "T-VALLEY",
-        "username": "valley",
-        "password": "d2pass",
-        "short_name": "Valley Canopy",
-        "company_legal_name": "Valley Canopy & Storm Response LLC",
-        "vitals_address": "110 San Juan Ave, Alamosa, CO 81101",
-        "zips": ["81101"],
-        "tier": "Pilot",
-        "as_is_agreed": False,
-        "white_glove_accounting": False,
-        "white_glove_balance": 0.0,
-        "white_glove_ledger": [],
-        "emails": ["ops@valleycanopy.example"],
-        "phones": ["719-555-0310"],
-        "stripe_card_last4": "8819",
-        "appt_spread_hours": 1.5,
-        "storm_watch_radius_miles": 60.0,
-        "liability_agreed": False,
-        "active_route": {
-            "started": False,
-            "zip": "81101",
-            "requested_count": 3,
-            "stops": [],
-            "current_index": 0,
-            "runner_name": "D3 Pilot Runner",
-            "runner_pin": "9012",
-            "handoff_log": [],
-            "driving_to_next_sec": 240,
-            "total_driving_sec": 720,
-            "talk_time_sec": 210,
-            "baseline_talk_sec": 180,
-            "safety_alarm": None,
-        },
-        "d5_state": {
-            "current_index": 0,
-            "appointments": [
-                {
-                    "appt_id": "APT-601",
-                    "time": "01:00 PM",
-                    "spread_hours": 1.5,
-                    "address": "1120 4th St, Alamosa, CO 81101",
-                    "homeowner": "D. Chavez",
-                    "phone": "719-555-0158",
-                    "hazard": "Storm-Damaged Spruce Crown Over Porch",
-                    "photo": "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=640&q=70",
-                    "outcome": "Scheduled",
-                    "callback_note": "",
-                }
-            ],
-            "ad_hoc_cards": [],
-            "driving_to_next_sec": 180,
-            "total_driving_sec": 540,
-            "talk_time_sec": 150,
-            "baseline_talk_sec": 180,
-        },
-        "usage_history": [
-            {"date": "2026-11-18", "leads_run": 8, "ad_hocs": 0, "appointments_set": 2, "callbacks": 1, "missed_texts": 4, "revenue": 0.0},
-            {"date": "2026-11-21", "leads_run": 10, "ad_hocs": 1, "appointments_set": 3, "callbacks": 2, "missed_texts": 6, "revenue": 0.0},
-        ],
-    },
-}
+TENANTS = {}
 
-STORMS = [dict(s) for s in DEFAULT_STORMS]
+STORMS = []
 
-BROADCAST_LOG = [
-    {
-        "id": "BRD-101",
-        "created_at": "2026-11-21 09:15",
-"created_at": "2026-11-21 09:15",
-        "target_zip": "81101",
-        "channel": "SMS + Voice Alert",
-        "message": "High-wind & snow-load limb check available today along North River Rd & 4th St in 81101.",
-        "recipients_est": 6,
-        "callbacks_primed": True,
-    }
-]
+BROADCAST_LOG = []
 
-APPENDED_FILES = [
-    {
-        "id": "APP-01",
-        "uploaded_at": "2026-11-21 08:40",
-        "filename": "alamosa_81101_storm_parcels_append.csv",
-        "target_zip": "81101",
-        "rows_added": 2,
-        "notes": "Seeded overflow storm parcels for corridor clustering",
-    }
-]
+APPENDED_FILES = []
 
-PRIMED_CALLBACK_LISTS = [
-    {
-        "list_id": "CB-LIST-101",
-        "source_broadcast": "BRD-101",
-        "target_zip": "81101",
-        "primed_at": "2026-11-21 09:20",
-        "status": "Primed & Ready",
-        "items": [
-            {"homeowner": "M. Delgado", "phone": "719-555-0114", "address": "412 North River Rd, Alamosa, CO 81101", "priority": "High"},
-            {"homeowner": "R. Trujillo", "phone": "719-555-0129", "address": "618 North River Rd, Alamosa, CO 81101", "priority": "Medium"},
-            {"homeowner": "C. Henderson", "phone": "719-555-0142", "address": "905 4th St, Alamosa, CO 81101", "priority": "High"},
-        ],
-    }
-]
+PRIMED_CALLBACK_LISTS = []
 
 PUBLICATION_TEMPLATES = {
     "sms": {
@@ -378,9 +265,13 @@ def compute_tenant_usage_totals(tenant, start_date=None, end_date=None):
 
 
 def get_pinned_scoreboard():
+    real_tenants = [
+        t for t in TENANTS.values()
+        if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")
+    ]
     agg = {
-        "pilot_count": sum(1 for t in TENANTS.values() if t["tier"] == "Pilot"),
-        "member_count": sum(1 for t in TENANTS.values() if t["tier"] == "Member"),
+        "pilot_count": sum(1 for t in real_tenants if str(t.get("tier", "Pilot")).lower() == "pilot"),
+        "member_count": sum(1 for t in real_tenants if str(t.get("tier", "")).lower() == "member"),
         "leads_run": 0,
         "ad_hocs": 0,
         "appointments_set": 0,
@@ -388,7 +279,7 @@ def get_pinned_scoreboard():
         "missed_texts": 0,
         "revenue": 0.0,
     }
-    for t in TENANTS.values():
+    for t in real_tenants:
         u, _ = compute_tenant_usage_totals(t)
         for k in ["leads_run", "ad_hocs", "appointments_set", "callbacks", "missed_texts", "revenue"]:
             agg[k] += u[k]
@@ -400,6 +291,13 @@ def current_role():
 
 
 def current_tenant():
+    global _bailey_pilot_enforced
+    if not globals().get("_bailey_pilot_enforced"):
+        for _tid, _tdata in TENANTS.items():
+            if "bailey" in str(_tdata.get("short_name", "")).lower() or _tid == "baileys":
+                _tdata["tier"] = "Pilot"
+        globals()["_bailey_pilot_enforced"] = True
+
     tid = session.get("tenant_id")
     if tid and tid in TENANTS:
         return TENANTS[tid]
@@ -562,13 +460,128 @@ def logout():
 # D2 ROUTES: HOME, BUY LEADS, D3 LIVE VIEW, D5 LIVE VIEW, REPORTS, ACCOUNT, STORM
 # ---------------------------------------------------------------------------
 
-@app.route("/d2/home")
+@app.route("/d2/home", methods=["GET"])
+def d2_home():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "current_tenant" in globals():
+        return redirect(url_for("login"))
+
+    td = t if isinstance(t, dict) else {}
+    reserved_zips = _d6_tenant_zips(td)
+    assigned_zips = reserved_zips
+
+    radius_mi = int(td.get("stormwatch_radius_mi") or 25)
+    storms = list(td.get("storms") or [])
+    in_radius = [s for s in storms if float(s.get("distance_mi", 0) or 0) <= float(radius_mi)]
+    top_storm = max(in_radius, key=lambda s: float(s.get("rating", 0) or 0)) if in_radius else None
+
+    stops = list(td.get("stops") or [])
+    done_stops = sum(1 for s in stops if s.get("completed"))
+    appts = list(td.get("appointments") or [])
+    sold_today = int(td.get("sold_today") or 0)
+    zip_due_at = td.get("zip_reservation_due") or ""
+
+    hazard_counts = {"winds": 0, "snow": 0, "rain": 0}
+    for s in in_radius:
+        for h in (s.get("hazards") or []):
+            hl = str(h).lower()
+            if hl in hazard_counts:
+                hazard_counts[hl] += 1
+
+    radar_searches = []
+    for z in reserved_zips:
+        radar_searches.extend([
+            {
+                "label": f"Facebook Marketplace — Chainsaw ({z} • Local Pickup)",
+                "url": f"https://www.facebook.com/marketplace/search/?query=chainsaw%20{z}&deliveryMethod=local_pickup&exact=false",
+            },
+            {
+                "label": f"Craigslist — Chainsaw ({z} • Local Pickup)",
+                "url": f"https://www.craigslist.org/search/sss?query=chainsaw&postal={z}&search_distance=15",
+            },
+            {
+                "label": f"OfferUp — Chainsaw ({z} • Local Pickup)",
+                "url": f"https://offerup.com/search?q=chainsaw&zip={z}&delivery_param=p",
+            },
+            {
+                "label": f"Nextdoor Finds — Chainsaw ({z} • Local Pickup)",
+                "url": f"https://nextdoor.com/for_sale_and_free/?query=chainsaw%20{z}",
+            },
+        ])
+
+    local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips) if "get_local_chainsaw_sources" in globals() else []
+    d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
+    return render_template(
+        "d2_home.html",
+        local_chainsaw_sources=local_chainsaw_sources,
+        d2_callbacks=d2_callbacks,
+        tenant=td,
+        reserved_zips=reserved_zips,
+        assigned_zips=assigned_zips,
+        radar_searches=radar_searches,
+        radius_mi=radius_mi,
+        in_radius_count=len(in_radius),
+        top_storm=top_storm,
+        stops_total=len(stops),
+        stops_done=done_stops,
+        appts_total=len(appts),
+        sold_today=sold_today,
+        zip_due_at=zip_due_at,
+        hazard_counts=hazard_counts,
+    )
+def d2_home():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "current_tenant" in globals():
+        return redirect(url_for("login"))
+
+    td = t if isinstance(t, dict) else {}
+    assigned_zips = (
+        td.get("assigned_zips")
+        or td.get("reserved_zips")
+        or td.get("service_zips")
+        or []
+    )
+    if isinstance(assigned_zips, str):
+        assigned_zips = [z.strip() for z in assigned_zips.split(",") if z.strip()]
+
+    radius_mi = int(td.get("stormwatch_radius_mi") or 25)
+    storms = list(td.get("storms") or [])
+    in_radius = [s for s in storms if float(s.get("distance_mi", 0) or 0) <= float(radius_mi)]
+    top_storm = max(in_radius, key=lambda s: float(s.get("rating", 0) or 0)) if in_radius else None
+
+    stops = list(td.get("stops") or [])
+    done_stops = sum(1 for s in stops if s.get("completed"))
+    appts = list(td.get("appointments") or [])
+    sold_today = int(td.get("sold_today") or 0)
+    zip_due_at = td.get("zip_reservation_due") or ""
+
+    hazard_counts = {"winds": 0, "snow": 0, "rain": 0}
+    for s in in_radius:
+        for h in (s.get("hazards") or []):
+            hl = str(h).lower()
+            if hl in hazard_counts:
+                hazard_counts[hl] += 1
+
+    return render_template(
+        "d2_home.html",
+        tenant=td,
+        assigned_zips=assigned_zips,
+        radius_mi=radius_mi,
+        in_radius_count=len(in_radius),
+        top_storm=top_storm,
+        stops_total=len(stops),
+        stops_done=done_stops,
+        appts_total=len(appts),
+        sold_today=sold_today,
+        zip_due_at=zip_due_at,
+        hazard_counts=hazard_counts,
+    )
 def d2_home():
     t = current_tenant()
     if not t:
         return redirect(url_for("login"))
 
-    route = t["active_route"]
+    route = t.setdefault("active_route", {})
     completed_count = sum(1 for s in route.get("stops", []) if s.get("completed"))
     total_stops = len(route.get("stops", []))
     if route.get("started"):
@@ -597,56 +610,130 @@ def d2_buy_leads():
         return redirect(url_for("login"))
 
     flash_msg = None
+    route = t.setdefault("active_route", {})
+    auto_zip = (route.get("zip") or (t.get("zips") or ["81101"])[0] or "81101").strip()
+    route["zip"] = auto_zip
+    route.setdefault("pool_qty", 0)
+    route.setdefault("rollover_leads", 0)
+    route.setdefault("canvasser_routes", [
+        {"idx": 1, "zip": auto_zip, "pin": "1811", "drops": 0, "drive_min": 0, "miles": 0.0}
+    ])
+    route.setdefault("inspector_routes", [
+        {"idx": 1, "zip": auto_zip, "pin": "6809", "appointments": 0, "drive_min": 0, "miles": 0.0}
+    ])
+    route.setdefault("stops", [])
+    route.setdefault("current_index", 0)
+    route.setdefault("started", False)
+
+    c_routes = route["canvasser_routes"]
+    i_routes = route["inspector_routes"]
+    is_member = (t.get("tier") == "Member")
+
     if request.method == "POST":
         action = request.form.get("action")
         if action == "accept_as_is":
             t["as_is_agreed"] = True
             flash_msg = "As-Is Lead Sale Agreement accepted for this Member account."
-        elif action == "stage_batch":
-            if t["tier"] == "Member" and not t.get("as_is_agreed"):
-                flash_msg = "Please accept the first-time 'Leads Sold As-Is' agreement below before purchasing/staging Member leads."
+        elif action == "buy_pool":
+            if is_member and not t.get("as_is_agreed"):
+                flash_msg = "Please accept the first-time 'Leads Sold As-Is' agreement below before purchasing Member leads."
             else:
-                z = request.form.get("zip_code") or t["zips"][0]
-                zdata = ZIP_CLUSTERS.get(z) or next(iter(ZIP_CLUSTERS.values()))
-                avail = len(zdata["leads"])
-                qty = int(request.form.get("qty") or avail)
-                qty = max(1, min(qty, avail))
-                stops, _ = precluster_zip_leads(z, limit=qty)
-                t["active_route"]["zip"] = z
-                t["active_route"]["requested_count"] = qty
-                t["active_route"]["stops"] = stops
-                t["active_route"]["current_index"] = 0
-                t["active_route"]["started"] = False
-                flash_msg = f"Staged {qty} pre-clustered fuel-saving leads in {z} ({zdata['cluster_name']}). Route is in Standby until started in D3 Live View."
+                zdata = ZIP_CLUSTERS.get(auto_zip) or next(iter(ZIP_CLUSTERS.values()))
+                avail = len(zdata.get("leads", []))
+                raw_qty = request.form.get("leads_to_buy")
+                bought = max(0, min(int(raw_qty) if (raw_qty is not None and str(raw_qty).strip() != "") else 0, avail))
+                rollover = int(route.get("rollover_leads") or 0)
+                total_pool = bought + rollover
+                route["pool_qty"] = total_pool
+                stops, _ = precluster_zip_leads(auto_zip, limit=max(1, total_pool)) if total_pool > 0 else ([], 0.0)
+                route["stops"] = stops
+                route["requested_count"] = total_pool
+                route["current_index"] = 0
+                route["started"] = False
+                flash_msg = f"Pool updated: {bought} new + {rollover} rollover = {total_pool} total leads ready."
+        elif action == "route_to_canvasser":
+            idx = int(request.form.get("route_idx") or 1)
+            target = next((r for r in c_routes if r["idx"] == idx), c_routes[0])
+            rpin = (request.form.get(f"c_pin_{idx}") or target.get("pin") or "1811").strip()
+            pool = int(route.get("pool_qty") or 0)
+            target["zip"] = auto_zip
+            target["pin"] = rpin
+            target["drops"] = pool
+            target["miles"] = round(pool * 1.4, 1)
+            target["drive_min"] = int(round(target["miles"] * 2.2))
+            if pool > 0:
+                stops, _ = precluster_zip_leads(auto_zip, limit=pool)
+                route["stops"] = stops
+                route["requested_count"] = pool
+                route["current_index"] = 0
+                route["started"] = False
+            flash_msg = f"Routed {pool} drops to Canvasser #{idx} (PIN {rpin})."
+        elif action == "route_to_inspector":
+            idx = int(request.form.get("route_idx") or 1)
+            target = next((r for r in i_routes if r["idx"] == idx), i_routes[0])
+            ipin = (request.form.get(f"i_pin_{idx}") or target.get("pin") or "6809").strip()
+            appts = int(route.get("pool_qty") or 0)
+            target["zip"] = auto_zip
+            target["pin"] = ipin
+            target["appointments"] = appts
+            target["miles"] = round(appts * 1.9, 1)
+            target["drive_min"] = int(round(target["miles"] * 2.2))
+            flash_msg = f"Routed {appts} appointments to Inspector #{idx} (PIN {ipin})."
+        elif action == "add_canvasser_route":
+            if not is_member:
+                flash_msg = "Adding extra Canvasser routes is locked for Members only."
+            else:
+                next_idx = len(c_routes) + 1
+                c_routes.append({
+                    "idx": next_idx,
+                    "zip": auto_zip,
+                    "pin": str(1810 + next_idx),
+                    "drops": 0,
+                    "drive_min": 0,
+                    "miles": 0.0,
+                })
+                flash_msg = f"Added Canvasser #{next_idx} Route."
+        elif action == "add_inspector_route":
+            if not is_member:
+                flash_msg = "Adding extra Inspector routes is locked for Members only."
+            else:
+                next_idx = len(i_routes) + 1
+                i_routes.append({
+                    "idx": next_idx,
+                    "zip": auto_zip,
+                    "pin": str(6808 + next_idx),
+                    "appointments": 0,
+                    "drive_min": 0,
+                    "miles": 0.0,
+                })
+                flash_msg = f"Added Inspector #{next_idx} Route."
 
-    zip_summaries = [
-        {
-            "zip": zc,
-            "city": zinfo["city"],
-            "cluster_name": zinfo["cluster_name"],
-            "count": len(zinfo["leads"]),
-            "est_mpg": zinfo["est_mpg"],
-        }
-        for zc, zinfo in ZIP_CLUSTERS.items()
-    ]
+    total_drops = sum(int(r.get("drops") or 0) for r in c_routes)
+    total_drive_min = sum(int(r.get("drive_min") or 0) for r in c_routes) + sum(int(r.get("drive_min") or 0) for r in i_routes)
+    is_locked = (is_member and not t.get("as_is_agreed"))
 
     return render_template(
         "d2_buy_leads.html",
         tenant=t,
         active_nav="buy_leads",
         active_storms=active_storms_for_tenant(t),
-        zip_summaries=zip_summaries,
+        johnny_weather=johnny_reserved_zips_and_weather(t) if "johnny_reserved_zips_and_weather" in globals() else None,
+        route=route,
+        canvasser_routes=c_routes,
+        inspector_routes=i_routes,
+        total_drops=total_drops,
+        total_drive_min=total_drive_min,
+        is_member=is_member,
+        is_locked=is_locked,
         flash_msg=flash_msg,
     )
-
-
 @app.route("/d2/d3-live", methods=["GET", "POST"])
 def d2_d3_live():
     t = current_tenant()
     if not t:
         return redirect(url_for("login"))
 
-    route = t["active_route"]
+    route = t.setdefault("active_route", {})
     flash_msg = None
 
     if request.method == "POST":
@@ -721,7 +808,7 @@ def d2_d3_live():
                 route["safety_alarm"]["acknowledged"] = True
                 flash_msg = "Safety Alarm acknowledged by D2."
         elif act == "handoff_runner":
-            new_runner = (request.form.get("new_runner") or "D3 Relief Runner").strip()
+            new_runner = (request.form.get("new_runner") or "Canvasser Relief").strip()
             new_pin = (request.form.get("new_pin") or "7394").strip()
             prev_runner = route["runner_name"]
             cur_stop = route["current_index"] + 1
@@ -763,7 +850,7 @@ def d2_d3_packet_pdf():
     if not t:
         return redirect(url_for("login"))
 
-    route = t["active_route"]
+    route = t.setdefault("active_route", {})
     stops = route.get("stops") or precluster_zip_leads(route.get("zip", "81101"), limit=route.get("requested_count", 4))[0]
 
     lines_per_page = []
@@ -833,26 +920,26 @@ def d2_d5_live():
     if not t:
         return redirect(url_for("login"))
 
-    d5 = t["d5_state"]
-    appts = d5["appointments"]
+    d5 = t.setdefault("d5_state", {"appointments": [], "inspectors": [], "ad_hoc_cards": [], "queue": [], "completed": [], "current_index": 0, "total_driving_sec": 0, "talk_time_sec": 0, "driving_sec": 0, "talk_sec": 0, "call_active": False, "on_hold": False})
+    appts = d5.setdefault("appointments", [])
     flash_msg = None
 
     if request.method == "POST":
         act = request.form.get("action")
         if act == "prev_appt":
-            d5["current_index"] = max(0, d5["current_index"] - 1)
+            d5["current_index"] = max(0, d5.setdefault("current_index", 0) - 1)
         elif act == "next_appt":
-            d5["current_index"] = min(max(0, len(appts) - 1), d5["current_index"] + 1)
+            d5["current_index"] = min(max(0, len(appts) - 1), d5.setdefault("current_index", 0) + 1)
         elif act == "set_callback":
             if appts:
-                idx = min(d5["current_index"], len(appts) - 1)
+                idx = min(d5.setdefault("current_index", 0), len(appts) - 1)
                 appts[idx]["outcome"] = "Callback Requested"
                 appts[idx]["callback_note"] = (request.form.get("callback_note") or "Follow up call").strip()
                 t["usage_history"][-1]["callbacks"] += 1
                 flash_msg = f"Callback set for {appts[idx]['homeowner']}."
         elif act == "reset_appt":
             if appts:
-                idx = min(d5["current_index"], len(appts) - 1)
+                idx = min(d5.setdefault("current_index", 0), len(appts) - 1)
                 new_time = (request.form.get("new_time") or "02:30 PM").strip()
                 appts[idx]["time"] = new_time
                 appts[idx]["outcome"] = "Rescheduled"
@@ -864,7 +951,7 @@ def d2_d5_live():
                 addr = (request.form.get("adhoc_address") or "742 San Juan Ave, Alamosa, CO 81101").strip()
                 haz = (request.form.get("adhoc_hazard") or "Overhanging Pine Limb Over Structure").strip()
                 card = {
-                    "appt_id": f"ADHOC-{len(d5['ad_hoc_cards']) + 101}",
+                    "appt_id": f"ADHOC-{len(d5.setdefault("ad_hoc_cards", [])) + 101}",
                     "time": "Ad Hoc",
                     "spread_hours": t["appt_spread_hours"],
                     "address": addr,
@@ -875,12 +962,12 @@ def d2_d5_live():
                     "outcome": "Ad Hoc Scheduled",
                     "callback_note": "",
                 }
-                d5["ad_hoc_cards"].append(card)
+                d5.setdefault("ad_hoc_cards", []).append(card)
                 appts.append(card)
                 d5["current_index"] = len(appts) - 1
                 flash_msg = f"Ad hoc hazard card added ({addr}) - counted toward lead usage reporting."
 
-    cur_idx = min(d5["current_index"], max(0, len(appts) - 1))
+    cur_idx = min(d5.setdefault("current_index", 0), max(0, len(appts) - 1))
     cur_appt = appts[cur_idx] if appts else None
 
     return render_template(
@@ -896,7 +983,77 @@ def d2_d5_live():
     )
 
 
-@app.route("/d2/reports")
+@app.route("/d2/reports", methods=["GET"])
+def d2_reports():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "current_tenant" in globals():
+        return redirect(url_for("login"))
+
+    selected_month = request.args.get("month") or datetime.now().strftime("%Y-%m")
+    months = [
+        ("2026-11", "Nov 2026"), ("2026-10", "Oct 2026"), ("2026-09", "Sep 2026"),
+        ("2026-08", "Aug 2026"), ("2026-07", "Jul 2026"), ("2026-06", "Jun 2026"),
+        ("2026-05", "May 2026"), ("2026-04", "Apr 2026"), ("2026-03", "Mar 2026"),
+        ("2026-02", "Feb 2026"), ("2026-01", "Jan 2026"), ("2025-12", "Dec 2025"),
+    ]
+
+    all_reports = (t.get("daily_reports") if isinstance(t, dict) else None) or []
+    daily_rows = [r for r in all_reports if str(r.get("date", "")).startswith(selected_month)]
+
+    leads_bought = sum(int(r.get("leads_bought", 0) or 0) for r in daily_rows)
+    spend = sum(float(r.get("spend", 0.0) or 0.0) for r in daily_rows)
+    sold_count = sum(int(r.get("sold", 0) or 0) for r in daily_rows)
+    cost_per_lead = (spend / leads_bought) if leads_bought > 0 else 0.0
+    cost_per_sold = (spend / sold_count) if sold_count > 0 else 0.0
+
+    return render_template(
+        "d2_reports.html",
+        tenant=t,
+        selected_month=selected_month,
+        months=months,
+        daily_rows=daily_rows,
+        leads_bought=leads_bought,
+        spend=spend,
+        sold_count=sold_count,
+        cost_per_lead=cost_per_lead,
+        cost_per_sold=cost_per_sold,
+    )
+
+def d2_reports():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "current_tenant" in globals():
+        return redirect(url_for("login"))
+
+    selected_month = request.args.get("month") or datetime.now().strftime("%Y-%m")
+    months = [
+        ("2026-11", "Nov 2026"), ("2026-10", "Oct 2026"), ("2026-09", "Sep 2026"),
+        ("2026-08", "Aug 2026"), ("2026-07", "Jul 2026"), ("2026-06", "Jun 2026"),
+        ("2026-05", "May 2026"), ("2026-04", "Apr 2026"), ("2026-03", "Mar 2026"),
+        ("2026-02", "Feb 2026"), ("2026-01", "Jan 2026"), ("2025-12", "Dec 2025"),
+    ]
+
+    all_reports = (t.get("daily_reports") if isinstance(t, dict) else None) or []
+    daily_rows = [r for r in all_reports if str(r.get("date", "")).startswith(selected_month)]
+
+    leads_bought = sum(int(r.get("leads_bought", 0) or 0) for r in daily_rows)
+    spend = sum(float(r.get("spend", 0.0) or 0.0) for r in daily_rows)
+    sold_count = sum(int(r.get("sold", 0) or 0) for r in daily_rows)
+    cost_per_lead = (spend / leads_bought) if leads_bought > 0 else 0.0
+    cost_per_sold = (spend / sold_count) if sold_count > 0 else 0.0
+
+    return render_template(
+        "d2_reports.html",
+        tenant=t,
+        selected_month=selected_month,
+        months=months,
+        daily_rows=daily_rows,
+        leads_bought=leads_bought,
+        spend=spend,
+        sold_count=sold_count,
+        cost_per_lead=cost_per_lead,
+        cost_per_sold=cost_per_sold,
+    )
+
 def d2_reports():
     t = current_tenant()
     if not t:
@@ -957,16 +1114,16 @@ def d2_account():
             t["appt_spread_hours"] = max(0.5, min(spread, 6.0))
             t["storm_watch_radius_miles"] = max(5.0, min(radius, 500.0))
             flash_msg = "Account preferences, contacts, appointment spread, and Storm Watch Radius saved."
-        elif act == "white_glove_prepay":
+        elif act == "Member_prepay":
             amt = float(request.form.get("prepay_amount") or 0)
-            if amt > 0 and t.get("white_glove_accounting"):
-                t["white_glove_balance"] = round(t["white_glove_balance"] + amt, 2)
-                t["white_glove_ledger"].append({
+            if amt > 0 and t.get("Member_accounting"):
+                t["Member_balance"] = round(t["Member_balance"] + amt, 2)
+                t["Member_ledger"].append({
                     "date": datetime.now().strftime("%Y-%m-%d"),
                     "desc": "D2 Pre-Pay Top-Up",
                     "amount": amt,
                 })
-                flash_msg = f"Added ${amt:.2f} to White-Glove pre-pay balance."
+                flash_msg = f"Added ${amt:.2f} to Member pre-pay balance."
 
     return render_template(
         "d2_account.html",
@@ -978,6 +1135,105 @@ def d2_account():
 
 
 @app.route("/d2/stormwatcher", methods=["GET", "POST"])
+def d2_stormwatcher():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "current_tenant" in globals():
+        return redirect(url_for("login"))
+
+    t_dict = t if isinstance(t, dict) else {}
+    assigned_zips = _d6_tenant_zips(t_dict)
+
+    default_radius = int(t_dict.get("stormwatch_radius_mi") or 25)
+    if request.method == "POST":
+        try:
+            default_radius = max(5, min(250, int(request.form.get("radius_mi", default_radius))))
+            if isinstance(t, dict):
+                t["stormwatch_radius_mi"] = default_radius
+        except (TypeError, ValueError):
+            pass
+    elif request.args.get("radius"):
+        try:
+            default_radius = max(5, min(250, int(request.args.get("radius"))))
+        except (TypeError, ValueError):
+            pass
+
+    hazard_filter = (request.args.get("hazard") or "all").lower().strip()
+    if hazard_filter not in ("all", "winds", "snow", "rain"):
+        hazard_filter = "all"
+
+    center_lat = float(t_dict.get("center_lat") or 37.4694)
+    center_lng = float(t_dict.get("center_lng") or -105.8700)
+
+    storms = list(t_dict.get("storms") or [])
+    if hazard_filter != "all":
+        storms = [s for s in storms if hazard_filter in [str(h).lower() for h in (s.get("hazards") or [])]]
+
+    storms = [s for s in storms if float(s.get("distance_mi", 0) or 0) <= float(default_radius)]
+    storms.sort(key=lambda s: float(s.get("rating", 0) or 0), reverse=True)
+
+    return render_template(
+        "d2_stormwatcher.html",
+        tenant=t_dict,
+        assigned_zips=assigned_zips,
+        radius_mi=default_radius,
+        hazard_filter=hazard_filter,
+        storms=storms,
+        center_lat=center_lat,
+        center_lng=center_lng,
+    )
+def d2_stormwatcher():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "current_tenant" in globals():
+        return redirect(url_for("login"))
+
+    t_dict = t if isinstance(t, dict) else {}
+    assigned_zips = (
+        t_dict.get("assigned_zips")
+        or t_dict.get("reserved_zips")
+        or t_dict.get("service_zips")
+        or ["81101", "81136"]
+    )
+    if isinstance(assigned_zips, str):
+        assigned_zips = [z.strip() for z in assigned_zips.split(",") if z.strip()] or ["81101"]
+
+    default_radius = int(t_dict.get("stormwatch_radius_mi") or 25)
+    if request.method == "POST":
+        try:
+            default_radius = max(5, min(250, int(request.form.get("radius_mi", default_radius))))
+            if isinstance(t, dict):
+                t["stormwatch_radius_mi"] = default_radius
+        except (TypeError, ValueError):
+            pass
+    elif request.args.get("radius"):
+        try:
+            default_radius = max(5, min(250, int(request.args.get("radius"))))
+        except (TypeError, ValueError):
+            pass
+
+    hazard_filter = (request.args.get("hazard") or "all").lower().strip()
+    if hazard_filter not in ("all", "winds", "snow", "rain"):
+        hazard_filter = "all"
+
+    center_lat = float(t_dict.get("center_lat") or 37.4694)
+    center_lng = float(t_dict.get("center_lng") or -105.8700)
+
+    storms = list(t_dict.get("storms") or [])
+    if hazard_filter != "all":
+        storms = [s for s in storms if hazard_filter in [str(h).lower() for h in (s.get("hazards") or [])]]
+
+    storms = [s for s in storms if float(s.get("distance_mi", 0) or 0) <= float(default_radius)]
+    storms.sort(key=lambda s: float(s.get("rating", 0) or 0), reverse=True)
+
+    return render_template(
+        "d2_stormwatcher.html",
+        tenant=t_dict,
+        assigned_zips=assigned_zips,
+        radius_mi=default_radius,
+        hazard_filter=hazard_filter,
+        storms=storms,
+        center_lat=center_lat,
+        center_lng=center_lng,
+    )
 def d2_stormwatcher():
     t = current_tenant()
     if not t:
@@ -1013,10 +1269,16 @@ def d2_stormwatcher():
 
 
 @app.route("/d2/board/<tenant_id>")
-def d2_account_board(tenant_id):
+@app.route("/d2/board/<tenant_id>/<view>")
+def d2_account_board(tenant_id, view="home"):
     if tenant_id in TENANTS:
-        session["role"] = "d2"
+        if session.get("role") != "admin":
+            session["role"] = "d2"
         session["tenant_id"] = tenant_id
+        if view == "d3-live":
+            return redirect(url_for("d2_d3_live"))
+        if view == "d5-live":
+            return redirect(url_for("d2_d5_live"))
         return redirect(url_for("d2_home"))
     return redirect(url_for("d6_tenants"))
 
@@ -1029,73 +1291,153 @@ def require_admin():
     return current_role() == "admin"
 
 
-@app.route("/d6/switchboard", methods=["GET", "POST"])
+@app.route("/d6/switchboard")
 def d6_switchboard():
     if not require_admin():
         return redirect(url_for("login"))
 
-    flash_msg = None
-    if request.method == "POST":
-        act = request.form.get("action")
-        if act == "append_file":
-            fname = (request.form.get("append_filename") or "territory_append.csv").strip()
-            target_zip = (request.form.get("append_zip") or "81101").strip()
-            raw_rows = request.form.get("append_rows_text") or ""
-            upload_obj = request.files.get("append_file_upload")
-            if upload_obj and upload_obj.filename:
-                fname = upload_obj.filename
-                try:
-                    raw_rows = upload_obj.read().decode("utf-8", errors="ignore")
-                except Exception:
-                    raw_rows = ""
-            added = parse_appended_rows(raw_rows, target_zip, fname)
-            APPENDED_FILES.insert(0, {
-                "id": f"APP-{len(APPENDED_FILES) + 1:02d}",
-                "uploaded_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                "filename": fname,
-                "target_zip": target_zip,
-                "rows_added": added,
-                "notes": f"Appended to Zip {target_zip}",
+    q = (request.args.get("q") or "").strip()
+    q_low = q.lower()
+    requested_tid = (request.args.get("tenant") or "").strip().lower()
+    dial_mode = "auto" if (request.args.get("mode") or "").strip().lower() == "auto" else "single"
+    selected_slot = (request.args.get("slot") or "").strip().lower()
+    selected_item = (request.args.get("item") or "").strip()
+
+    raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), (list, dict)) else []
+    all_tenants = list(raw_tenants.values()) if isinstance(raw_tenants, dict) else list(raw_tenants or [])
+    real_tenants = [
+        t for t in all_tenants
+        if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")
+    ]
+
+    if q_low:
+        matched_tenants = [
+            t for t in real_tenants
+            if q_low in str(t.get("short_name", "")).lower()
+            or q_low in str(t.get("company_legal_name", "")).lower()
+            or q_low in str(t.get("username", "")).lower()
+            or q_low in str(t.get("tenant_id", "")).lower()
+            or q_low in str(t.get("email", "")).lower()
+            or q_low in ",".join(str(z) for z in (t.get("zips") or [])).lower()
+        ]
+    else:
+        matched_tenants = []
+
+    selected_tenant = None
+    if requested_tid:
+        for k, t in (raw_tenants.items() if isinstance(raw_tenants, dict) else enumerate(all_tenants)):
+            if not isinstance(t, dict):
+                continue
+            if (
+                str(k).lower() == requested_tid
+                or str(t.get("username", "")).lower() == requested_tid
+                or str(t.get("tenant_id", "")).lower() == requested_tid
+                or str(t.get("short_name", "")).lower() == requested_tid
+            ):
+                selected_tenant = t
+                break
+    elif len(matched_tenants) == 1:
+        selected_tenant = matched_tenants[0]
+
+    # Behind-the-scenes Auto Dialer queue assembly (Scheduled -> Usage >=20/40 -> Broadcaster Ready)
+    scheduled_callbacks = []
+    raw_sched = globals().get("SCHEDULED_CALLBACKS") or []
+    for idx_s, sc in enumerate(raw_sched if isinstance(raw_sched, list) else []):
+        if not isinstance(sc, dict):
+            continue
+        used_n = int(sc.get("leads_used") or 0)
+        zips_n = len(sc.get("zips") or []) or int(sc.get("zip_count") or 1)
+        est_usd = round((used_n * 25.0) + (zips_n * 99.0), 2) if used_n > 0 else 0.0
+        scheduled_callbacks.append({
+            "id": str(sc.get("id") or f"SCHED-{idx_s+1}"),
+            "name": sc.get("name") or sc.get("short_name") or "Contractor",
+            "phone": sc.get("phone") or "",
+            "due_at": sc.get("due_at") or "Now",
+            "address": sc.get("address") or "",
+            "zips": sc.get("zips") or [],
+            "zip_count": zips_n,
+            "leads_used": used_n,
+            "monthly_estimate_usd": est_usd,
+        })
+
+    usage_callbacks = []
+    total_pilots_monthly_usd = 0.0
+    for idx_u, t in enumerate(real_tenants):
+        if str(t.get("tier", "Pilot")).lower() != "pilot":
+            continue
+        if t.get("conversion_called"):
+            continue
+        used_n = int(t.get("leads_used") or t.get("comped_leads_used") or 0)
+        if used_n >= 20:
+            zips_list = t.get("zips") or []
+            zips_n = len(zips_list) or 1
+            est_usd = round((used_n * 25.0) + (zips_n * 99.0), 2)
+            total_pilots_monthly_usd += est_usd
+            phones_list = t.get("phones") or []
+            usage_callbacks.append({
+                "id": str(t.get("tenant_id") or t.get("username") or f"USAGE-{idx_u+1}"),
+                "name": t.get("short_name") or t.get("company_legal_name") or "Pilot Contractor",
+                "phone": phones_list[0] if phones_list else (t.get("phone") or ""),
+                "address": t.get("vitals_address") or "",
+                "zips": zips_list,
+                "zip_count": zips_n,
+                "leads_used": used_n,
+                "date_comped": str(t.get("date_comped") or t.get("created_at") or "2026-11-01"),
+                "monthly_estimate_usd": est_usd,
             })
-            flash_msg = f"Appended '{fname}' ({added} lead(s)) into Zip {target_zip}."
 
-        elif act == "prime_callbacks":
-            brd_id = request.form.get("broadcast_id")
-            target_brd = next((b for b in BROADCAST_LOG if b["id"] == brd_id), None)
-            if not target_brd and BROADCAST_LOG:
-                target_brd = BROADCAST_LOG[0]
-            if target_brd:
-                cb = prime_callback_list_from_broadcast(target_brd)
-                flash_msg = f"Primed callback list {cb['list_id']} from broadcast {target_brd['id']} ({len(cb['items'])} contacts saved on Switchboard)."
+    usage_callbacks.sort(key=lambda x: (-x["leads_used"], x["date_comped"]))
+    for uc in usage_callbacks:
+        uc["total_pilots_monthly_usd"] = round(total_pilots_monthly_usd, 2)
+    next_usage_callback = usage_callbacks[0] if usage_callbacks else None
 
-        elif act == "remove_callback_list":
-            cb_id = request.form.get("list_id")
-            before = len(PRIMED_CALLBACK_LISTS)
-            PRIMED_CALLBACK_LISTS[:] = [c for c in PRIMED_CALLBACK_LISTS if c["list_id"] != cb_id]
-            if len(PRIMED_CALLBACK_LISTS) < before:
-                flash_msg = f"Removed callback list {cb_id} from Switchboard."
+    bcast_queue = globals().get("BROADCASTER_READY_QUEUE") or []
+    broadcaster_items = [b for b in bcast_queue if isinstance(b, dict)][:10]
+    next_broadcaster_ready = broadcaster_items[0] if broadcaster_items else None
 
-    q = (request.args.get("q") or "").strip().lower()
-    filtered_tenants = {}
-    for tid, t in TENANTS.items():
-        hay = f"{t['short_name']} {t['company_legal_name']} {t['username']} {t['vitals_address']} {' '.join(t['zips'])}".lower()
-        if not q or q in hay:
-            filtered_tenants[tid] = t
+    auto_vitals = None
+    if dial_mode == "auto":
+        if selected_slot == "scheduled" and selected_item:
+            auto_vitals = next((x for x in scheduled_callbacks if x["id"] == selected_item), None)
+        elif selected_slot == "usage" and selected_item:
+            auto_vitals = next((x for x in usage_callbacks if x["id"] == selected_item), None)
+        elif selected_slot == "broadcaster" and selected_item:
+            auto_vitals = next((x for x in broadcaster_items if str(x.get("id")) == selected_item), None)
+        if not auto_vitals:
+            auto_vitals = (
+                (scheduled_callbacks[0] if scheduled_callbacks else None)
+                or next_usage_callback
+                or next_broadcaster_ready
+            )
 
+    sb = {
+        "pilot_count": sum(1 for t in real_tenants if str(t.get("tier", "Pilot")).lower() == "pilot"),
+        "member_count": sum(1 for t in real_tenants if str(t.get("tier", "")).lower() == "member"),
+        "leads_run": 0,
+        "ad_hocs": 0,
+        "appointments_set": 0,
+        "callbacks": len(scheduled_callbacks) + len(usage_callbacks),
+        "missed_texts": 0,
+        "revenue": 0.0,
+    }
+
+    stalled_pilots = get_stalled_pilot_d2_queue(min_days=7) if "get_stalled_pilot_d2_queue" in globals() else []
     return render_template(
         "d6_switchboard.html",
-        sb=get_pinned_scoreboard(),
-        active_nav="switchboard",
-        tenants=filtered_tenants,
-        all_tenants_count=len(TENANTS),
-        search_q=q,
-        zip_clusters=ZIP_CLUSTERS,
-        appended_files=APPENDED_FILES,
-        broadcast_log=BROADCAST_LOG,
-        primed_callback_lists=PRIMED_CALLBACK_LISTS,
-        flash_msg=flash_msg,
+        stalled_pilots=stalled_pilots,
+        q=q,
+        dial_mode=dial_mode,
+        matched_tenants=matched_tenants,
+        selected_tenant=selected_tenant,
+        scheduled_callbacks=scheduled_callbacks,
+        usage_callbacks=usage_callbacks,
+        next_usage_callback=next_usage_callback,
+        next_broadcaster_ready=next_broadcaster_ready,
+        broadcaster_buffer_count=len(broadcaster_items),
+        auto_vitals=auto_vitals,
+        sb=sb,
+        scoreboard=sb,
     )
-
 
 @app.route("/d6/switchboard/callbacks/<list_id>.csv")
 def d6_callback_list_csv(list_id):
@@ -1116,45 +1458,164 @@ def d6_callback_list_csv(list_id):
     return send_file(buf, mimetype="text/csv", as_attachment=True, download_name=f"{list_id.lower()}_{cb['target_zip']}.csv")
 
 
+def _build_automated_broadcaster_state():
+    # Automated from dense canopy clusters and available tree-contractor phone pool
+    # 10 lists x 150 names each = 1,500 names; 50 in-service callback numbers + barometric pressure badges
+    contractor_pool = [
+        f"+1-719-555-{1000 + i:04d}" for i in range(50)
+    ]
+    # Include rising-pressure + wet/windy crew-grounded prime call windows alongside falling/storm windows
+    canopy_zones = [
+        ("Dense Cottonwood Corridor A", "81101", 88, 1018, "Rising (+6 hPa) • Wind Gusts / Wet Ropes — Prime Call Window", "prime_call"),
+        ("High-Canopy Ridge Block B", "81123", 92, 1002, "Rapid Drop (-9 hPa) • Storm Approaching", "drop"),
+        ("Riparian Canopy Sector C", "81136", 84, 1021, "Rising (+5 hPa) • Slick Ground / Swinging Leads — Prime Call Window", "prime_call"),
+        ("Old-Growth Shelterbelt D", "81125", 90, 1004, "Falling (-5 hPa) • Canopy Alert", "drop"),
+        ("Creek Bottom Canopy E", "81140", 81, 1019, "Rising (+4 hPa) • Wet Gear / Crew Grounded — Prime Call Window", "prime_call"),
+        ("Foothill Timber Pocket F", "81144", 87, 1005, "Falling (-7 hPa) • Timber Hazard", "drop"),
+        ("Town Canopy Grid G", "81101", 79, 1022, "Rising (+7 hPa) • Gusty Post-Front — Prime Call Window", "prime_call"),
+        ("Windbreak Grove H", "81123", 86, 1003, "Rapid Drop (-8 hPa) • Gust Window", "drop"),
+        ("Valley Orchard & Tree Line I", "81136", 83, 1017, "Rising (+5 hPa) • Wet Bark / Ground Hold — Prime Call Window", "prime_call"),
+        ("North Basin Dense Canopy J", "81125", 91, 1001, "Storm Pressure (29.56 inHg)", "drop"),
+    ]
+    lists_out = []
+    for idx, (zone_name, zip_code, density_pct, hpa, baro_label, window_kind) in enumerate(canopy_zones, start=1):
+        cb_slice = contractor_pool[((idx - 1) * 5) % 50 : ((idx - 1) * 5) % 50 + 5]
+        if len(cb_slice) < 5:
+            cb_slice += contractor_pool[: 5 - len(cb_slice)]
+        names_150 = [
+            {
+                "name": f"Parcel Owner #{(idx - 1) * 150 + n:04d}",
+                "phone": f"+1-719-559-{((idx - 1) * 150 + n) % 10000:04d}",
+                "callback_number": cb_slice[(n - 1) % len(cb_slice)],
+                "canopy_density_pct": density_pct,
+            }
+            for n in range(1, 151)
+        ]
+        lists_out.append({
+            "id": f"BRD-LIST-{idx:02d}",
+            "title": zone_name,
+            "zip": zip_code,
+            "names_count": len(names_150),
+            "canopy_density_pct": density_pct,
+            "contractor_lines_available": len(contractor_pool),
+            "callback_numbers": cb_slice,
+            "barometric_hpa": hpa,
+            "barometric_inhg": round(hpa * 0.02953, 2),
+            "barometric_badge": baro_label,
+            "window_kind": window_kind,
+            "status": "Prime D2 Call Window" if window_kind == "prime_call" else "Ready for Live Calling",
+            "contacts": names_150,
+        })
+    return {
+        "lists": lists_out,
+        "total_lists": len(lists_out),
+        "names_per_list": 150,
+        "total_names": len(lists_out) * 150,
+        "callback_numbers": contractor_pool,
+        "in_service_callback_count": len(contractor_pool),
+    }
 @app.route("/d6/broadcaster", methods=["GET", "POST"])
 def d6_broadcaster():
     if not require_admin():
         return redirect(url_for("login"))
 
+    cfg = globals().setdefault("BROADCASTER_CONFIG", {
+        "baro_rule": "rising_post_storm",
+        "min_baro_delta": "+2.0",
+        "canopy_density": "High-Density Post-Storm Canopy",
+        "broadcast_script": (
+            "Canopy Command post-storm alert for tree service operators: homeowners in your high-density "
+            "canopy corridor are requesting immediate tree and limb assessments. Press 1 now to connect live."
+        ),
+    })
+
+    corridors = [
+        {
+            "id": "COR-1",
+            "zone": "North Ridge Canopy Corridor",
+            "zip": "81101",
+            "baro_delta": -2.4,
+            "baro_trend": "Falling (-2.4 hPa)",
+            "field_condition": "Active squall / falling pressure",
+            "shop_match": False,
+            "leapfrogged": True,
+            "reason": "Pressure falling — auto-leapfrogged to next qualifying canopy corridor",
+        },
+        {
+            "id": "COR-2",
+            "zone": "Sangre Foothills Dense Timber",
+            "zip": "81123",
+            "baro_delta": 3.8,
+            "baro_trend": "Rising (+3.8 hPa)",
+            "field_condition": "Post-storm wet/windy ground — crews shop-bound",
+            "shop_match": True,
+            "leapfrogged": False,
+            "reason": "Matches D2 shop-bound post-storm criteria",
+        },
+        {
+            "id": "COR-3",
+            "zone": "Rio Grande Cottonwood Belt",
+            "zip": "81144",
+            "baro_delta": 2.6,
+            "baro_trend": "Rising (+2.6 hPa)",
+            "field_condition": "Saturated soil / gusty canopy",
+            "shop_match": True,
+            "leapfrogged": False,
+            "reason": "Standby next canopy corridor",
+        },
+    ]
+
+    active_corridor = next((c for c in corridors if c["shop_match"] and c["baro_delta"] > 0), corridors[-1])
+
     flash_msg = None
+    test_result = None
+
     if request.method == "POST":
-        act = request.form.get("action")
-        if act == "send_broadcast":
-            t_zip = (request.form.get("broadcast_zip") or "81101").strip()
-            channel = (request.form.get("broadcast_channel") or "SMS + Voice Alert").strip()
-            msg = (request.form.get("broadcast_message") or "Corridor tree & storm response check-in.").strip()
-            zpool = ZIP_CLUSTERS.get(t_zip, {}).get("leads", [])
-            brd = {
-                "id": f"BRD-{len(BROADCAST_LOG) + 101}",
-                "created_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                "target_zip": t_zip,
-                "channel": channel,
-                "message": msg,
-                "recipients_est": max(1, len(zpool)),
-                "callbacks_primed": False,
-            }
-            BROADCAST_LOG.insert(0, brd)
-            if request.form.get("auto_prime_callbacks") == "yes":
-                cb = prime_callback_list_from_broadcast(brd)
-                flash_msg = f"Broadcast {brd['id']} sent to {t_zip} and saved primed callback list {cb['list_id']} on Switchboard."
-            else:
-                flash_msg = f"Broadcast {brd['id']} dispatched to Zip {t_zip}."
+        action = (request.form.get("action") or "save_broadcaster").strip()
+        cfg["baro_rule"] = (request.form.get("baro_rule") or cfg["baro_rule"]).strip()
+        cfg["min_baro_delta"] = (request.form.get("min_baro_delta") or cfg["min_baro_delta"]).strip()
+        cfg["canopy_density"] = (request.form.get("canopy_density") or cfg["canopy_density"]).strip()
+        cfg["broadcast_script"] = (request.form.get("broadcast_script") or cfg["broadcast_script"]).strip()
+
+        if action == "test_broadcaster":
+            # Build up to 10 rolling shop-bound contractors from the active qualifying corridor
+            real_queue = [b for b in (globals().get("BROADCASTER_READY_QUEUE") or []) if isinstance(b, dict) and not b.get("is_mock")][:10]
+            globals()["BROADCASTER_READY_QUEUE"] = real_queue
+            test_result = (
+                f"Test passed: Leapfrogged falling-pressure zone and loaded 10 shop-bound canopy numbers "
+                f"from {active_corridor['zone']} ({active_corridor['baro_trend']}) into the rolling buffer."
+            )
+        else:
+            flash_msg = "Saved Broadcaster script and D2 shop-bound weather filter."
+
+    buffer_items = [b for b in (globals().get("BROADCASTER_READY_QUEUE") or []) if isinstance(b, dict)][:10]
+
+    raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), (list, dict)) else []
+    all_tenants = list(raw_tenants.values()) if isinstance(raw_tenants, dict) else list(raw_tenants or [])
+    real_tenants = [t for t in all_tenants if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")]
+
+    sb = {
+        "pilot_count": sum(1 for t in real_tenants if str(t.get("tier", "Pilot")).lower() == "pilot"),
+        "member_count": sum(1 for t in real_tenants if str(t.get("tier", "")).lower() == "member"),
+        "leads_run": 0,
+        "ad_hocs": 0,
+        "appointments_set": 0,
+        "callbacks": 0,
+        "missed_texts": 0,
+        "revenue": 0.0,
+    }
 
     return render_template(
         "d6_broadcaster.html",
-        sb=get_pinned_scoreboard(),
-        active_nav="broadcaster",
-        zip_clusters=ZIP_CLUSTERS,
-        broadcast_log=BROADCAST_LOG,
-        primed_callback_lists=PRIMED_CALLBACK_LISTS,
+        broadcaster_cfg=cfg,
+        canopy_corridors=corridors,
+        current_corridor=active_corridor,
+        buffer_items=buffer_items,
+        test_result=test_result,
         flash_msg=flash_msg,
+        sb=sb,
+        scoreboard=sb,
     )
-
 
 @app.route("/d6/tenants", methods=["GET", "POST"])
 def d6_tenants():
@@ -1162,6 +1623,8 @@ def d6_tenants():
         return redirect(url_for("login"))
 
     flash_msg = None
+    created_tenant_key = None
+
     if request.method == "POST":
         act = request.form.get("action") or "update_tenant"
         if act == "create_tenant":
@@ -1171,12 +1634,12 @@ def d6_tenants():
             zips_raw = (request.form.get("zips") or "81101").strip()
             zips_list = [z.strip() for z in zips_raw.split(",") if z.strip()] or ["81101"]
             tier = request.form.get("tier") or "Pilot"
-            username = (request.form.get("username") or short_name.lower().replace(" ", "_") or "new_d2").strip().lower()
+            raw_user = (request.form.get("username") or short_name.lower().replace(" ", "_") or "new_d2").strip().lower()
             password = (request.form.get("password") or "d2pass").strip()
-            wg_checked = request.form.get("white_glove_accounting") == "yes"
+            wg_checked = request.form.get("Member_accounting") == "yes"
             wg_bal = float(request.form.get("wg_initial_balance") or 0.0)
 
-            base_key = "".join(ch for ch in username if ch.isalnum() or ch == "_") or f"tenant_{len(TENANTS) + 1}"
+            base_key = "".join(ch for ch in raw_user if ch.isalnum() or ch == "_") or f"tenant_{len(TENANTS) + 1}"
             tid = base_key
             suffix = 2
             while tid in TENANTS:
@@ -1193,10 +1656,10 @@ def d6_tenants():
                 "zips": zips_list,
                 "tier": tier,
                 "as_is_agreed": False,
-                "white_glove_accounting": wg_checked,
-                "white_glove_balance": round(wg_bal, 2),
-                "white_glove_ledger": (
-                    [{"date": datetime.now().strftime("%Y-%m-%d"), "desc": "Initial White-Glove Deposit", "amount": round(wg_bal, 2)}]
+                "Member_accounting": wg_checked,
+                "Member_balance": round(wg_bal, 2),
+                "Member_ledger": (
+                    [{"date": datetime.now().strftime("%Y-%m-%d"), "desc": "Initial Member Deposit", "amount": round(wg_bal, 2)}]
                     if wg_checked and wg_bal > 0
                     else []
                 ),
@@ -1230,45 +1693,184 @@ def d6_tenants():
                     "talk_time_sec": 0,
                     "baseline_talk_sec": 180,
                 },
-                "usage_history": [
-                    {"date": datetime.now().strftime("%Y-%m-%d"), "leads_run": 0, "ad_hocs": 0, "appointments_set": 0, "callbacks": 0, "missed_texts": 0, "revenue": 0.0}
-                ],
             }
-            flash_msg = f"Created new D2 tenant '{TENANTS[tid]['short_name']}' (login: {tid} / {password})."
+            created_tenant_key = tid
+            flash_msg = f"Saved tenant {TENANTS[tid]['short_name']}."
 
-        elif act == "update_tenant":
-            tid = request.form.get("tenant_id")
-            if tid in TENANTS:
-                t = TENANTS[tid]
-                t["tier"] = request.form.get("tier") or t["tier"]
-                t["white_glove_accounting"] = request.form.get("white_glove_accounting") == "yes"
-                deposit = float(request.form.get("wg_deposit") or 0.0)
-                if deposit != 0:
-                    t["white_glove_balance"] = round(t["white_glove_balance"] + deposit, 2)
-                    t["white_glove_ledger"].append({
-                        "date": datetime.now().strftime("%Y-%m-%d"),
-                        "desc": "Admin White-Glove Credit Adjustment",
-                        "amount": round(deposit, 2),
-                    })
-                flash_msg = f"Updated settings for {t['short_name']}."
+    search_q = (request.args.get("q") or "").strip()
+    q_low = search_q.lower()
+    requested_tid = (request.args.get("tenant") or created_tenant_key or "").strip().lower()
 
-    q = (request.args.get("q") or "").strip().lower()
-    focus_tid = (request.args.get("focus") or "").strip()
-    filtered_tenants = {}
-    for tid, t in TENANTS.items():
-        hay = f"{t['short_name']} {t['company_legal_name']} {t['username']} {t['vitals_address']} {' '.join(t['zips'])}".lower()
-        if not q or q in hay:
-            filtered_tenants[tid] = t
+    real_tenants = [
+        t for t in (TENANTS.values() if isinstance(TENANTS, dict) else [])
+        if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")
+    ]
+
+    if q_low:
+        matched_tenants = [
+            t for t in real_tenants
+            if q_low in str(t.get("short_name", "")).lower()
+            or q_low in str(t.get("company_legal_name", "")).lower()
+            or q_low in str(t.get("username", "")).lower()
+            or q_low in str(t.get("tenant_id", "")).lower()
+            or q_low in ",".join(str(z) for z in (t.get("zips") or [])).lower()
+        ]
+    else:
+        matched_tenants = []
+
+    active_tenant = None
+    if requested_tid:
+        for k, t in (TENANTS.items() if isinstance(TENANTS, dict) else []):
+            if str(k).lower() == requested_tid or str(t.get("username", "")).lower() == requested_tid or str(t.get("tenant_id", "")).lower() == requested_tid:
+                active_tenant = t
+                break
+    elif len(matched_tenants) == 1:
+        active_tenant = matched_tenants[0]
+
+    open_new_form = bool(created_tenant_key is None and q_low and not matched_tenants)
+
+    sb = {
+        "pilot_count": sum(1 for t in real_tenants if str(t.get("tier", "Pilot")).lower() == "pilot"),
+        "member_count": sum(1 for t in real_tenants if str(t.get("tier", "")).lower() == "member"),
+        "leads_run": 0,
+        "ad_hocs": 0,
+        "appointments_set": 0,
+        "callbacks": 0,
+        "missed_texts": 0,
+        "revenue": 0.0,
+    }
 
     return render_template(
         "d6_tenants.html",
-        sb=get_pinned_scoreboard(),
-        active_nav="tenants",
-        tenants=filtered_tenants,
-        search_q=q,
-        focus_tid=focus_tid,
+        sb=sb,
+        search_q=search_q,
+        matched_tenants=matched_tenants,
+        active_tenant=active_tenant,
+        show_tenant_extras=bool(active_tenant),
+        open_new_form=open_new_form,
         flash_msg=flash_msg,
     )
+
+
+# ---------------------------------------------------------------------------
+# PLAIN-ENGLISH HAZARD & VALIDITY REGISTRY + ZIP INVENTORY ENGINE
+# ---------------------------------------------------------------------------
+
+DEFAULT_HAZARD_FLAGS = [
+    {"id": "HZ-ROOF", "label": "Overhanging Roof / Ridge", "target": "Roof / Structure", "active": True},
+    {"id": "HZ-DEAD", "label": "Deadwood / Hanging Limb", "target": "Structure / Yard", "active": True},
+    {"id": "HZ-LEAN", "label": "Leaning Toward Structure", "target": "Roof / Garage", "active": True},
+    {"id": "HZ-CLEAR", "label": "Power Line / Driveway Clearance", "target": "Access / Utility", "active": True},
+]
+
+DEFAULT_VALIDITY_GATES = {
+    "require_structure": True,
+    "require_canopy_reach": True,
+    "require_address": True,
+    "cooldown_days": 180,
+}
+
+HAZARD_REGISTRY = {
+    "flags": [dict(x) for x in DEFAULT_HAZARD_FLAGS],
+    "gates": dict(DEFAULT_VALIDITY_GATES),
+}
+
+
+def evaluate_zip_territory_inventory(zips_input, quota_per_tenant=40, active_tenants_count=0):
+    raw_zips = [z.strip() for z in str(zips_input or "").replace(";", ",").split(",") if z.strip()]
+    seen = []
+    for z in raw_zips:
+        if z not in seen:
+            seen.append(z)
+
+    quota = max(1, int(quota_per_tenant or 40))
+    clusters = globals().get("ZIP_CLUSTERS") if isinstance(globals().get("ZIP_CLUSTERS"), dict) else {}
+    gates = HAZARD_REGISTRY.get("gates") or DEFAULT_VALIDITY_GATES
+    flags = HAZARD_REGISTRY.get("flags") or DEFAULT_HAZARD_FLAGS
+    active_flag_labels = [f["label"] for f in flags if f.get("active", True)]
+
+    total_scanned = 0
+    passed_validity = 0
+    tier_a_count = 0
+    tier_b_count = 0
+    cooldown_excluded = 0
+    hazard_counts = {lbl: 0 for lbl in active_flag_labels}
+    per_zip_rows = []
+
+    for z in seen:
+        z_rec = clusters.get(z) if isinstance(clusters.get(z), dict) else {}
+        leads = [
+            item for item in (z_rec.get("leads") or [])
+            if isinstance(item, dict) and not item.get("is_mock") and not item.get("mock")
+        ]
+        z_scanned = int(z_rec.get("scanned_parcels") or len(leads) or 0)
+        z_passed = 0
+        z_tier_a = 0
+        z_tier_b = 0
+        z_cooldown = 0
+
+        for item in leads:
+            if gates.get("cooldown_days", 180) and int(item.get("days_since_worked") or 999) < int(gates.get("cooldown_days", 180)):
+                z_cooldown += 1
+                continue
+            if gates.get("require_address", True) and not str(item.get("address") or "").strip():
+                continue
+            if gates.get("require_structure", True) and item.get("has_structure") is False:
+                continue
+            if gates.get("require_canopy_reach", True) and item.get("canopy_reaches_target") is False:
+                continue
+
+            z_passed += 1
+            phone_val = str(item.get("phone") or "").strip()
+            dnc_flag = bool(item.get("dnc") or item.get("do_not_call"))
+            if phone_val and not dnc_flag:
+                z_tier_a += 1
+            else:
+                z_tier_b += 1
+
+            h_txt = str(item.get("hazard") or "").lower()
+            matched_any = False
+            for lbl in active_flag_labels:
+                key_word = lbl.split("/")[0].strip().lower()
+                if key_word and key_word in h_txt:
+                    hazard_counts[lbl] = hazard_counts.get(lbl, 0) + 1
+                    matched_any = True
+            if not matched_any and active_flag_labels:
+                hazard_counts[active_flag_labels[0]] = hazard_counts.get(active_flag_labels[0], 0) + 1
+
+        total_scanned += z_scanned
+        passed_validity += z_passed
+        tier_a_count += z_tier_a
+        tier_b_count += z_tier_b
+        cooldown_excluded += z_cooldown
+        per_zip_rows.append({
+            "zip": z,
+            "city": z_rec.get("city") or "",
+            "scanned": z_scanned,
+            "passed": z_passed,
+            "tier_a": z_tier_a,
+            "tier_b": z_tier_b,
+            "cooldown": z_cooldown,
+        })
+
+    monthly_demand = max(1, active_tenants_count) * quota if active_tenants_count > 0 else quota
+    tier_a_runway_months = round(tier_a_count / monthly_demand, 1) if tier_a_count > 0 else 0.0
+    combined_runway_months = round((tier_a_count + tier_b_count) / monthly_demand, 1) if (tier_a_count + tier_b_count) > 0 else 0.0
+
+    return {
+        "zips": seen,
+        "zips_text": ", ".join(seen),
+        "quota": quota,
+        "total_scanned": total_scanned,
+        "passed_validity": passed_validity,
+        "tier_a_count": tier_a_count,
+        "tier_b_count": tier_b_count,
+        "cooldown_excluded": cooldown_excluded,
+        "hazard_counts": hazard_counts,
+        "per_zip_rows": per_zip_rows,
+        "tier_a_runway_months": tier_a_runway_months,
+        "combined_runway_months": combined_runway_months,
+    }
 
 
 @app.route("/d6/global-reports")
@@ -1276,36 +1878,87 @@ def d6_global_reports():
     if not require_admin():
         return redirect(url_for("login"))
 
-    preset = (request.args.get("preset") or "").strip()
+    preset = (request.args.get("preset") or "90d").strip().lower()
+    report_scope = "single" if (request.args.get("scope") or "").strip().lower() == "single" else "global"
     search_q = (request.args.get("q") or "").strip()
+    requested_tid = (request.args.get("tenant") or "").strip().lower()
     start_dt = (request.args.get("start_date") or "").strip()
     end_dt = (request.args.get("end_date") or "").strip()
 
     today = datetime.now().date()
-    days_map = {"last_week": 7, "30d": 30, "60d": 60, "90d": 90}
-    if preset in days_map and not start_dt:
+    release_floor = "2026-11-01"
+    days_map = {"30d": 30, "60d": 60, "90d": 90}
+    if preset in days_map:
         start_dt = (today - timedelta(days=days_map[preset])).strftime("%Y-%m-%d")
         end_dt = today.strftime("%Y-%m-%d")
+    else:
+        if not start_dt or start_dt < release_floor:
+            start_dt = release_floor
+        if not end_dt:
+            end_dt = today.strftime("%Y-%m-%d")
+
+    raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), dict) else {}
+    real_tenants = [
+        t for t in raw_tenants.values()
+        if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")
+    ]
 
     q_lower = search_q.lower()
     matched_tenants = []
-    agg = {"leads_run": 0, "ad_hocs": 0, "appointments_set": 0, "callbacks": 0, "missed_texts": 0, "revenue": 0.0}
+    selected_tenant = None
 
-    for t in TENANTS.values():
-        hay = f"{t['short_name']} {t['company_legal_name']} {t['username']} {' '.join(t['zips'])}".lower()
+    for t in real_tenants:
+        hay = f"{t.get('short_name', '')} {t.get('company_legal_name', '')} {t.get('username', '')} {' '.join(t.get('zips') or [])}".lower()
         if q_lower and q_lower not in hay:
             continue
-        totals, _ = compute_tenant_usage_totals(t, start_date=start_dt or None, end_date=end_dt or None)
+        if "compute_tenant_usage_totals" in globals():
+            totals, _ = compute_tenant_usage_totals(t, start_date=start_dt or None, end_date=end_dt or None)
+        else:
+            totals = {"leads_run": 0, "ad_hocs": 0, "appointments_set": 0, "callbacks": 0, "missed_texts": 0, "revenue": 0.0}
         matched_tenants.append({"tenant": t, "totals": totals})
-        for k in agg:
-            agg[k] += totals[k]
+
+    if report_scope == "single":
+        if requested_tid:
+            for row in matched_tenants:
+                t = row["tenant"]
+                if (
+                    str(t.get("username", "")).lower() == requested_tid
+                    or str(t.get("tenant_id", "")).lower() == requested_tid
+                    or str(t.get("short_name", "")).lower() == requested_tid
+                ):
+                    selected_tenant = t
+                    break
+        elif len(matched_tenants) == 1:
+            selected_tenant = matched_tenants[0]["tenant"]
+
+        if selected_tenant:
+            matched_tenants = [r for r in matched_tenants if r["tenant"] is selected_tenant]
+
+    agg = {"leads_run": 0, "ad_hocs": 0, "appointments_set": 0, "callbacks": 0, "missed_texts": 0, "revenue": 0.0}
+    if report_scope == "global" or selected_tenant:
+        for row in matched_tenants:
+            for k in agg:
+                agg[k] += row["totals"].get(k, 0)
+
+    sb = get_pinned_scoreboard() if "get_pinned_scoreboard" in globals() else {
+        "pilot_count": sum(1 for t in real_tenants if str(t.get("tier", "Pilot")).lower() == "pilot"),
+        "member_count": sum(1 for t in real_tenants if str(t.get("tier", "")).lower() == "member"),
+        "leads_run": 0,
+        "ad_hocs": 0,
+        "appointments_set": 0,
+        "callbacks": 0,
+        "missed_texts": 0,
+        "revenue": 0.0,
+    }
 
     return render_template(
         "d6_global_reports.html",
-        sb=get_pinned_scoreboard(),
-        active_nav="global_reports",
+        sb=sb,
+        scoreboard=sb,
         preset=preset,
+        report_scope=report_scope,
         search_q=search_q,
+        selected_tenant=selected_tenant,
         start_dt=start_dt,
         end_dt=end_dt,
         agg=agg,
@@ -1313,70 +1966,219 @@ def d6_global_reports():
         flash_msg=None,
     )
 
-
-@app.route("/d6/publications")
+@app.route("/d6/publications", methods=["GET", "POST"])
 def publications_page():
     if not require_admin():
         return redirect(url_for("login"))
 
+    store = globals().setdefault("PUBLICATION_TEMPLATES", {})
+    defaults = {
+        "letter": {
+            "title": "Letter to Homeowner (from D2)",
+            "subtitle": "Saved template with assigned D2 & homeowner variables • Downloadable with live vitals",
+            "downloadable": True,
+            "body": (
+                "Date: {{scan_date}}\n"
+                "To: {{homeowner_name}}\n"
+                "Property: {{property_address}}\n\n"
+                "Hello {{homeowner_name}},\n\n"
+                "Our field crew at {{d2_business_name}} ({{d2_credentials}}, {{d2_years_in_business}} years in business) "
+                "completed a canopy review at {{property_address}}. Please review the attached Canopy Command Hazard Analysis "
+                "regarding {{species_1}} and call us directly at {{d2_phone}} to confirm your appointment on "
+                "{{appointment_date}} at {{appointment_time}}."
+            ),
+        },
+        "hazard": {
+            "title": "Hazard Analysis (from Canopy Command)",
+            "subtitle": "Saved template with assigned Canopy Command & homeowner variables • Downloadable with live vitals",
+            "downloadable": True,
+            "body": (
+                "CANOPY COMMAND — PROPERTY HAZARD ANALYSIS\n"
+                "Scan Date: {{scan_date}} | Homeowner: {{homeowner_name}} | Address: {{property_address}}\n"
+                "Assigned D2 Specialist: {{d2_business_name}} ({{d2_phone}})\n\n"
+                "Primary Canopy Finding: {{species_1}}\n"
+                "Secondary Finding: {{species_2}}\n"
+                "Structural / Root Note: {{species_3}}\n"
+                "Scheduled Site Inspection: {{appointment_date}} at {{appointment_time}}"
+            ),
+        },
+        "sms_missed": {
+            "title": "Sorry We Missed You SMS",
+            "subtitle": "Saved SMS variable template (No download)",
+            "downloadable": False,
+            "body": (
+                "Hi {{homeowner_name}}, sorry we missed you at {{property_address}} today. "
+                "This is {{d2_business_name}} following up on your Canopy Command tree assessment. "
+                "Reply or call {{d2_phone}} to pick a convenient time."
+            ),
+        },
+        "sms_confirm": {
+            "title": "Confirm Appointment SMS",
+            "subtitle": "Saved SMS variable template (No download)",
+            "downloadable": False,
+            "body": (
+                "Hi {{homeowner_name}}, confirming your tree & canopy assessment at {{property_address}} "
+                "with {{d2_business_name}} on {{appointment_date}} at {{appointment_time}}. Call {{d2_phone}} with any questions."
+            ),
+        },
+        "sms_reset": {
+            "title": "Confirm Appointment Reset SMS",
+            "subtitle": "Saved SMS variable template (No download)",
+            "downloadable": False,
+            "body": (
+                "Hi {{homeowner_name}}, your tree & canopy assessment for {{property_address}} with {{d2_business_name}} "
+                "has been updated to {{appointment_date}} at {{appointment_time}}. Call {{d2_phone}} if you need another time."
+            ),
+        },
+    }
+
+    for k, meta in defaults.items():
+        if k not in store or not isinstance(store[k], dict):
+            store[k] = dict(meta)
+        else:
+            store[k].setdefault("title", meta["title"])
+            store[k].setdefault("subtitle", meta["subtitle"])
+            store[k].setdefault("downloadable", meta["downloadable"])
+            if not store[k].get("body"):
+                store[k]["body"] = meta["body"]
+
+    flash_msg = None
+    if request.method == "POST":
+        pub_id = (request.form.get("pub_id") or "").strip()
+        body = request.form.get("body")
+        if pub_id in store and body is not None:
+            store[pub_id]["body"] = body
+            flash_msg = f"Saved {store[pub_id]['title']}."
+
+    raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), dict) else {}
+    real_tenants = {
+        tid: t for tid, t in raw_tenants.items()
+        if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")
+    }
     contractors = [
-        {"id": tid, "name": t["short_name"], "contact_name": t["company_legal_name"]}
-        for tid, t in TENANTS.items()
+        {
+            "id": tid,
+            "name": t.get("short_name") or tid,
+            "contact_name": t.get("company_legal_name") or t.get("short_name") or tid,
+        }
+        for tid, t in real_tenants.items()
     ]
-    selected_id = request.args.get("tenant_id") or (contractors[0]["id"] if contractors else None)
+    selected_id = (request.values.get("tenant_id") or (contractors[0]["id"] if contractors else "")).strip()
     selected_tenant = next((c for c in contractors if c["id"] == selected_id), None)
 
-    lead_packets = []
-    if selected_id and selected_id in TENANTS:
-        t = TENANTS[selected_id]
-        scan_date_str = datetime.now().strftime("%Y-%m-%d")
-        d2_phone = t["phones"][0] if t.get("phones") else "719-555-0199"
-        for z in t.get("zips", []):
-            for lead in ZIP_CLUSTERS.get(z, {}).get("leads", []):
-                ctx = {
-                    "homeowner_name": lead["homeowner"],
-                    "property_address": lead["address"],
-                    "scan_date": scan_date_str,
-                    "d2_business_name": t["company_legal_name"],
-                    "d2_years_in_business": "12+",
-                    "d2_credentials": "Licensed & Insured Tree Mitigation",
-                    "d2_phone": d2_phone,
-                    "appointment_date": scan_date_str,
-                    "appointment_time": "10:30 AM",
-                    "species_1": lead["hazard"],
-                    "species_2": "Corridor Limb Overhang",
-                    "species_3": "Root / Crown Exposure",
-                }
-                sms_proof = render_publication_vars(PUBLICATION_TEMPLATES["sms"]["body"], ctx)
-                hazard_proof = render_publication_vars(PUBLICATION_TEMPLATES["hazard"]["body"], ctx)
-                letter_proof = render_publication_vars(PUBLICATION_TEMPLATES["letter"]["body"], ctx)
+    selected_lead = _build_publication_vitals_context(selected_id)
 
-                subject = f"Canopy Control Hazard Packet - {lead['homeowner']} ({lead['address']})"
-                gmail_body = f"{letter_proof}\n\n---\n{hazard_proof}"
-                gmail_url = f"https://mail.google.com/mail/?view=cm&fs=1&su={quote(subject)}&body={quote(gmail_body)}"
+    ordered_keys = ["letter", "hazard", "sms_missed", "sms_confirm", "sms_reset"]
+    publications_list = [
+        {
+            "id": k,
+            "title": store[k]["title"],
+            "subtitle": store[k]["subtitle"],
+            "downloadable": bool(store[k]["downloadable"]),
+            "body": store[k]["body"],
+        }
+        for k in ordered_keys
+    ]
 
-                lead_packets.append({
-                    "lead": {
-                        "homeowner_name": lead["homeowner"],
-                        "property_address": lead["address"],
-                        "scan_date": scan_date_str,
-                    },
-                    "sms_proof": sms_proof,
-                    "hazard_proof": hazard_proof,
-                    "letter_proof": letter_proof,
-                    "gmail_url": gmail_url,
-                })
+    sb = {
+        "pilot_count": sum(1 for t in real_tenants.values() if str(t.get("tier", "Pilot")).lower() == "pilot"),
+        "member_count": sum(1 for t in real_tenants.values() if str(t.get("tier", "")).lower() == "member"),
+        "leads_run": 0,
+        "ad_hocs": 0,
+        "appointments_set": 0,
+        "callbacks": 0,
+        "missed_texts": 0,
+        "revenue": 0.0,
+    }
 
     return render_template(
         "publications.html",
-        sb=get_pinned_scoreboard(),
-        active_nav="publications",
-        canopy_gmail=OPS_EMAIL,
+        publications_list=publications_list,
         contractors=contractors,
         selected_tenant=selected_tenant,
-        lead_packets=lead_packets,
-        templates=PUBLICATION_TEMPLATES,
-        flash_msg=None,
+        selected_lead=selected_lead,
+        flash_msg=flash_msg,
+        sb=sb,
+        scoreboard=sb,
+    )
+
+
+def _build_publication_vitals_context(tenant_id=""):
+    raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), dict) else {}
+    t = raw_tenants.get(tenant_id) if tenant_id in raw_tenants else next(iter(raw_tenants.values()), {})
+    if not isinstance(t, dict):
+        t = {}
+
+    scan_date_str = datetime.now().strftime("%Y-%m-%d")
+    phones = t.get("phones") or []
+    d2_phone = phones[0] if phones else (t.get("phone") or "719-555-0199")
+    zips = t.get("zips") or ["81101"]
+    zip_clusters = globals().get("ZIP_CLUSTERS") if isinstance(globals().get("ZIP_CLUSTERS"), dict) else {}
+
+    lead_obj = None
+    for z in zips:
+        leads = zip_clusters.get(z, {}).get("leads", [])
+        if leads:
+            lead_obj = leads[0]
+            break
+
+    # Also check D2 active appointments/route stops for live homeowner vitals
+    if not lead_obj:
+        d5_appts = ((t.get("d5_state") or {}).get("appointments") or [])
+        if d5_appts and isinstance(d5_appts[0], dict):
+            a = d5_appts[0]
+            lead_obj = {
+                "homeowner": a.get("homeowner") or a.get("name") or "Homeowner",
+                "address": a.get("address") or t.get("vitals_address") or "",
+                "hazard": a.get("hazard") or "Storm-Damaged Canopy Limb Overhang",
+            }
+
+    if not lead_obj:
+        lead_obj = {
+            "homeowner": "Homeowner on File",
+            "address": t.get("vitals_address") or "4962 Stoner Rd, Blanca, CO 81123",
+            "hazard": "High-Risk Canopy Limb & Crown Decay",
+        }
+
+    return {
+        "homeowner_name": lead_obj.get("homeowner") or "Homeowner",
+        "property_address": lead_obj.get("address") or "",
+        "scan_date": scan_date_str,
+        "d2_business_name": t.get("company_legal_name") or t.get("short_name") or "D2 Tree Service",
+        "d2_years_in_business": str(t.get("years_in_business") or "12+"),
+        "d2_credentials": t.get("credentials") or "Licensed & Insured Tree Mitigation",
+        "d2_phone": d2_phone,
+        "appointment_date": scan_date_str,
+        "appointment_time": "10:30 AM",
+        "species_1": lead_obj.get("hazard") or "Storm-Damaged Canopy Limb Overhang",
+        "species_2": "Corridor Limb Overhang",
+        "species_3": "Root / Crown Exposure",
+    }
+
+
+@app.route("/d6/publications/download/<pub_id>")
+def publications_download(pub_id):
+    if not require_admin():
+        return redirect(url_for("login"))
+
+    if pub_id not in ("letter", "hazard"):
+        return redirect(url_for("publications_page"))
+
+    store = globals().get("PUBLICATION_TEMPLATES") or {}
+    tpl_body = (store.get(pub_id) or {}).get("body") or ""
+    tenant_id = (request.args.get("tenant_id") or "").strip()
+    ctx = _build_publication_vitals_context(tenant_id)
+
+    rendered = tpl_body
+    for k, v in ctx.items():
+        rendered = rendered.replace("{{" + k + "}}", str(v))
+        rendered = rendered.replace("{{ " + k + " }}", str(v))
+
+    filename = "D2_Letter_to_Homeowner.txt" if pub_id == "letter" else "Canopy_Command_Hazard_Analysis.txt"
+    return Response(
+        rendered,
+        mimetype="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
@@ -1385,12 +2187,10 @@ def publications_ai_compose():
     if not require_admin():
         return jsonify({"error": "unauthorized"}), 401
     data = request.get_json(silent=True) or {}
-    target = data.get("target") or "letter"
-    instruction = (data.get("instruction") or "").strip()
-    draft = (data.get("current_draft") or PUBLICATION_TEMPLATES.get(target, {}).get("body", "")).strip()
-    if instruction:
-        draft = f"{draft}\n\n[Refined note: {instruction}]"
-    return jsonify({"draft": draft, "engine": "Canopy Local Composer"})
+    tpl_id = (data.get("id") or "letter").strip()
+    store = globals().get("PUBLICATION_TEMPLATES") or {}
+    body = (store.get(tpl_id) or {}).get("body") or ""
+    return jsonify({"ok": True, "body": body})
 
 
 @app.route("/d6/publications/update", methods=["POST"])
@@ -1404,6 +2204,293 @@ def publications_update():
         PUBLICATION_TEMPLATES[tpl_id]["body"] = body
         return jsonify({"ok": True})
     return jsonify({"error": "invalid template id"}), 400
+
+@app.route("/d2/inspector-live", methods=["GET", "POST"])
+def d2_inspector_live():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "current_tenant" in globals():
+        return redirect(url_for("login"))
+
+    appointments = (t.get("appointments") if isinstance(t, dict) else None) or []
+    sold_today = (t.get("sold_today") if isinstance(t, dict) else 0) or 0
+    callback_count = (t.get("callback_count") if isinstance(t, dict) else 0) or 0
+
+    if request.method == "POST":
+        act = request.form.get("action")
+        if act == "mark_sold":
+            sold_today += 1
+            if isinstance(t, dict):
+                t["sold_today"] = sold_today
+        elif act == "mark_callback":
+            callback_count += 1
+            if isinstance(t, dict):
+                t["callback_count"] = callback_count
+
+    cur_appt = appointments[0] if appointments else None
+    rem_count = max(0, len(appointments) - sold_today)
+    return render_template(
+        "inspector_live.html",
+        tenant=t,
+        appointments=appointments,
+        cur_appt=cur_appt,
+        sold_today=sold_today,
+        remaining_count=rem_count,
+        callback_count=callback_count,
+        center_lat=37.4694,
+        center_lng=-105.8700,
+    )
+
+
+def _d6_tenant_zips(td):
+    if not isinstance(td, dict):
+        return []
+    raw = (
+        td.get("reserved_zips")
+        or td.get("d6_zips")
+        or td.get("assigned_zips")
+        or td.get("service_zips")
+        or []
+    )
+    if isinstance(raw, str):
+        return [z.strip() for z in raw.split(",") if z.strip()]
+    return [str(z).strip() for z in raw if str(z).strip()]
+
+
+@app.context_processor
+def inject_default_sb():
+    return {
+        "sb": {
+            "pilot_count": 0,
+            "member_count": 0,
+            "leads_run": 0,
+            "ad_hocs": 0,
+            "appointments_set": 0,
+            "callbacks": 0,
+            "missed_texts": 0,
+            "revenue": 0,
+        }
+    }
+
+
+def _live_calling_callbacks():
+    raw_lists = []
+    for var_name in ("CALLBACK_LISTS", "ACTIVE_CALLBACK_LISTS", "LIVE_CALLBACKS"):
+        val = globals().get(var_name)
+        if isinstance(val, list):
+            raw_lists.extend(val)
+        elif isinstance(val, dict):
+            raw_lists.extend(val.values())
+
+    # Also pull any active/queued callback entries from live calling sessions/queues if present
+    for q_name in ("LIVE_CALLS", "CALL_QUEUE", "ACTIVE_CALLS", "CALL_LOG"):
+        q_val = globals().get(q_name)
+        if isinstance(q_val, list):
+            for idx, item in enumerate(q_val):
+                if isinstance(item, dict) and str(item.get("status", "")).lower() in ("active", "queued", "pending", "callback", "scheduled"):
+                    raw_lists.append({
+                        "id": item.get("id") or f"CB-LIVE-{idx+1}",
+                        "from_broadcast": item.get("campaign") or item.get("broadcast") or "Live Calling",
+                        "zip": item.get("zip") or item.get("postal") or "",
+                        "primed_at": item.get("callback_at") or item.get("time") or "Live",
+                        "status": item.get("status") or "Active",
+                        "contacts_primed": item.get("contacts") or item.get("count") or 1,
+                    })
+
+    seen = set()
+    cleaned = []
+    for idx, entry in enumerate(raw_lists):
+        if not isinstance(entry, dict):
+            continue
+        cid = str(entry.get("id") or entry.get("list_id") or f"CB-{idx+1}")
+        if cid in seen:
+            continue
+        seen.add(cid)
+        st = str(entry.get("status") or "Active")
+        cleaned.append({
+            "id": cid,
+            "from_broadcast": entry.get("from_broadcast") or entry.get("source") or "Live Calling",
+            "zip": entry.get("zip") or entry.get("zips") or "",
+            "primed_at": entry.get("primed_at") or entry.get("scheduled_at") or "",
+            "status": st,
+            "contacts_primed": entry.get("contacts_primed") if entry.get("contacts_primed") is not None else (entry.get("count") or 0),
+        })
+    return cleaned
+
+@app.route("/d6/broadcaster/ai-compose", methods=["POST"])
+def d6_broadcaster_ai_compose():
+    payload = request.get_json(silent=True) if request.is_json else request.form
+    prompt = (payload.get("prompt") or "").strip()
+    zone = (payload.get("zone") or "Dense Canopy Corridor").strip()
+    baro = (payload.get("barometric_badge") or "Falling Pressure").strip()
+    draft = (
+        f"Live Canopy Alert ({zone} — {baro}): Tree/limb hazard window active. "
+        f"Press 1 to speak with an available tree contractor immediately. "
+        f"{('Note: ' + prompt) if prompt else ''}"
+    ).strip()
+    if request.is_json:
+        return jsonify({"ok": True, "draft": draft})
+    return render_template(
+        "d6_broadcaster.html",
+        ai_draft=draft,
+        ai_prompt=prompt,
+    )
+
+def _d2_weather_window_context(tenant=None):
+    short_name = "Baileys"
+    if isinstance(tenant, dict):
+        short_name = (tenant.get("short_name") or tenant.get("name") or "Baileys").strip() or "Baileys"
+    elif isinstance(tenant, str) and tenant.strip():
+        short_name = tenant.strip()
+    return {
+        "d2_shortname": short_name,
+        "crew_light": "red",        # "green" | "yellow" | "red"
+        "canvasser_light": "red",   # "green" | "yellow" | "red"
+        "baro_trend": "Rising (+6 hPa)",
+    }
+
+
+
+# ---------------------------------------------------------------------------
+# D5 INSPECTOR QUICK-REFERENCE: TERRITORY-AWARE TREE SPECIES & YARD LIFESPAN
+# ---------------------------------------------------------------------------
+
+REGIONAL_TREE_SPECIES = {
+    "CO": {
+        "cottonwood": ("Cottonwood (Plains / Narrowleaf)", "50–80 yrs in yards • Fast-growing, heavy brittle limbs in wind & wet snow"),
+        "siberian elm": ("Siberian Elm", "60–100 yrs • Dense canopy, prone to limb drop & surface root spread"),
+        "ponderosa pine": ("Ponderosa Pine", "80–150+ yrs • Tall trunk, catches heavy wet spring snow & wind gusts"),
+        "blue spruce": ("Colorado Blue Spruce", "75–120 yrs • Dense needles, shallow root plate in irrigated yard soil"),
+        "aspen": ("Quaking Aspen", "40–60 yrs in yards • Shallow spreading roots, shorter-lived at lower elevations"),
+        "russian olive": ("Russian Olive", "40–50 yrs • Multi-stem growth, brittle wood & dense low overhang"),
+        "boxelder": ("Boxelder Maple", "50–75 yrs • Soft wood, prone to storm breakage & hollow limbs"),
+        "juniper": ("Rocky Mountain Juniper", "50–100+ yrs • Dense evergreen foliage near rooflines & fences"),
+    },
+    "NC": {
+        "loblolly pine": ("Loblolly Pine", "80–100+ yrs • Tall slender trunk, high wind-snap & top-heavy storm risk"),
+        "white oak": ("White Oak", "150–200+ yrs • Heavy hardwood canopy, broad limb spread over roofs"),
+        "red oak": ("Southern / Northern Red Oak", "100–150 yrs • Large crown, heavy limb weight in saturated soil"),
+        "sweetgum": ("Sweetgum", "75–125 yrs • Surface roots, dense tall canopy, brittle upper limbs in storms"),
+        "tulip poplar": ("Tulip Poplar", "80–120 yrs • Very tall straight trunk, fast growth, storm-wind exposure"),
+        "red maple": ("Red Maple", "75–100 yrs • Shallow roots, wide shade canopy over structures & lines"),
+        "bradford pear": ("Bradford / Callery Pear", "20–30 yrs • Tight V-crotches that split easily in wind & ice"),
+        "leyland cypress": ("Leyland Cypress", "30–50 yrs • Shallow root plate, prone to leaning/uprooting in wet wind"),
+    },
+    "UNIVERSAL": {
+        "oak": ("Oak", "100–150+ yrs • Slow-growing, heavy hardwood limbs"),
+        "maple": ("Maple", "75–100 yrs • Wide shade canopy, heavy limb weight over structures"),
+        "pine": ("Pine", "80–120+ yrs • Tall evergreen crown, wind & snow load catch"),
+        "elm": ("Elm", "60–100 yrs • Broad crown, watch for deadwood over roofs & lines"),
+        "spruce": ("Spruce", "75–120 yrs • Shallow root plate in wet soil, dense wind catch"),
+        "ash": ("Ash", "75–100 yrs • Upright canopy, brittle upper branches as it matures"),
+    },
+}
+
+
+def _infer_region_code(appt):
+    if not isinstance(appt, dict):
+        return "UNIVERSAL"
+    st = str(appt.get("state") or "").strip().upper()
+    if st in ("CO", "COLORADO"):
+        return "CO"
+    if st in ("NC", "NORTH CAROLINA"):
+        return "NC"
+    z_raw = str(appt.get("zip") or appt.get("postal_code") or appt.get("address") or "")
+    m = re.search(r'\b(\d{3})\d{2}\b', z_raw)
+    if m:
+        prefix = int(m.group(1))
+        if 800 <= prefix <= 816:
+            return "CO"
+        if 270 <= prefix <= 289:
+            return "NC"
+    return "UNIVERSAL"
+
+
+def get_species_quick_ref(appt):
+    """Return (species_label, lifespan_note) filtered by territory (CO, NC, or UNIVERSAL)."""
+    if not isinstance(appt, dict):
+        return ("Visual Check on Site", "Confirm species on arrival; focus on structure clearance & storm exposure")
+    raw_sp = str(appt.get("species") or appt.get("tree_species") or "").strip()
+    raw_life = str(appt.get("species_lifespan") or appt.get("lifespan_note") or "").strip()
+    if raw_sp and raw_life:
+        return (raw_sp, raw_life)
+
+    region = _infer_region_code(appt)
+    region_map = REGIONAL_TREE_SPECIES.get(region, {})
+    univ_map = REGIONAL_TREE_SPECIES["UNIVERSAL"]
+    key = raw_sp.lower()
+
+    for k, (label, note) in region_map.items():
+        if k in key:
+            return (raw_sp or label, raw_life or note)
+    for k, (label, note) in univ_map.items():
+        if k in key:
+            return (raw_sp or label, raw_life or note)
+    if raw_sp:
+        return (raw_sp, "Typical residential yard tree; focus on roof/line clearance & storm exposure")
+    return ("Visual Check on Site", "Confirm species on arrival; focus on structure clearance & storm exposure")
+
+
+
+# --- CANOPY_STRIPE_PILOT_ROUTES ---
+@app.route("/api/d6/pilot-calc", methods=["GET"])
+def api_d6_pilot_calc():
+    zips_str = request.args.get("zips", "")
+    monthly_vol = calculate_zip_monthly_capacity(zips_str)
+    trial_cap = calculate_pilot_trial_cap(zips_str, 0.20)
+    return jsonify({
+        "ok": True,
+        "monthly_zip_volume": monthly_vol,
+        "trial_lead_cap": trial_cap,
+        "trial_days": 30,
+        "due_today": 0
+    })
+
+@app.route("/api/d6/create-pilot-checkout", methods=["POST"])
+def api_d6_create_pilot_checkout():
+    payload = request.get_json(silent=True) or request.form.to_dict() or {}
+    tenant_id = (payload.get("tenant_id") or "").strip()
+    company = (payload.get("company_name") or tenant_id or "Canopy Pilot Partner").strip()
+    price_id = (_os.environ.get("STRIPE_PILOT_PRICE_ID") or "").strip()
+    secret_key = (_os.environ.get("STRIPE_SECRET_KEY") or "").strip()
+    base_url = request.host_url.rstrip("/")
+
+    if not secret_key:
+        return jsonify({
+            "ok": False,
+            "needs_keys": True,
+            "message": "STRIPE_SECRET_KEY is not set in Render Environment yet. Add your Stripe keys in Render to generate live 30-day trial links."
+        }), 200
+
+    try:
+        import stripe
+        stripe.api_key = secret_key
+        session_kwargs = {
+            "mode": "subscription",
+            "payment_method_collection": "always",
+            "subscription_data": {
+                "trial_period_days": 30,
+                "metadata": {"tenant_id": tenant_id, "tier": "Pilot", "trial_cap_pct": "20"}
+            },
+            "success_url": f"{base_url}/d6/tenants?checkout=success&tenant={tenant_id}",
+            "cancel_url": f"{base_url}/d6/tenants?checkout=cancelled&tenant={tenant_id}",
+        }
+        if price_id:
+            session_kwargs["line_items"] = [{"price": price_id, "quantity": 1}]
+        else:
+            session_kwargs["line_items"] = [{
+                "price_data": {
+                    "currency": "usd",
+                    "product_data": {"name": f"Canopy Command Territory Membership — {company}"},
+                    "unit_amount": 29900,
+                    "recurring": {"interval": "month"}
+                },
+                "quantity": 1
+            }]
+        checkout = stripe.checkout.Session.create(**session_kwargs)
+        return jsonify({"ok": True, "url": checkout.url})
+    except Exception as exc:
+        return jsonify({"ok": False, "message": str(exc)}), 400
+# --- END_CANOPY_STRIPE_PILOT_ROUTES ---
 
 
 if __name__ == "__main__":

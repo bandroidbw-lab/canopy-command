@@ -1,26 +1,178 @@
-{% extends "d2_base.html" %}
-{% block d2_content %}
-  <h2 style="margin-top:0;">Daily Reports (Saved Separately by D3 &amp; D5)</h2>
-  <p style="color:var(--muted);">Download daily D3 or D5 reports to build callback lists and follow up using whatever calling method you choose. No global reports are shown here.</p>
-  <table>
-    <thead>
-      <tr><th>Date</th><th>Leads Run</th><th>Ad Hocs</th><th>Appointments Set</th><th>Callbacks</th><th>Missed Texts</th><th>Daily Downloads</th></tr>
-    </thead>
-    <tbody>
-      {% for r in rows %}
-      <tr>
-        <td><strong>{{ r.date }}</strong></td>
-        <td>{{ r.leads_run }}</td>
-        <td>{{ r.ad_hocs }}</td>
-        <td>{{ r.appointments_set }}</td>
-        <td>{{ r.callbacks }}</td>
-        <td>{{ r.missed_texts }}</td>
-        <td>
-          <a class="btn btn-sm" href="{{ url_for('d2_report_csv', stream='d3', day=r.date) }}">D3 CSV</a>
-          <a class="btn btn-sm" href="{{ url_for('d2_report_csv', stream='d5', day=r.date) }}">D5 CSV</a>
-        </td>
-      </tr>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — Daily Reports</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      padding: 8px clamp(10px, 3vw, 24px);
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      position: relative;
+      z-index: 1000;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .ham-btn {
+      min-width: 38px; min-height: 38px; padding: 0 10px; border-radius: 8px;
+      border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 1.1rem;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .page-title {
+      font-weight: 700; font-size: clamp(0.88rem, 2.3vw, 1.05rem);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .brand-center {
+      font-weight: 800; letter-spacing: 0.03em; font-size: clamp(0.92rem, 2.6vw, 1.1rem);
+      color: #38bdf8; text-align: center; white-space: nowrap;
+    }
+    .topbar-right { display: flex; justify-content: flex-end; min-width: 0; }
+    .btn-top {
+      min-height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; font-weight: 600; font-size: 0.85rem;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center;
+      white-space: nowrap;
+    }
+    .ham-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 1090; }
+    .ham-backdrop.open { display: block; }
+    .ham-drawer {
+      position: fixed; top: 0; left: 0; bottom: 0; width: min(270px, 80vw);
+      background: #1e293b; border-right: 1px solid #334155; padding: 16px;
+      transform: translateX(-100%); transition: transform 0.2s ease; z-index: 1100;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .ham-drawer.open { transform: translateX(0); }
+    .ham-drawer-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 10px; margin-bottom: 6px; border-bottom: 1px solid #334155;
+      font-weight: 800; color: #38bdf8;
+    }
+    .ham-link {
+      display: flex; align-items: center; min-height: 44px; padding: 0 12px;
+      border-radius: 8px; color: #f8fafc; text-decoration: none; font-weight: 600; font-size: 0.95rem;
+    }
+    .ham-link:hover, .ham-link.active { background: #0f172a; color: #38bdf8; }
+    .shell {
+      width: 100%; max-width: 1120px; margin: 0 auto;
+      padding: 12px clamp(10px, 3vw, 24px) 20px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .months-bar {
+      display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px;
+      padding: 8px 10px; background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+    }
+    .month-pill {
+      padding: 6px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #cbd5e1; text-decoration: none;
+      font-size: 0.82rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;
+    }
+    .month-pill.active {
+      background: #0284c7; border-color: #38bdf8; color: #ffffff;
+    }
+    .panel {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px;
+    }
+    .panel h2 { margin: 0 0 6px; font-size: 1rem; color: #38bdf8; }
+    .panel p { margin: 0; font-size: 0.9rem; color: #cbd5e1; }
+    .metrics-row {
+      display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 8px;
+      font-size: 0.9rem; font-weight: 600; color: #f8fafc;
+    }
+  </style>
+</head>
+<body>
+  {% set cur_month = selected_month or "2026-10" %}
+  {% set months_list = months or [
+    ("2026-11", "Nov 2026"), ("2026-10", "Oct 2026"), ("2026-09", "Sep 2026"),
+    ("2026-08", "Aug 2026"), ("2026-07", "Jul 2026"), ("2026-06", "Jun 2026"),
+    ("2026-05", "May 2026"), ("2026-04", "Apr 2026"), ("2026-03", "Mar 2026"),
+    ("2026-02", "Feb 2026"), ("2026-01", "Jan 2026"), ("2025-12", "Dec 2025")
+  ] %}
+
+  <div class="ham-backdrop" id="ham-backdrop"></div>
+  <nav class="ham-drawer" id="ham-drawer" aria-label="Primary Navigation">
+    <div class="ham-drawer-head">
+      <span>Canopy Command</span>
+      <button type="button" class="ham-btn" id="ham-close" aria-label="Close menu">&times;</button>
+    </div>
+    <a href="/d2/home" class="ham-link">Home</a>
+    <a href="/d2/buy-leads" class="ham-link">Buy Leads</a>
+    <a href="/d2/d3-live" class="ham-link">Canvasser Live</a>
+    <a href="/d2/d5-live" class="ham-link">Inspector Live</a>
+    <a href="/d2/reports" class="ham-link active">Daily Reports</a>
+    <a href="/d2/stormwatcher" class="ham-link">Stormwatcher</a>
+    <a href="/d2/account" class="ham-link">Account</a>
+  </nav>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
+      <div class="page-title">Daily Reports</div>
+    </div>
+    <div class="brand-center">Canopy Command</div>
+    <div class="topbar-right">
+      <a href="/logout" class="btn-top">Log Out</a>
+    </div>
+  </header>
+
+  <main class="shell">
+    <nav class="months-bar" aria-label="Report Months">
+      {% for m_code, m_label in months_list %}
+        <a href="?month={{ m_code }}" class="month-pill {{ 'active' if cur_month == m_code else '' }}">{{ m_label }}</a>
       {% endfor %}
-    </tbody>
-  </table>
-{% endblock %}
+    </nav>
+
+    <section class="panel">
+      <h2>{{ cur_month }} Days Reported</h2>
+      {% if daily_rows %}
+        <p>{{ daily_rows|length }} report(s) recorded for {{ cur_month }}.</p>
+      {% else %}
+        <p>No daily reports recorded for {{ cur_month }} yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <h2>Monthly Lead Spend vs. Sold ({{ cur_month }})</h2>
+      <div class="metrics-row">
+        <span>Leads Bought: {{ leads_bought or 0 }}</span>
+        <span>Spend: ${{ "%.2f"|format((spend or 0)|float) }}</span>
+        <span>Sold: {{ sold_count or 0 }}</span>
+        <span>Cost/Lead: ${{ "%.2f"|format((cost_per_lead or 0)|float) }}</span>
+        <span>Cost/Sold: ${{ "%.2f"|format((cost_per_sold or 0)|float) }}</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const hamOpen = document.getElementById("ham-open");
+    const hamClose = document.getElementById("ham-close");
+    const hamDrawer = document.getElementById("ham-drawer");
+    const hamBackdrop = document.getElementById("ham-backdrop");
+    if (hamOpen && hamDrawer && hamBackdrop) {
+      const toggleMenu = (open) => {
+        hamDrawer.classList.toggle("open", open);
+        hamBackdrop.classList.toggle("open", open);
+      };
+      hamOpen.addEventListener("click", () => toggleMenu(true));
+      hamClose.addEventListener("click", () => toggleMenu(false));
+      hamBackdrop.addEventListener("click", () => toggleMenu(false));
+    }
+  </script>
+</body>
+</html>
