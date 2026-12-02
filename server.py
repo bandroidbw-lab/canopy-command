@@ -291,12 +291,14 @@ def current_role():
 
 
 def current_tenant():
-    global _bailey_pilot_enforced
-    if not globals().get("_bailey_pilot_enforced"):
-        for _tid, _tdata in TENANTS.items():
-            if "bailey" in str(_tdata.get("short_name", "")).lower() or _tid == "baileys":
-                _tdata["tier"] = "Pilot"
-        globals()["_bailey_pilot_enforced"] = True
+    for _tid, _tdata in TENANTS.items():
+        if not isinstance(_tdata, dict):
+            continue
+        _tier_val = str(_tdata.get("tier", "Pilot")).strip()
+        if _tier_val.lower() in ("pre-release partner", "founding partner", "founding member & partner"):
+            _tdata["tier"] = "Pre-Release Partner"
+            _tdata.setdefault("is_founding_partner", True)
+            _tdata["amount_due"] = 0
 
     tid = session.get("tenant_id")
     if tid and tid in TENANTS:
