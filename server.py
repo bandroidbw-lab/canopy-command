@@ -1271,6 +1271,7 @@ def d2_stormwatcher():
 @app.route("/d2/board/<tenant_id>")
 @app.route("/d2/board/<tenant_id>/<view>")
 def d2_account_board(tenant_id, view="home"):
+    ensure_demo_and_partner_defaults(TENANTS)
     if tenant_id in TENANTS:
         if session.get("role") != "admin":
             session["role"] = "d2"
@@ -1619,6 +1620,7 @@ def d6_broadcaster():
 
 @app.route("/d6/tenants", methods=["GET", "POST"])
 def d6_tenants():
+    ensure_demo_and_partner_defaults(TENANTS)
     if not require_admin():
         return redirect(url_for("login"))
 
