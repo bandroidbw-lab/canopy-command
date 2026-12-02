@@ -951,7 +951,7 @@ def d2_d5_live():
                 addr = (request.form.get("adhoc_address") or "742 San Juan Ave, Alamosa, CO 81101").strip()
                 haz = (request.form.get("adhoc_hazard") or "Overhanging Pine Limb Over Structure").strip()
                 card = {
-                    "appt_id": f"ADHOC-{len(d5.setdefault("ad_hoc_cards", [])) + 101}",
+                    "appt_id": f"ADHOC-{len(d5.setdefault('ad_hoc_cards', [])) + 101}",
                     "time": "Ad Hoc",
                     "spread_hours": t["appt_spread_hours"],
                     "address": addr,
