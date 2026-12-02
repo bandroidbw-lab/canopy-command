@@ -54,8 +54,12 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         "company_name": "Bailey's Complete Tree Service",
         "company_legal_name": "Bailey's Complete Tree Service",
         "vitals_address": "1138 Bridges Street, Shelby, NC 28150",
+        "city": "Shelby",
+        "state": "NC",
         "service_area": "Shelby, NC (28150, 28151, 28152)",
         "zips": ["28150", "28151", "28152"],
+        "assigned_zips": ["28150", "28151", "28152"],
+        "reserved_zips": ["28150", "28151", "28152"],
         "tier": "Pre-Release Partner",
         "is_founding_partner": True,
         "amount_due": 0,
@@ -91,6 +95,15 @@ def ensure_demo_and_partner_defaults(tenants_dict):
             continue
         t.setdefault("tier", "Pilot")
         zips = t.get("zips", [])
+        if isinstance(zips, str):
+            zips = [z.strip() for z in zips.split(",") if z.strip()]
+            t["zips"] = zips
+        if zips and not t.get("assigned_zips"):
+            t["assigned_zips"] = list(zips)
+        if zips and not t.get("reserved_zips"):
+            t["reserved_zips"] = list(zips)
+        t.setdefault("city", "")
+        t.setdefault("state", "")
         monthly_vol = calculate_zip_monthly_capacity(zips)
         t.setdefault("monthly_zip_volume", monthly_vol)
         t.setdefault("trial_lead_cap", calculate_pilot_trial_cap(zips))
@@ -1691,6 +1704,8 @@ def d6_tenants():
         if act == "create_tenant":
             short_name = (request.form.get("short_name") or "").strip()
             legal_name = (request.form.get("company_legal_name") or short_name).strip()
+            city_val = (request.form.get("city") or "").strip()
+            state_val = (request.form.get("state") or "").strip().upper()
             vitals_addr = (request.form.get("vitals_address") or "4962 Stoner Rd, Blanca, CO 81123").strip()
             zips_raw = (request.form.get("zips") or "81101").strip()
             zips_list = [z.strip() for z in zips_raw.split(",") if z.strip()] or ["81101"]
@@ -1714,7 +1729,11 @@ def d6_tenants():
                 "short_name": short_name or tid.title(),
                 "company_legal_name": legal_name or (short_name or tid.title()),
                 "vitals_address": vitals_addr,
+                "city": city_val,
+                "state": state_val,
                 "zips": zips_list,
+                "assigned_zips": list(zips_list),
+                "reserved_zips": list(zips_list),
                 "tier": tier,
                 "as_is_agreed": False,
                 "Member_accounting": wg_checked,
@@ -1757,6 +1776,51 @@ def d6_tenants():
             }
             created_tenant_key = tid
             flash_msg = f"Saved tenant {TENANTS[tid]['short_name']}."
+        elif act == "update_tenant":
+            tid = (request.form.get("tenant_key") or "").strip().lower()
+            t_obj = TENANTS.get(tid)
+            if isinstance(t_obj, dict):
+                short_name = (request.form.get("short_name") or "").strip()
+                legal_name = (request.form.get("company_legal_name") or "").strip()
+                email_val = (request.form.get("email") or "").strip()
+                phone_val = (request.form.get("phone") or "").strip()
+                city_val = (request.form.get("city") or "").strip()
+                state_val = (request.form.get("state") or "").strip().upper()
+                vitals_addr = (request.form.get("vitals_address") or "").strip()
+                zips_raw = (request.form.get("zips") or "").strip()
+                zips_list = [z.strip() for z in zips_raw.split(",") if z.strip()]
+                tier = (request.form.get("tier") or t_obj.get("tier") or "Pilot").strip()
+                pw = (request.form.get("password") or "").strip()
+
+                if short_name:
+                    t_obj["short_name"] = short_name
+                if legal_name:
+                    t_obj["company_legal_name"] = legal_name
+                    t_obj["company_name"] = legal_name
+                if email_val:
+                    t_obj["email"] = email_val
+                    t_obj["emails"] = [email_val]
+                if phone_val:
+                    t_obj["phone"] = phone_val
+                    t_obj["phones"] = [phone_val]
+                t_obj["city"] = city_val
+                t_obj["state"] = state_val
+                if vitals_addr:
+                    t_obj["vitals_address"] = vitals_addr
+                if zips_list:
+                    t_obj["zips"] = zips_list
+                    t_obj["assigned_zips"] = list(zips_list)
+                    t_obj["reserved_zips"] = list(zips_list)
+                    if isinstance(t_obj.get("active_route"), dict):
+                        t_obj["active_route"]["zip"] = zips_list[0]
+                t_obj["tier"] = tier
+                if tier == "Pre-Release Partner":
+                    t_obj["is_founding_partner"] = True
+                    t_obj["amount_due"] = 0
+                if pw:
+                    t_obj["password"] = pw
+                created_tenant_key = tid
+                flash_msg = f"Updated vitals for {t_obj.get('short_name') or tid}."
 
     search_q = (request.args.get("q") or "").strip()
     q_low = search_q.lower()

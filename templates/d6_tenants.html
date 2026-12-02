@@ -202,15 +202,60 @@ function updatePilotCalc(raw) {
           <input type="text" name="password" value="d2pass" style="width:100%;" required />
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
         <div>
-          <label style="color:#f8fafc;font-size:0.8rem;font-weight:700;display:inline-block;margin-bottom:4px;">Address</label><br/>
+          <label style="color:#f8fafc;font-size:0.8rem;font-weight:700;display:inline-block;margin-bottom:4px;">City</label><br/>
+          <input id="d6-city-input" type="text" name="city" placeholder="e.g. Shelby" style="width:100%;" oninput="previewCityStateZips()" />
+        </div>
+        <div>
+          <label style="color:#f8fafc;font-size:0.8rem;font-weight:700;display:inline-block;margin-bottom:4px;">State</label><br/>
+          <input id="d6-state-input" type="text" name="state" placeholder="e.g. NC" maxlength="2" style="width:100%;text-transform:uppercase;" oninput="previewCityStateZips()" />
+        </div>
+        <div>
+          <label style="color:#f8fafc;font-size:0.8rem;font-weight:700;display:inline-block;margin-bottom:4px;">Street Address</label><br/>
           <input type="text" name="vitals_address" value="4962 Stoner Rd, Blanca, CO 81123" style="width:100%;" />
         </div>
         <div>
           <label style="color:#f8fafc;font-size:0.8rem;font-weight:700;display:inline-block;margin-bottom:4px;">ZIP Codes</label><br/>
-          <input type="text" name="zips" value="81101" style="width:100%;" />
+          <input id="d6-zips-input" type="text" name="zips" value="81101" style="width:100%;" oninput="updatePilotCalc(this.value)" />
         </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#131c2e;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:0.82rem;">
+        <button type="button" onclick="previewCityStateZips(true)" class="btn btn-sm" style="background:#0369a1;color:#f8fafc;border-color:#0284c7;">Preview &amp; Fill ZIPs for City/State</button>
+        <span id="d6-city-zip-preview" style="color:#cbd5e1;">Enter City &amp; State (e.g., Shelby, NC) to preview matching ZIPs.</span>
+      </div>
+      <script>
+      const CITY_STATE_ZIPS = {
+        "shelby|nc": ["28150", "28151", "28152"],
+        "charlotte|nc": ["28202", "28203", "28204", "28205", "28208"],
+        "alamosa|co": ["81101"],
+        "blanca|co": ["81123"],
+        "fort garland|co": ["81133"]
+      };
+      function previewCityStateZips(applyToInput = false) {
+        const cEl = document.getElementById("d6-city-input");
+        const sEl = document.getElementById("d6-state-input");
+        const zEl = document.getElementById("d6-zips-input");
+        const outEl = document.getElementById("d6-city-zip-preview");
+        if (!cEl || !sEl || !outEl) return;
+        const c = (cEl.value || "").trim().toLowerCase();
+        const st = (sEl.value || "").trim().toLowerCase();
+        const key = `${c}|${st}`;
+        const matched = CITY_STATE_ZIPS[key];
+        if (matched && matched.length) {
+          outEl.textContent = `${cEl.value.trim()}, ${st.toUpperCase()} → ZIPs: ${matched.join(", ")}`;
+          if (applyToInput && zEl) {
+            zEl.value = matched.join(", ");
+            if (typeof updatePilotCalc === "function") updatePilotCalc(zEl.value);
+          }
+        } else if (c || st) {
+          outEl.textContent = `No preset list for "${cEl.value.trim()}, ${st.toUpperCase()}" — enter or paste ZIPs directly in ZIP Codes.`;
+        } else {
+          outEl.textContent = "Enter City & State (e.g., Shelby, NC) to preview matching ZIPs.";
+        }
+      }
+      </script>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;">
         <div>
           <label style="color:#f8fafc;font-size:0.8rem;font-weight:700;display:inline-block;margin-bottom:4px;">Tier</label><br/>
           <select name="tier" style="width:100%;">
@@ -232,7 +277,11 @@ function updatePilotCalc(raw) {
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
           <div>
             <h3 style="margin:0;">{{ sel_tenant.short_name or sel_tenant.company_legal_name or t_slug }}</h3>
-            <div style="font-size:0.85rem;color:var(--muted);">Tier: {{ sel_tenant.tier or 'Pilot' }} &bull; ZIPs: {{ (sel_tenant.zips or []) | join(', ') }}</div>
+            <div style="font-size:0.85rem;color:var(--muted);">
+              Tier: {{ sel_tenant.tier or 'Pilot' }}
+              {% if sel_tenant.city or sel_tenant.state %}&bull; Location: {{ sel_tenant.city }}{% if sel_tenant.city and sel_tenant.state %}, {% endif %}{{ sel_tenant.state }}{% endif %}
+              &bull; ZIPs: {{ (sel_tenant.zips or sel_tenant.assigned_zips or []) | join(', ') }}
+            </div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <a href="/d2/board/{{ t_slug }}" class="btn btn-sm" style="text-decoration:none;">D2 Board</a>
@@ -241,6 +290,68 @@ function updatePilotCalc(raw) {
             <button type="button" onclick="window.d6OpenStripeModal()" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;">Stripe Payment</button>
           </div>
         </div>
+        <details style="margin-bottom:12px;border:1px solid #334155;border-radius:8px;background:#0f172a;padding:10px 12px;" open>
+          <summary style="cursor:pointer;font-weight:700;color:#38bdf8;font-size:0.9rem;">Edit Tenant Vitals (Admin Only &bull; Read-Only on D2)</summary>
+          <form method="post" action="{{ url_for('d6_tenants', q=search_q, tenant=t_slug) }}" style="display:grid;gap:8px;margin-top:10px;">
+            <input type="hidden" name="action" value="update_tenant" />
+            <input type="hidden" name="tenant_key" value="{{ t_slug }}" />
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;">
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">Short Name (D2 Board)</label><br/>
+                <input type="text" name="short_name" value="{{ sel_tenant.short_name or '' }}" style="width:100%;" required />
+              </div>
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">Company Name</label><br/>
+                <input type="text" name="company_legal_name" value="{{ sel_tenant.company_legal_name or sel_tenant.company_name or '' }}" style="width:100%;" />
+              </div>
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">Primary Email</label><br/>
+                <input type="email" name="email" value="{{ sel_tenant.email or (sel_tenant.emails[0] if sel_tenant.emails else '') }}" style="width:100%;" />
+              </div>
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">Dispatch Phone</label><br/>
+                <input type="text" name="phone" value="{{ sel_tenant.phone or (sel_tenant.phones[0] if sel_tenant.phones else '') }}" style="width:100%;" />
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">City</label><br/>
+                <input type="text" name="city" value="{{ sel_tenant.city or '' }}" placeholder="Shelby" style="width:100%;" />
+              </div>
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">State</label><br/>
+                <input type="text" name="state" value="{{ sel_tenant.state or '' }}" maxlength="2" placeholder="NC" style="width:100%;text-transform:uppercase;" />
+              </div>
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">Street Address</label><br/>
+                <input type="text" name="vitals_address" value="{{ sel_tenant.vitals_address or '' }}" style="width:100%;" />
+              </div>
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">ZIP Codes</label><br/>
+                <input type="text" name="zips" value="{{ (sel_tenant.zips or sel_tenant.assigned_zips or []) | join(', ') }}" style="width:100%;" />
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end;">
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">Tier</label><br/>
+                {% set cur_tier = sel_tenant.tier or 'Pilot' %}
+                <select name="tier" style="width:100%;">
+                  <option value="Pre-Release Partner" {{ 'selected' if cur_tier == 'Pre-Release Partner' else '' }}>Pre-Release Partner ($0 Due)</option>
+                  <option value="Pilot" {{ 'selected' if cur_tier == 'Pilot' else '' }}>Pilot (30-Day Trial • 20% Cap)</option>
+                  <option value="Member" {{ 'selected' if cur_tier == 'Member' else '' }}>Member</option>
+                  <option value="Demo" {{ 'selected' if cur_tier == 'Demo' else '' }}>Demo</option>
+                </select>
+              </div>
+              <div>
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">D2 Password (Reset)</label><br/>
+                <input type="text" name="password" value="{{ sel_tenant.password or '' }}" style="width:100%;" />
+              </div>
+              <div>
+                <button type="submit" class="btn btn-sm" style="background:#16a34a;color:#f8fafc;border-color:#16a34a;width:100%;">Save Vitals Changes</button>
+              </div>
+            </div>
+          </form>
+        </details>
         <iframe src="/d2/board/{{ t_slug }}" title="Tenant D2 Board" style="width:100%;min-height:460px;border:1px solid var(--border);border-radius:8px;background:#131c2e;"></iframe>
       </div>
     {% else %}
