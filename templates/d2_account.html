@@ -158,6 +158,11 @@
   </header>
 
   <main class="shell">
+    {% if flash_msg %}
+    <div class="notice-banner" style="border-color:#10b981;background:#064e3b;color:#d1fae5;font-weight:600;">
+      {{ flash_msg }}
+    </div>
+    {% endif %}
     {% if request.args.get('stripe_notice') %}
     <div class="notice-banner">
       Stripe Billing Portal link is ready to connect once <code>STRIPE_BILLING_PORTAL_URL</code> is configured in your environment.
@@ -198,6 +203,30 @@
           <div class="vital-val">{{ tenant.phone if tenant and tenant.phone else '—' }}</div>
         </div>
       </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Change D2 Login Password</h2>
+        <span class="badge-ro">Self-Service &bull; Vitals Locked</span>
+      </div>
+      <p>Update your D2 workspace password below. Company vitals, territory ZIPs, and tier settings remain managed by Admin.</p>
+      <form method="POST" action="/d2/account" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end;">
+        <input type="hidden" name="action" value="change_password" />
+        <div>
+          <label for="new_password" class="vital-label" style="display:block;">New Password</label>
+          <input id="new_password" name="new_password" type="password" required minlength="4" autocomplete="new-password"
+                 style="width:100%;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.92rem;" />
+        </div>
+        <div>
+          <label for="confirm_password" class="vital-label" style="display:block;">Confirm New Password</label>
+          <input id="confirm_password" name="confirm_password" type="password" required minlength="4" autocomplete="new-password"
+                 style="width:100%;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.92rem;" />
+        </div>
+        <div>
+          <button type="submit" class="btn-stripe" style="width:100%;border-color:#0284c7;background:#0369a1;color:#f0f9ff;">Update Password</button>
+        </div>
+      </form>
     </section>
 
     <section class="panel">
