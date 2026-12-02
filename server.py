@@ -8,6 +8,67 @@ from flask import Flask, jsonify, redirect, render_template, request, send_file,
 
 # --- CANOPY_PILOT_DEMO_PARTNER_BLOCK ---
 import os as _os
+import json as _json
+import requests as _requests
+
+def _supabase_tenant_headers():
+    url = (_os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+    key = (
+        _os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or _os.environ.get("SUPABASE_KEY")
+        or _os.environ.get("SUPABASE_ANON_KEY")
+        or ""
+    ).strip()
+    if not url or not key:
+        return None, None
+    headers = {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        "Prefer": "resolution=merge-duplicates,return=minimal",
+    }
+    return f"{url}/rest/v1/canopy-command", headers
+
+def save_tenant_to_supabase(tid, tenant_dict):
+    if not tid or not isinstance(tenant_dict, dict):
+        return False
+    endpoint, headers = _supabase_tenant_headers()
+    if not endpoint:
+        return False
+    try:
+        payload = [{
+            "id": str(tid).strip().lower(),
+            "data": tenant_dict,
+        }]
+        resp = _requests.post(endpoint, headers=headers, data=_json.dumps(payload), timeout=6)
+        return resp.status_code in (200, 201, 204)
+    except Exception:
+        return False
+
+def load_tenants_from_supabase(tenants_dict):
+    endpoint, headers = _supabase_tenant_headers()
+    loaded_ids = set()
+    if endpoint:
+        try:
+            read_headers = dict(headers)
+            read_headers.pop("Prefer", None)
+            resp = _requests.get(f"{endpoint}?select=id,data", headers=read_headers, timeout=6)
+            if resp.status_code == 200:
+                rows = resp.json() or []
+                for row in rows:
+                    if not isinstance(row, dict):
+                        continue
+                    rid = str(row.get("id") or "").strip().lower()
+                    rdata = row.get("data")
+                    if rid and isinstance(rdata, dict):
+                        tenants_dict[rid] = rdata
+                        loaded_ids.add(rid)
+        except Exception:
+            pass
+    ensure_demo_and_partner_defaults(tenants_dict)
+    if endpoint and "baileys" in tenants_dict and "baileys" not in loaded_ids:
+        save_tenant_to_supabase("baileys", tenants_dict["baileys"])
+    return tenants_dict
 
 DEFAULT_MONTHLY_LEADS_PER_ZIP = 25
 
@@ -195,6 +256,7 @@ DEFAULT_STORMS = [
 ]
 
 TENANTS = {}
+load_tenants_from_supabase(TENANTS)
 
 STORMS = []
 
@@ -1159,6 +1221,7 @@ def d2_account():
                 flash_msg = "Passwords do not match. Please try again."
             else:
                 t["password"] = pw
+                save_tenant_to_supabase(t.get("username") or session.get("tenant_id"), t)
                 for _saver in ("save_tenants", "persist_tenants", "_save_tenants"):
                     if _saver in globals() and callable(globals()[_saver]):
                         try:
@@ -1774,6 +1837,7 @@ def d6_tenants():
                     "baseline_talk_sec": 180,
                 },
             }
+            save_tenant_to_supabase(tid, TENANTS[tid])
             created_tenant_key = tid
             flash_msg = f"Saved tenant {TENANTS[tid]['short_name']}."
         elif act == "update_tenant":
@@ -1819,6 +1883,7 @@ def d6_tenants():
                     t_obj["amount_due"] = 0
                 if pw:
                     t_obj["password"] = pw
+                save_tenant_to_supabase(tid, t_obj)
                 created_tenant_key = tid
                 flash_msg = f"Updated vitals for {t_obj.get('short_name') or tid}."
 
