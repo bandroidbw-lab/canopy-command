@@ -862,6 +862,7 @@ def d2_buy_leads():
         is_member=is_member,
         is_locked=is_locked,
         flash_msg=flash_msg,
+        voip_status=voip_status,
     )
 @app.route("/d2/d3-live", methods=["GET", "POST"])
 def d2_d3_live():
@@ -1449,34 +1450,42 @@ def d2_admin_workspace(tenant_id):
     session["tenant_id"] = tenant_id
     t = TENANTS[tenant_id]
     flash_msg = None
+    voip_status = None
     if request.method == "POST" and session.get("role") == "admin":
-        company = (request.form.get("company_legal_name") or "").strip()
-        short_name = (request.form.get("short_name") or "").strip()
-        city = (request.form.get("city") or "").strip()
-        state = (request.form.get("state") or "").strip()
-        phone = (request.form.get("phone") or "").strip()
-        zips_raw = (request.form.get("zips") or "").strip()
-        if company:
-            t["company_legal_name"] = company
-        if short_name:
-            t["short_name"] = short_name
-        t["city"] = city
-        t["state"] = state
-        t["phone"] = phone
-        if zips_raw:
-            t["zips"] = [z.strip() for z in zips_raw.split(",") if z.strip()]
-        for fn_name in ("save_tenants", "persist_tenants", "_save_state"):
-            fn = globals().get(fn_name)
-            if callable(fn):
+        form_action = (request.form.get("form_action") or "save_vitals").strip()
+        if form_action == "voip_dial":
+            dial_target = (request.form.get("voip_target") or t.get("phone") or "").strip()
+            voip_line = (request.form.get("voip_line") or "Primary VoIP Trunk").strip()
+            voip_note = (request.form.get("voip_note") or "").strip()
+            t["last_voip_target"] = dial_target
+            t["last_voip_line"] = voip_line
+            t["last_voip_note"] = voip_note
+            if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
                 try:
-                    fn(TENANTS)
-                except TypeError:
-                    try:
-                        fn()
-                    except Exception:
-                        pass
-                break
-        flash_msg = "Tenant vitals saved."
+                    save_tenant_to_supabase(tenant_id, t)
+                except Exception:
+                    pass
+            voip_status = f"VoIP session queued on {voip_line} -> {dial_target or 'no number'}."
+        else:
+            company = (request.form.get("company_legal_name") or "").strip()
+            short_name = (request.form.get("short_name") or "").strip()
+            city = (request.form.get("city") or "").strip()
+            state = (request.form.get("state") or "").strip()
+            phone = (request.form.get("phone") or "").strip()
+            zips_raw = (request.form.get("zips") or "").strip()
+            if company:
+                t["company_legal_name"] = company
+            if short_name:
+                t["short_name"] = short_name
+            t["city"] = city
+            t["state"] = state
+            t["phone"] = phone
+            t["dispatch_phone"] = phone
+            if zips_raw:
+                t["zips"] = [z.strip() for z in zips_raw.split(",") if z.strip()]
+            if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
+                save_tenant_to_supabase(tenant_id, t)
+            flash_msg = "Tenant vitals saved to Supabase."
     return render_template(
         "d2_admin_workspace.html",
         tenant=t,

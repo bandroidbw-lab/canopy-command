@@ -118,26 +118,25 @@
       font-size: 0.82rem;
     }
     .main-pane {
-      padding: 12px 16px 48px;
-      height: calc(100vh - 64px);
+      padding: 10px 16px 76px;
       display: grid;
-      grid-template-rows: auto auto;
-      gap: 10px;
-      align-content: start;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 12px;
+      align-items: start;
     }
     .vitals-box {
       background: #131c2e;
       border: 1px solid #263348;
       border-radius: 8px;
-      padding: 12px 14px;
+      padding: 11px 14px;
     }
     .field-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(160px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(2, minmax(140px, 1fr));
+      gap: 7px;
       margin-top: 8px;
     }
-    .field-grid input {
+    .field-grid input, .field-grid select {
       width: 100%;
       background: #0b1120;
       color: #f8fafc;
@@ -158,15 +157,27 @@
       font-size: 0.82rem;
       cursor: pointer;
     }
+    .voip-btn {
+      margin-top: 8px;
+      background: #16a34a;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
     .bottom-pinned {
       position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
+      left: 16px;
+      right: 16px;
+      bottom: 20px;
       z-index: 30;
       background: #162032;
-      border-top: 1px solid #38bdf8;
-      padding: 7px 16px;
+      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      padding: 8px 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -216,57 +227,76 @@
     </div>
   </div>
 
-  <main class="main-pane">
-    {% if flash_msg %}
-      <div style="background:#064e3b;border:1px solid #34d399;color:#ecfdf5;padding:6px 12px;border-radius:7px;font-weight:700;font-size:0.84rem;">{{ flash_msg }}</div>
-    {% endif %}
+  {% if flash_msg or voip_status %}
+    <div style="margin:8px 16px 0;background:#064e3b;border:1px solid #34d399;color:#ecfdf5;padding:6px 12px;border-radius:7px;font-weight:700;font-size:0.84rem;">
+      {{ flash_msg or voip_status }}
+    </div>
+  {% endif %}
 
-    {% set phone_val = tenant.phone or tenant.dispatch_phone or tenant.contact_phone or tenant.twilio_number or '' %}
+  {% set phone_val = tenant.phone or tenant.dispatch_phone or tenant.contact_phone or tenant.twilio_number or '' %}
+  <main class="main-pane">
     <div class="vitals-box">
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;">
-        <h2 style="margin:0;font-size:1.15rem;">{{ tenant.company_legal_name or tenant.short_name or tenant_id }}</h2>
-        <span style="font-size:0.84rem;color:#38bdf8;font-weight:700;">{{ tenant.tier or 'Pre-Release Partner' }}</span>
+        <h2 style="margin:0;font-size:1.08rem;">{{ tenant.company_legal_name or tenant.short_name or tenant_id }}</h2>
+        <span style="font-size:0.82rem;color:#38bdf8;font-weight:700;">{{ tenant.tier or 'Pre-Release Partner' }}</span>
       </div>
-      <div style="color:#cbd5e1;font-size:0.84rem;margin-top:4px;">
-        City/State: {{ tenant.city or '' }}{% if tenant.city and tenant.state %}, {% endif %}{{ tenant.state or '' }} &bull;
+      <div style="color:#cbd5e1;font-size:0.82rem;margin-top:3px;">
+        {{ tenant.city or '' }}{% if tenant.city and tenant.state %}, {% endif %}{{ tenant.state or '' }} &bull;
         Phone: {{ phone_val or 'Not set' }} &bull;
         ZIPs: {{ (tenant.zips or tenant.assigned_zips or []) | join(', ') }}
       </div>
 
-      <details style="margin-top:8px;">
-        <summary style="cursor:pointer;font-weight:700;color:#38bdf8;font-size:0.84rem;">Edit Tenant Vitals</summary>
-        <form method="POST" action="{{ url_for('d2_admin_workspace', tenant_id=tenant_id) }}">
-          <div class="field-grid">
-            <label style="font-size:0.76rem;color:#94a3b8;">Company Name
-              <input type="text" name="company_legal_name" value="{{ tenant.company_legal_name or '' }}" />
-            </label>
-            <label style="font-size:0.76rem;color:#94a3b8;">Short Name
-              <input type="text" name="short_name" value="{{ tenant.short_name or '' }}" />
-            </label>
-            <label style="font-size:0.76rem;color:#94a3b8;">Phone Number
-              <input type="text" name="phone" value="{{ phone_val }}" />
-            </label>
-            <label style="font-size:0.76rem;color:#94a3b8;">City
-              <input type="text" name="city" value="{{ tenant.city or '' }}" />
-            </label>
-            <label style="font-size:0.76rem;color:#94a3b8;">State
-              <input type="text" name="state" value="{{ tenant.state or '' }}" />
-            </label>
-            <label style="font-size:0.76rem;color:#94a3b8;">Territory ZIPs
-              <input type="text" name="zips" value="{{ (tenant.zips or tenant.assigned_zips or []) | join(', ') }}" />
-            </label>
-          </div>
-          <button type="submit" class="save-btn">Save Tenant Vitals</button>
-        </form>
-      </details>
+      <form method="POST" action="{{ url_for('d2_admin_workspace', tenant_id=tenant_id) }}">
+        <input type="hidden" name="form_action" value="save_vitals" />
+        <div class="field-grid">
+          <label style="font-size:0.74rem;color:#94a3b8;">Company Name
+            <input type="text" name="company_legal_name" value="{{ tenant.company_legal_name or '' }}" />
+          </label>
+          <label style="font-size:0.74rem;color:#94a3b8;">Short Name
+            <input type="text" name="short_name" value="{{ tenant.short_name or '' }}" />
+          </label>
+          <label style="font-size:0.74rem;color:#94a3b8;">Phone Number
+            <input type="text" name="phone" value="{{ phone_val }}" placeholder="7046895798" />
+          </label>
+          <label style="font-size:0.74rem;color:#94a3b8;">Territory ZIPs
+            <input type="text" name="zips" value="{{ (tenant.zips or tenant.assigned_zips or []) | join(', ') }}" />
+          </label>
+          <label style="font-size:0.74rem;color:#94a3b8;">City
+            <input type="text" name="city" value="{{ tenant.city or '' }}" />
+          </label>
+          <label style="font-size:0.74rem;color:#94a3b8;">State
+            <input type="text" name="state" value="{{ tenant.state or '' }}" />
+          </label>
+        </div>
+        <button type="submit" class="save-btn">Save Vitals</button>
+      </form>
     </div>
 
     <div id="live-d2-phone" class="vitals-box">
-      <div style="font-weight:700;font-size:0.95rem;margin-bottom:3px;">Live D2 Phone (Tenant Vitals Handoff)</div>
-      <div style="color:#cbd5e1;font-size:0.84rem;">
-        Active dispatch context passed for <strong>{{ tenant.short_name or tenant_id }}</strong>
-        ({{ phone_val or 'No phone number set' }}).
+      <div style="font-weight:700;font-size:0.95rem;margin-bottom:3px;">Live D2 Phone &bull; VoIP Line Control</div>
+      <div style="color:#cbd5e1;font-size:0.82rem;">
+        Tenant: <strong>{{ tenant.short_name or tenant_id }}</strong> &bull;
+        Dispatch Phone: <strong>{{ phone_val or 'Not set' }}</strong>
       </div>
+      <form method="POST" action="{{ url_for('d2_admin_workspace', tenant_id=tenant_id) }}">
+        <input type="hidden" name="form_action" value="voip_dial" />
+        <div class="field-grid">
+          <label style="font-size:0.74rem;color:#94a3b8;">VoIP Line
+            <select name="voip_line">
+              <option value="VoIP Line 1 (Primary)" {% if tenant.last_voip_line == 'VoIP Line 1 (Primary)' %}selected{% endif %}>VoIP Line 1 (Primary)</option>
+              <option value="VoIP Line 2 (Dispatch)" {% if tenant.last_voip_line == 'VoIP Line 2 (Dispatch)' %}selected{% endif %}>VoIP Line 2 (Dispatch)</option>
+              <option value="VoIP Line 3 (Storm Hold)" {% if tenant.last_voip_line == 'VoIP Line 3 (Storm Hold)' %}selected{% endif %}>VoIP Line 3 (Storm Hold)</option>
+            </select>
+          </label>
+          <label style="font-size:0.74rem;color:#94a3b8;">Target Number
+            <input type="text" name="voip_target" value="{{ tenant.last_voip_target or phone_val }}" placeholder="Dial number" />
+          </label>
+          <label style="font-size:0.74rem;color:#94a3b8;grid-column:1 / -1;">Call / Dispatch Note
+            <input type="text" name="voip_note" value="{{ tenant.last_voip_note or '' }}" placeholder="Optional call tag or routing note" />
+          </label>
+        </div>
+        <button type="submit" class="voip-btn">Connect VoIP Line</button>
+      </form>
     </div>
   </main>
 
