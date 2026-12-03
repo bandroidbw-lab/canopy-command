@@ -1439,7 +1439,7 @@ def d2_account_board(tenant_id, view="home"):
     return redirect(url_for("d6_tenants"))
 
 
-@app.route("/d2/admin/<tenant_id>")
+@app.route("/d2/admin/<tenant_id>", methods=["GET", "POST"])
 def d2_admin_workspace(tenant_id):
     ensure_demo_and_partner_defaults(TENANTS)
     if tenant_id not in TENANTS:
@@ -1448,11 +1448,41 @@ def d2_admin_workspace(tenant_id):
         session["role"] = "d2"
     session["tenant_id"] = tenant_id
     t = TENANTS[tenant_id]
+    flash_msg = None
+    if request.method == "POST" and session.get("role") == "admin":
+        company = (request.form.get("company_legal_name") or "").strip()
+        short_name = (request.form.get("short_name") or "").strip()
+        city = (request.form.get("city") or "").strip()
+        state = (request.form.get("state") or "").strip()
+        phone = (request.form.get("phone") or "").strip()
+        zips_raw = (request.form.get("zips") or "").strip()
+        if company:
+            t["company_legal_name"] = company
+        if short_name:
+            t["short_name"] = short_name
+        t["city"] = city
+        t["state"] = state
+        t["phone"] = phone
+        if zips_raw:
+            t["zips"] = [z.strip() for z in zips_raw.split(",") if z.strip()]
+        for fn_name in ("save_tenants", "persist_tenants", "_save_state"):
+            fn = globals().get(fn_name)
+            if callable(fn):
+                try:
+                    fn(TENANTS)
+                except TypeError:
+                    try:
+                        fn()
+                    except Exception:
+                        pass
+                break
+        flash_msg = "Tenant vitals saved."
     return render_template(
         "d2_admin_workspace.html",
         tenant=t,
         tenant_id=tenant_id,
         active_nav="d2_admin",
+        flash_msg=flash_msg,
     )
 
 

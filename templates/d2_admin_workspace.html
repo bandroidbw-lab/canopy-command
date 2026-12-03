@@ -61,18 +61,17 @@
       top: 0;
       left: 0;
       bottom: 0;
-      width: 260px;
+      width: 270px;
       z-index: 60;
       background: #0f172a;
       border-right: 1px solid #38bdf8;
       padding: 16px;
       flex-direction: column;
       gap: 8px;
+      overflow-y: auto;
       box-shadow: 4px 0 24px rgba(0, 0, 0, 0.65);
     }
-    .ham-drawer.open {
-      display: flex;
-    }
+    .ham-drawer.open { display: flex; }
     .ham-backdrop {
       display: none;
       position: fixed;
@@ -80,19 +79,24 @@
       z-index: 50;
       background: rgba(2, 6, 23, 0.65);
     }
-    .ham-backdrop.open {
-      display: block;
+    .ham-backdrop.open { display: block; }
+    .drawer-section {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      color: #94a3b8;
+      font-weight: 800;
+      margin-top: 6px;
     }
     .drawer-link {
       display: block;
-      padding: 9px 12px;
+      padding: 8px 12px;
       border-radius: 8px;
       background: #1e293b;
       color: #f8fafc;
       border: 1px solid #38bdf8;
       text-decoration: none;
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     .main-pane {
       padding: 16px 20px 64px;
@@ -104,6 +108,31 @@
       border-radius: 10px;
       padding: 14px;
       margin-bottom: 14px;
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .field-grid input {
+      width: 100%;
+      background: #0b1120;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 0.88rem;
+    }
+    .save-btn {
+      margin-top: 10px;
+      background: #0284c7;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-weight: 700;
+      cursor: pointer;
     }
     .bottom-pinned {
       position: fixed;
@@ -127,10 +156,12 @@
   <div id="d2-ham-backdrop" class="ham-backdrop" onclick="toggleD2Drawer(false)"></div>
 
   <aside id="d2-ham-drawer" class="ham-drawer" aria-label="Nested D2 Tools">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
       <span style="font-size:0.78rem;text-transform:uppercase;color:#38bdf8;font-weight:800;">Nested Tools</span>
       <button type="button" onclick="toggleD2Drawer(false)" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:3px 8px;cursor:pointer;font-weight:700;">&times;</button>
     </div>
+
+    <div class="drawer-section">Tenant &amp; D2</div>
     <a class="drawer-link" href="{{ url_for('d6_tenants') }}">Home (Tenant Search)</a>
     <a class="drawer-link" href="{{ url_for('d6_tenants', q=tenant.short_name or tenant_id, tenant=tenant_id, inline='1') }}">Stripe &amp; Vitals</a>
     <a class="drawer-link" href="{{ url_for('d2_home') }}">D2 Home</a>
@@ -138,6 +169,11 @@
     <a class="drawer-link" href="{{ url_for('d2_d5_live') }}">D5 Live</a>
     <a class="drawer-link" href="{{ url_for('d2_stormwatcher') }}">Stormwatcher</a>
     <a class="drawer-link" href="#live-d2-phone" onclick="toggleD2Drawer(false)">Live D2 Phone</a>
+
+    <div class="drawer-section">Admin Tools</div>
+    <a class="drawer-link" href="{{ url_for('d6_switchboard') }}">Auto Dialer</a>
+    <a class="drawer-link" href="{{ url_for('d6_global_reports') }}">Reports</a>
+    <a class="drawer-link" href="{{ url_for('publications_page') }}">Publications</a>
   </aside>
 
   <div class="top-pinned">
@@ -156,21 +192,53 @@
   </div>
 
   <main class="main-pane">
+    {% if flash_msg %}
+      <div style="background:#064e3b;border:1px solid #34d399;color:#ecfdf5;padding:8px 12px;border-radius:8px;margin-bottom:12px;font-weight:700;">{{ flash_msg }}</div>
+    {% endif %}
+
+    {% set phone_val = tenant.phone or tenant.dispatch_phone or tenant.contact_phone or tenant.twilio_number or '' %}
     <div class="vitals-box">
       <h2 style="margin:0 0 8px 0;">{{ tenant.company_legal_name or tenant.short_name or tenant_id }}</h2>
       <div style="color:#cbd5e1;font-size:0.9rem;">
         City/State: {{ tenant.city or '' }}{% if tenant.city and tenant.state %}, {% endif %}{{ tenant.state or '' }} &bull;
+        Phone: {{ phone_val or 'Not set' }} &bull;
         Tier: {{ tenant.tier or 'Pre-Release Partner' }} &bull;
         ZIPs: {{ (tenant.zips or tenant.assigned_zips or []) | join(', ') }}
       </div>
+
+      <details style="margin-top:12px;">
+        <summary style="cursor:pointer;font-weight:700;color:#38bdf8;font-size:0.9rem;">Edit Tenant Vitals</summary>
+        <form method="POST" action="{{ url_for('d2_admin_workspace', tenant_id=tenant_id) }}">
+          <div class="field-grid">
+            <label style="font-size:0.8rem;color:#94a3b8;">Company Name
+              <input type="text" name="company_legal_name" value="{{ tenant.company_legal_name or '' }}" />
+            </label>
+            <label style="font-size:0.8rem;color:#94a3b8;">Short Name
+              <input type="text" name="short_name" value="{{ tenant.short_name or '' }}" />
+            </label>
+            <label style="font-size:0.8rem;color:#94a3b8;">Phone Number
+              <input type="text" name="phone" value="{{ phone_val }}" placeholder="(828) 555-0199" />
+            </label>
+            <label style="font-size:0.8rem;color:#94a3b8;">City
+              <input type="text" name="city" value="{{ tenant.city or '' }}" />
+            </label>
+            <label style="font-size:0.8rem;color:#94a3b8;">State
+              <input type="text" name="state" value="{{ tenant.state or '' }}" />
+            </label>
+            <label style="font-size:0.8rem;color:#94a3b8;">Territory ZIPs (comma-separated)
+              <input type="text" name="zips" value="{{ (tenant.zips or tenant.assigned_zips or []) | join(', ') }}" />
+            </label>
+          </div>
+          <button type="submit" class="save-btn">Save Tenant Vitals</button>
+        </form>
+      </details>
     </div>
 
     <div id="live-d2-phone" class="vitals-box">
       <h3 style="margin:0 0 6px 0;">Live D2 Phone (Tenant Vitals Handoff)</h3>
-      {% set phone_val = tenant.phone or tenant.dispatch_phone or tenant.contact_phone or tenant.twilio_number or '' %}
       <div style="color:#cbd5e1;font-size:0.88rem;">
         Active dispatch context passed for <strong>{{ tenant.short_name or tenant_id }}</strong>
-        {% if phone_val %}({{ phone_val }}){% else %}(Set via Home &rarr; Edit){% endif %}.
+        ({{ phone_val or 'No phone number set' }}).
       </div>
     </div>
   </main>
