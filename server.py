@@ -1439,6 +1439,23 @@ def d2_account_board(tenant_id, view="home"):
     return redirect(url_for("d6_tenants"))
 
 
+@app.route("/d2/admin/<tenant_id>")
+def d2_admin_workspace(tenant_id):
+    ensure_demo_and_partner_defaults(TENANTS)
+    if tenant_id not in TENANTS:
+        return redirect(url_for("d6_tenants"))
+    if session.get("role") != "admin":
+        session["role"] = "d2"
+    session["tenant_id"] = tenant_id
+    t = TENANTS[tenant_id]
+    return render_template(
+        "d2_admin_workspace.html",
+        tenant=t,
+        tenant_id=tenant_id,
+        active_nav="d2_admin",
+    )
+
+
 # ---------------------------------------------------------------------------
 # D6 ADMIN ROUTES: SWITCHBOARD, BROADCASTER, TENANTS, GLOBAL REPORTS & PUBS
 # ---------------------------------------------------------------------------

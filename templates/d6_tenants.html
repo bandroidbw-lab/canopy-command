@@ -134,7 +134,7 @@
         <div style="display:flex;flex-direction:column;gap:6px;">
           {% for t in results_list %}
             {% set tid_val = t.username or t.tenant_id or 'baileys' %}
-            <a href="{{ url_for('d2_account_board', tenant_id=tid_val, view='home') }}" style="display:block;padding:8px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#f8fafc;text-decoration:none;font-weight:700;">
+            <a href="{{ url_for('d2_admin_workspace', tenant_id=tid_val) }}" style="display:block;padding:8px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#f8fafc;text-decoration:none;font-weight:700;">
               {{ t.short_name or t.company_legal_name or tid_val }}
             </a>
           {% endfor %}

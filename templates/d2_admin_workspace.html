@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — D2 Workspace ({{ tenant.short_name or tenant.company_legal_name or tenant_id }})</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+    }
+    .top-pinned {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: #162032;
+      border-bottom: 1px solid #334155;
+      padding: 10px 16px;
+    }
+    .top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .logout-btn {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+      border: 1px solid #fca5a5 !important;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .hold-strip {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      min-height: calc(100vh - 125px);
+    }
+    .left-rail {
+      background: #0f172a;
+      border-right: 1px solid #1e293b;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .rail-btn {
+      display: block;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #38bdf8;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+    .main-pane {
+      padding: 16px 20px 64px;
+    }
+    .vitals-box {
+      background: #131c2e;
+      border: 1px solid #263348;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .bottom-pinned {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: #162032;
+      border-top: 1px solid #38bdf8;
+      padding: 8px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.86rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="top-pinned">
+    <div class="top-row">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a href="{{ url_for('d6_tenants') }}" style="color:#38bdf8;font-weight:800;text-decoration:none;">&larr; Home</a>
+        <strong>D2 Workspace &bull; {{ tenant.short_name or tenant.company_legal_name or tenant_id }}</strong>
+      </div>
+      <a class="logout-btn" href="{{ url_for('logout') }}">Log Out</a>
+    </div>
+    <div class="hold-strip">
+      <span><strong>PRESS #1 HOLD:</strong> No active Press #1 hold callers</span>
+      <span><strong>Tenant:</strong> {{ tenant_id }}</span>
+      <span><strong>ZIPs:</strong> {{ (tenant.zips or tenant.assigned_zips or []) | join(', ') }}</span>
+    </div>
+  </div>
+
+  <div class="workspace-grid">
+    <aside class="left-rail">
+      <div style="font-size:0.75rem;text-transform:uppercase;color:#94a3b8;font-weight:700;margin-bottom:4px;">Nested Tools</div>
+      <a class="rail-btn" href="{{ url_for('d6_tenants', q=tenant.short_name or tenant_id, tenant=tenant_id, inline='1') }}">Stripe &amp; Vitals</a>
+      <a class="rail-btn" href="{{ url_for('d2_home') }}">D2 Home</a>
+      <a class="rail-btn" href="{{ url_for('d2_d3_live') }}">D3 Live</a>
+      <a class="rail-btn" href="{{ url_for('d2_d5_live') }}">D5 Live</a>
+      <a class="rail-btn" href="{{ url_for('d2_stormwatcher') }}">Stormwatcher</a>
+      <a class="rail-btn" href="#live-d2-phone">Live D2 Phone</a>
+    </aside>
+
+    <main class="main-pane">
+      <div class="vitals-box">
+        <h2 style="margin:0 0 8px 0;">{{ tenant.company_legal_name or tenant.short_name or tenant_id }}</h2>
+        <div style="color:#cbd5e1;font-size:0.9rem;">
+          City/State: {{ tenant.city or '' }}{% if tenant.city and tenant.state %}, {% endif %}{{ tenant.state or '' }} &bull;
+          Tier: {{ tenant.tier or 'Pre-Release Partner' }} &bull;
+          ZIPs: {{ (tenant.zips or tenant.assigned_zips or []) | join(', ') }}
+        </div>
+      </div>
+
+      <div id="live-d2-phone" class="vitals-box">
+        <h3 style="margin:0 0 6px 0;">Live D2 Phone (Tenant Vitals Handoff)</h3>
+        <div style="color:#cbd5e1;font-size:0.88rem;">
+          Active dispatch context passed for <strong>{{ tenant.short_name or tenant_id }}</strong>
+          ({{ tenant.phone or tenant.dispatch_phone or 'No dispatch phone set' }}).
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="bottom-pinned">
+    <div><strong>D2 Usage Scoreboard ({{ tenant_id }}):</strong></div>
+    <div>Leads: {{ tenant.leads_count or 0 }}</div>
+    <div>Appts: {{ tenant.appts_count or 0 }}</div>
+    <div>Value Delivered: ${{ tenant.value_delivered or 0 }}</div>
+  </div>
+</body>
+</html>
