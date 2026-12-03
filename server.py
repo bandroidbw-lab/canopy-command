@@ -1503,17 +1503,84 @@ def require_admin():
     return current_role() == "admin"
 
 
-@app.route("/d6/switchboard")
+@app.route("/d6/switchboard", methods=["GET", "POST"])
 def d6_switchboard():
     if not require_admin():
         return redirect(url_for("login"))
 
-    q = (request.args.get("q") or "").strip()
+    if "ensure_demo_and_partner_defaults" in globals() and callable(ensure_demo_and_partner_defaults):
+        ensure_demo_and_partner_defaults(TENANTS)
+
+    q = (request.values.get("q") or "").strip()
     q_low = q.lower()
-    requested_tid = (request.args.get("tenant") or "").strip().lower()
-    dial_mode = "auto" if (request.args.get("mode") or "").strip().lower() == "auto" else "single"
-    selected_slot = (request.args.get("slot") or "").strip().lower()
-    selected_item = (request.args.get("item") or "").strip()
+    requested_tid = (request.values.get("tenant") or "").strip().lower()
+    dial_mode = "auto" if (request.values.get("mode") or "").strip().lower() == "auto" else "single"
+    selected_slot = (request.values.get("slot") or "").strip().lower()
+    selected_item = (request.values.get("item") or "").strip()
+    is_new_tenant = (request.values.get("new") or "").strip() == "1"
+
+    if request.method == "POST":
+        target_key = (request.form.get("tenant_key") or requested_tid or "").strip()
+        company = (request.form.get("company_legal_name") or "").strip()
+        short_name = (request.form.get("short_name") or "").strip()
+        phone = (request.form.get("phone") or "").strip()
+        address = (request.form.get("vitals_address") or "").strip()
+        city = (request.form.get("city") or "").strip()
+        state = (request.form.get("state") or "").strip()
+        tier = (request.form.get("tier") or "Pilot").strip()
+        zips_raw = (request.form.get("zips") or "").strip()
+        zips_list = [z.strip() for z in zips_raw.split(",") if z.strip()]
+
+        matched_key = None
+        if isinstance(TENANTS, dict):
+            for k, tv in TENANTS.items():
+                if not isinstance(tv, dict):
+                    continue
+                if target_key and (
+                    str(k).lower() == target_key.lower()
+                    or str(tv.get("username") or "").lower() == target_key.lower()
+                    or str(tv.get("tenant_id") or "").lower() == target_key.lower()
+                    or str(tv.get("short_name") or "").lower() == target_key.lower()
+                ):
+                    matched_key = k
+                    break
+
+            if not matched_key:
+                base_slug = re.sub(r"[^a-z0-9]+", "", (short_name or company or "tenant").lower()) or "tenant"
+                matched_key = base_slug
+                suffix = 2
+                while matched_key in TENANTS:
+                    matched_key = f"{base_slug}{suffix}"
+                    suffix += 1
+                TENANTS[matched_key] = {
+                    "tenant_id": f"T-{matched_key.upper()}",
+                    "username": matched_key,
+                    "password": f"{matched_key}123",
+                    "usage_history": [],
+                }
+
+            td = TENANTS[matched_key]
+            if company:
+                td["company_legal_name"] = company
+            if short_name:
+                td["short_name"] = short_name
+            elif not td.get("short_name"):
+                td["short_name"] = company or matched_key
+            td["phone"] = phone
+            td["dispatch_phone"] = phone
+            td["contact_phone"] = phone
+            td["phones"] = [phone] if phone else []
+            td["vitals_address"] = address
+            td["city"] = city
+            td["state"] = state
+            td["tier"] = tier
+            if zips_list:
+                td["zips"] = zips_list
+                td["assigned_zips"] = list(zips_list)
+            if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
+                save_tenant_to_supabase(matched_key, td)
+
+        return redirect(url_for("d6_switchboard", q=short_name or company or matched_key or q, tenant=matched_key or target_key, mode=dial_mode))
 
     raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), (list, dict)) else []
     all_tenants = list(raw_tenants.values()) if isinstance(raw_tenants, dict) else list(raw_tenants or [])
@@ -1636,6 +1703,9 @@ def d6_switchboard():
     stalled_pilots = get_stalled_pilot_d2_queue(min_days=7) if "get_stalled_pilot_d2_queue" in globals() else []
     return render_template(
         "d6_switchboard.html",
+        is_new_tenant=is_new_tenant,
+        show_tenant_extras=bool(selected_tenant or matched_tenants),
+        active_t=(selected_tenant or (matched_tenants[0] if matched_tenants else None)),
         stalled_pilots=stalled_pilots,
         q=q,
         dial_mode=dial_mode,
