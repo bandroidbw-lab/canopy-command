@@ -2005,6 +2005,10 @@ def d6_global_reports():
     if not require_admin():
         return redirect(url_for("login"))
 
+    report_view = (request.args.get("view") or "global").strip().lower()
+    if report_view not in ("global", "single_d2", "harvesting"):
+        report_view = "global"
+    zip_q = (request.args.get("zip") or "").strip()
     preset = (request.args.get("preset") or "90d").strip().lower()
     report_scope = "single" if (request.args.get("scope") or "").strip().lower() == "single" else "global"
     search_q = (request.args.get("q") or "").strip()
@@ -2080,6 +2084,8 @@ def d6_global_reports():
 
     return render_template(
         "d6_global_reports.html",
+        report_view=report_view,
+        zip_q=zip_q,
         sb=sb,
         scoreboard=sb,
         preset=preset,
