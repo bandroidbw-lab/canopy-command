@@ -550,7 +550,7 @@ def render_publication_vars(template_text, context):
 @app.route("/", methods=["GET"])
 def root():
     if current_role() == "admin":
-        return redirect(url_for("d6_switchboard"))
+        return redirect(url_for("d6_tenants"))
     if current_role() == "d2" and current_tenant():
         return redirect(url_for("d2_home"))
     return redirect(url_for("login"))
@@ -566,7 +566,7 @@ def login():
         if username == "admin" and password == "admin123":
             session.clear()
             session["role"] = "admin"
-            return redirect(url_for("d6_switchboard"))
+            return redirect(url_for("d6_tenants"))
 
         for tid, t in TENANTS.items():
             if username == t["username"].lower() and password == t["password"]:

@@ -1,36 +1,4 @@
 
-<!-- CANOPY_D6_PILOT_PARTNER_UI -->
-<div id="canopy-pilot-bar" style="background:#0f172a;border:1px solid #334155;border-left:4px solid #f59e0b;border-radius:10px;padding:14px 18px;margin:14px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;color:#f8fafc;">
-  <div>
-    <div style="font-weight:700;color:#f59e0b;font-size:14px;">Live Sales &amp; Pre-Release Controls</div>
-    <div style="font-size:13px;color:#cbd5e1;margin-top:2px;">
-      30-Day Pilot Trial ($0 due today, card on file, <strong>20% ZIP lead cap</strong>) &bull; Pre-Release Partner ($0 due, tracks <strong>Value Delivered</strong>)
-    </div>
-  </div>
-  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-    <input id="quick-zip-calc" type="text" placeholder="Enter ZIPs (e.g. 81101, 28202)" oninput="updatePilotCalc(this.value)" style="background:#0b1120;border:1px solid #475569;color:#f8fafc;padding:7px 11px;border-radius:6px;font-size:13px;width:210px;" />
-    <span id="quick-zip-result" style="background:#1e293b;border:1px solid #f59e0b;color:#fbbf24;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:600;">
-      20% Pilot Cap: 0 leads (0/mo)
-    </span>
-    <a href="/d2/board/demo/home" target="_blank" style="background:#f59e0b;color:#0b1120;font-weight:700;padding:7px 13px;border-radius:6px;text-decoration:none;font-size:13px;">
-      Launch Demo Board
-    </a>
-  </div>
-</div>
-<script>
-function updatePilotCalc(raw) {
-  const zips = (raw || "").split(",").map(s => s.trim()).filter(Boolean);
-  const monthly = zips.length * 25;
-  const cap = monthly > 0 ? Math.max(1, Math.round(monthly * 0.20)) : 0;
-  const el = document.getElementById("quick-zip-result");
-  if (el) {
-    el.textContent = `20% Pilot Cap: ${cap} leads (${monthly}/mo full)`;
-  }
-}
-</script>
-<!-- END_CANOPY_D6_PILOT_PARTNER_UI -->
-
-
 <style id="d6-obsidian-theme">
   :root {
     --d6-bg: #0b1120;
@@ -401,12 +369,7 @@ function updatePilotCalc(raw) {
   })();
   </script>
 
-<div id="d6-nested-workspace-bar" class="d6-zone-card" style="margin:12px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-  <div>
-    <span class="badge-d6">NESTED TENANT WORKSPACES</span>
-    <span style="font-size:0.84rem;color:#94a3b8;margin-left:8px;">Jump directly into active tenant boards:</span>
-  </div>
-  {% set fallback_slug = t_slug if t_slug else ((results_list[0].username or results_list[0].tenant_id) if results_list else '') %}
+{% set fallback_slug = t_slug if t_slug else ((results_list[0].username or results_list[0].tenant_id) if results_list else '') %}
   <div class="d6-nested-links">
     {% if fallback_slug %}
       <a href="/d2/board/{{ fallback_slug }}/home">D2 • Owner Board ({{ fallback_slug }})</a>
