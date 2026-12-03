@@ -15,7 +15,7 @@
     .top-pinned {
       position: sticky;
       top: 0;
-      z-index: 30;
+      z-index: 40;
       background: #162032;
       border-bottom: 1px solid #334155;
       padding: 10px 16px;
@@ -26,6 +26,17 @@
       align-items: center;
       gap: 12px;
       flex-wrap: wrap;
+    }
+    .ham-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+      padding: 5px 11px;
+      font-size: 1.1rem;
+      line-height: 1;
+      font-weight: 700;
+      cursor: pointer;
     }
     .logout-btn {
       background: #dc2626 !important;
@@ -44,20 +55,35 @@
       gap: 12px;
       flex-wrap: wrap;
     }
-    .workspace-grid {
-      display: grid;
-      grid-template-columns: 240px 1fr;
-      min-height: calc(100vh - 125px);
-    }
-    .left-rail {
+    .ham-drawer {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 260px;
+      z-index: 60;
       background: #0f172a;
-      border-right: 1px solid #1e293b;
-      padding: 14px;
-      display: flex;
+      border-right: 1px solid #38bdf8;
+      padding: 16px;
       flex-direction: column;
       gap: 8px;
+      box-shadow: 4px 0 24px rgba(0, 0, 0, 0.65);
     }
-    .rail-btn {
+    .ham-drawer.open {
+      display: flex;
+    }
+    .ham-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.65);
+    }
+    .ham-backdrop.open {
+      display: block;
+    }
+    .drawer-link {
       display: block;
       padding: 9px 12px;
       border-radius: 8px;
@@ -70,6 +96,7 @@
     }
     .main-pane {
       padding: 16px 20px 64px;
+      max-width: 1100px;
     }
     .vitals-box {
       background: #131c2e;
@@ -97,10 +124,26 @@
   </style>
 </head>
 <body>
+  <div id="d2-ham-backdrop" class="ham-backdrop" onclick="toggleD2Drawer(false)"></div>
+
+  <aside id="d2-ham-drawer" class="ham-drawer" aria-label="Nested D2 Tools">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-size:0.78rem;text-transform:uppercase;color:#38bdf8;font-weight:800;">Nested Tools</span>
+      <button type="button" onclick="toggleD2Drawer(false)" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:3px 8px;cursor:pointer;font-weight:700;">&times;</button>
+    </div>
+    <a class="drawer-link" href="{{ url_for('d6_tenants') }}">Home (Tenant Search)</a>
+    <a class="drawer-link" href="{{ url_for('d6_tenants', q=tenant.short_name or tenant_id, tenant=tenant_id, inline='1') }}">Stripe &amp; Vitals</a>
+    <a class="drawer-link" href="{{ url_for('d2_home') }}">D2 Home</a>
+    <a class="drawer-link" href="{{ url_for('d2_d3_live') }}">D3 Live</a>
+    <a class="drawer-link" href="{{ url_for('d2_d5_live') }}">D5 Live</a>
+    <a class="drawer-link" href="{{ url_for('d2_stormwatcher') }}">Stormwatcher</a>
+    <a class="drawer-link" href="#live-d2-phone" onclick="toggleD2Drawer(false)">Live D2 Phone</a>
+  </aside>
+
   <div class="top-pinned">
     <div class="top-row">
-      <div style="display:flex;align-items:center;gap:12px;">
-        <a href="{{ url_for('d6_tenants') }}" style="color:#38bdf8;font-weight:800;text-decoration:none;">&larr; Home</a>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button type="button" class="ham-btn" aria-label="Open nested D2 tools" onclick="toggleD2Drawer(true)">&#9776;</button>
         <strong>D2 Workspace &bull; {{ tenant.short_name or tenant.company_legal_name or tenant_id }}</strong>
       </div>
       <a class="logout-btn" href="{{ url_for('logout') }}">Log Out</a>
@@ -112,36 +155,25 @@
     </div>
   </div>
 
-  <div class="workspace-grid">
-    <aside class="left-rail">
-      <div style="font-size:0.75rem;text-transform:uppercase;color:#94a3b8;font-weight:700;margin-bottom:4px;">Nested Tools</div>
-      <a class="rail-btn" href="{{ url_for('d6_tenants', q=tenant.short_name or tenant_id, tenant=tenant_id, inline='1') }}">Stripe &amp; Vitals</a>
-      <a class="rail-btn" href="{{ url_for('d2_home') }}">D2 Home</a>
-      <a class="rail-btn" href="{{ url_for('d2_d3_live') }}">D3 Live</a>
-      <a class="rail-btn" href="{{ url_for('d2_d5_live') }}">D5 Live</a>
-      <a class="rail-btn" href="{{ url_for('d2_stormwatcher') }}">Stormwatcher</a>
-      <a class="rail-btn" href="#live-d2-phone">Live D2 Phone</a>
-    </aside>
-
-    <main class="main-pane">
-      <div class="vitals-box">
-        <h2 style="margin:0 0 8px 0;">{{ tenant.company_legal_name or tenant.short_name or tenant_id }}</h2>
-        <div style="color:#cbd5e1;font-size:0.9rem;">
-          City/State: {{ tenant.city or '' }}{% if tenant.city and tenant.state %}, {% endif %}{{ tenant.state or '' }} &bull;
-          Tier: {{ tenant.tier or 'Pre-Release Partner' }} &bull;
-          ZIPs: {{ (tenant.zips or tenant.assigned_zips or []) | join(', ') }}
-        </div>
+  <main class="main-pane">
+    <div class="vitals-box">
+      <h2 style="margin:0 0 8px 0;">{{ tenant.company_legal_name or tenant.short_name or tenant_id }}</h2>
+      <div style="color:#cbd5e1;font-size:0.9rem;">
+        City/State: {{ tenant.city or '' }}{% if tenant.city and tenant.state %}, {% endif %}{{ tenant.state or '' }} &bull;
+        Tier: {{ tenant.tier or 'Pre-Release Partner' }} &bull;
+        ZIPs: {{ (tenant.zips or tenant.assigned_zips or []) | join(', ') }}
       </div>
+    </div>
 
-      <div id="live-d2-phone" class="vitals-box">
-        <h3 style="margin:0 0 6px 0;">Live D2 Phone (Tenant Vitals Handoff)</h3>
-        <div style="color:#cbd5e1;font-size:0.88rem;">
-          Active dispatch context passed for <strong>{{ tenant.short_name or tenant_id }}</strong>
-          ({{ tenant.phone or tenant.dispatch_phone or 'No dispatch phone set' }}).
-        </div>
+    <div id="live-d2-phone" class="vitals-box">
+      <h3 style="margin:0 0 6px 0;">Live D2 Phone (Tenant Vitals Handoff)</h3>
+      {% set phone_val = tenant.phone or tenant.dispatch_phone or tenant.contact_phone or tenant.twilio_number or '' %}
+      <div style="color:#cbd5e1;font-size:0.88rem;">
+        Active dispatch context passed for <strong>{{ tenant.short_name or tenant_id }}</strong>
+        {% if phone_val %}({{ phone_val }}){% else %}(Set via Home &rarr; Edit){% endif %}.
       </div>
-    </main>
-  </div>
+    </div>
+  </main>
 
   <div class="bottom-pinned">
     <div><strong>D2 Usage Scoreboard ({{ tenant_id }}):</strong></div>
@@ -149,5 +181,20 @@
     <div>Appts: {{ tenant.appts_count or 0 }}</div>
     <div>Value Delivered: ${{ tenant.value_delivered or 0 }}</div>
   </div>
+
+  <script>
+    function toggleD2Drawer(open) {
+      const drawer = document.getElementById("d2-ham-drawer");
+      const backdrop = document.getElementById("d2-ham-backdrop");
+      if (!drawer || !backdrop) return;
+      if (open) {
+        drawer.classList.add("open");
+        backdrop.classList.add("open");
+      } else {
+        drawer.classList.remove("open");
+        backdrop.classList.remove("open");
+      }
+    }
+  </script>
 </body>
 </html>
