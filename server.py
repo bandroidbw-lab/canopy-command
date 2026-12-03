@@ -550,7 +550,7 @@ def render_publication_vars(template_text, context):
 @app.route("/", methods=["GET"])
 def root():
     if current_role() == "admin":
-        return redirect(url_for("d6_tenants"))
+        return redirect(url_for("d6_switchboard"))
     if current_role() == "d2" and current_tenant():
         return redirect(url_for("d2_home"))
     return redirect(url_for("login"))
@@ -566,7 +566,7 @@ def login():
         if username == "admin" and password == "admin123":
             session.clear()
             session["role"] = "admin"
-            return redirect(url_for("d6_tenants"))
+            return redirect(url_for("d6_switchboard"))
 
         for tid, t in TENANTS.items():
             if username == t["username"].lower() and password == t["password"]:
@@ -1437,14 +1437,14 @@ def d2_account_board(tenant_id, view="home"):
         if view == "d5-live":
             return redirect(url_for("d2_d5_live"))
         return redirect(url_for("d2_home"))
-    return redirect(url_for("d6_tenants"))
+    return redirect(url_for("d6_switchboard"))
 
 
 @app.route("/d2/admin/<tenant_id>", methods=["GET", "POST"])
 def d2_admin_workspace(tenant_id):
     ensure_demo_and_partner_defaults(TENANTS)
     if tenant_id not in TENANTS:
-        return redirect(url_for("d6_tenants"))
+        return redirect(url_for("d6_switchboard"))
     if session.get("role") != "admin":
         session["role"] = "d2"
     session["tenant_id"] = tenant_id
@@ -1831,216 +1831,7 @@ def d6_broadcaster():
 
 @app.route("/d6/tenants", methods=["GET", "POST"])
 def d6_tenants():
-    ensure_demo_and_partner_defaults(TENANTS)
-    if not require_admin():
-        return redirect(url_for("login"))
-
-    flash_msg = None
-    created_tenant_key = None
-
-    if request.method == "POST":
-        act = request.form.get("action") or "update_tenant"
-        if act == "create_tenant":
-            short_name = (request.form.get("short_name") or "").strip()
-            legal_name = (request.form.get("company_legal_name") or short_name).strip()
-            city_val = (request.form.get("city") or "").strip()
-            state_val = (request.form.get("state") or "").strip().upper()
-            vitals_addr = (request.form.get("vitals_address") or "4962 Stoner Rd, Blanca, CO 81123").strip()
-            zips_raw = (request.form.get("zips") or "81101").strip()
-            zips_list = [z.strip() for z in zips_raw.split(",") if z.strip()] or ["81101"]
-            tier = request.form.get("tier") or "Pilot"
-            raw_user = (request.form.get("username") or short_name.lower().replace(" ", "_") or "new_d2").strip().lower()
-            password = (request.form.get("password") or "d2pass").strip()
-            wg_checked = request.form.get("Member_accounting") == "yes"
-            wg_bal = float(request.form.get("wg_initial_balance") or 0.0)
-
-            base_key = "".join(ch for ch in raw_user if ch.isalnum() or ch == "_") or f"tenant_{len(TENANTS) + 1}"
-            tid = base_key
-            suffix = 2
-            while tid in TENANTS:
-                tid = f"{base_key}_{suffix}"
-                suffix += 1
-
-            TENANTS[tid] = {
-                "tenant_id": f"T-{tid.upper()}",
-                "username": tid,
-                "password": password,
-                "short_name": short_name or tid.title(),
-                "company_legal_name": legal_name or (short_name or tid.title()),
-                "vitals_address": vitals_addr,
-                "city": city_val,
-                "state": state_val,
-                "zips": zips_list,
-                "assigned_zips": list(zips_list),
-                "reserved_zips": list(zips_list),
-                "tier": tier,
-                "as_is_agreed": False,
-                "Member_accounting": wg_checked,
-                "Member_balance": round(wg_bal, 2),
-                "Member_ledger": (
-                    [{"date": datetime.now().strftime("%Y-%m-%d"), "desc": "Initial Member Deposit", "amount": round(wg_bal, 2)}]
-                    if wg_checked and wg_bal > 0
-                    else []
-                ),
-                "emails": [OPS_EMAIL],
-                "phones": ["719-555-0199"],
-                "stripe_card_last4": "4242",
-                "appt_spread_hours": 1.5,
-                "storm_watch_radius_miles": 75.0,
-                "liability_agreed": False,
-                "active_route": {
-                    "started": False,
-                    "zip": zips_list[0],
-                    "requested_count": 4,
-                    "stops": [],
-                    "current_index": 0,
-                    "runner_name": f"{short_name or tid.title()} Runner",
-                    "runner_pin": "5510",
-                    "handoff_log": [],
-                    "driving_to_next_sec": 0,
-                    "total_driving_sec": 0,
-                    "talk_time_sec": 0,
-                    "baseline_talk_sec": 180,
-                    "safety_alarm": None,
-                },
-                "d5_state": {
-                    "current_index": 0,
-                    "appointments": [],
-                    "ad_hoc_cards": [],
-                    "driving_to_next_sec": 0,
-                    "total_driving_sec": 0,
-                    "talk_time_sec": 0,
-                    "baseline_talk_sec": 180,
-                },
-            }
-            save_tenant_to_supabase(tid, TENANTS[tid])
-            created_tenant_key = tid
-            flash_msg = f"Saved tenant {TENANTS[tid]['short_name']}."
-        elif act == "update_tenant":
-            tid = (request.form.get("tenant_key") or "").strip().lower()
-            t_obj = TENANTS.get(tid)
-            if isinstance(t_obj, dict):
-                short_name = (request.form.get("short_name") or "").strip()
-                legal_name = (request.form.get("company_legal_name") or "").strip()
-                email_val = (request.form.get("email") or "").strip()
-                phone_val = (request.form.get("phone") or "").strip()
-                city_val = (request.form.get("city") or "").strip()
-                state_val = (request.form.get("state") or "").strip().upper()
-                vitals_addr = (request.form.get("vitals_address") or "").strip()
-                zips_raw = (request.form.get("zips") or "").strip()
-                zips_list = [z.strip() for z in zips_raw.split(",") if z.strip()]
-                tier = (request.form.get("tier") or t_obj.get("tier") or "Pilot").strip()
-                pw = (request.form.get("password") or "").strip()
-
-                if short_name:
-                    t_obj["short_name"] = short_name
-                if legal_name:
-                    t_obj["company_legal_name"] = legal_name
-                    t_obj["company_name"] = legal_name
-                if email_val:
-                    t_obj["email"] = email_val
-                    t_obj["emails"] = [email_val]
-                if phone_val:
-                    t_obj["phone"] = phone_val
-                    t_obj["phones"] = [phone_val]
-                t_obj["city"] = city_val
-                t_obj["state"] = state_val
-                if vitals_addr:
-                    t_obj["vitals_address"] = vitals_addr
-                if zips_list:
-                    t_obj["zips"] = zips_list
-                    t_obj["assigned_zips"] = list(zips_list)
-                    t_obj["reserved_zips"] = list(zips_list)
-                    if isinstance(t_obj.get("active_route"), dict):
-                        t_obj["active_route"]["zip"] = zips_list[0]
-                t_obj["tier"] = tier
-                if tier == "Pre-Release Partner":
-                    t_obj["is_founding_partner"] = True
-                    t_obj["amount_due"] = 0
-                if pw:
-                    t_obj["password"] = pw
-                save_tenant_to_supabase(tid, t_obj)
-                created_tenant_key = tid
-                flash_msg = f"Updated vitals for {t_obj.get('short_name') or tid}."
-
-    search_q = (request.args.get("q") or "").strip()
-    q_low = search_q.lower()
-    requested_tid = (request.args.get("tenant") or created_tenant_key or "").strip().lower()
-
-    real_tenants = [
-        t for t in (TENANTS.values() if isinstance(TENANTS, dict) else [])
-        if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")
-    ]
-
-    if q_low:
-        matched_tenants = [
-            t for t in real_tenants
-            if q_low in str(t.get("short_name", "")).lower()
-            or q_low in str(t.get("company_legal_name", "")).lower()
-            or q_low in str(t.get("username", "")).lower()
-            or q_low in str(t.get("tenant_id", "")).lower()
-            or q_low in ",".join(str(z) for z in (t.get("zips") or [])).lower()
-        ]
-    else:
-        matched_tenants = []
-
-    active_tenant = None
-    if requested_tid:
-        for k, t in (TENANTS.items() if isinstance(TENANTS, dict) else []):
-            if str(k).lower() == requested_tid or str(t.get("username", "")).lower() == requested_tid or str(t.get("tenant_id", "")).lower() == requested_tid:
-                active_tenant = t
-                break
-    elif len(matched_tenants) == 1:
-        active_tenant = matched_tenants[0]
-
-    open_new_form = bool(created_tenant_key is None and q_low and not matched_tenants)
-
-    sb = {
-        "pilot_count": sum(1 for t in real_tenants if str(t.get("tier", "Pilot")).lower() == "pilot"),
-        "member_count": sum(1 for t in real_tenants if str(t.get("tier", "")).lower() == "member"),
-        "leads_run": 0,
-        "ad_hocs": 0,
-        "appointments_set": 0,
-        "callbacks": 0,
-        "missed_texts": 0,
-        "revenue": 0.0,
-    }
-
-    return render_template(
-        "d6_tenants.html",
-        sb=sb,
-        search_q=search_q,
-        matched_tenants=matched_tenants,
-        active_tenant=active_tenant,
-        show_tenant_extras=bool(active_tenant),
-        open_new_form=open_new_form,
-        flash_msg=flash_msg,
-    )
-
-
-# ---------------------------------------------------------------------------
-# PLAIN-ENGLISH HAZARD & VALIDITY REGISTRY + ZIP INVENTORY ENGINE
-# ---------------------------------------------------------------------------
-
-DEFAULT_HAZARD_FLAGS = [
-    {"id": "HZ-ROOF", "label": "Overhanging Roof / Ridge", "target": "Roof / Structure", "active": True},
-    {"id": "HZ-DEAD", "label": "Deadwood / Hanging Limb", "target": "Structure / Yard", "active": True},
-    {"id": "HZ-LEAN", "label": "Leaning Toward Structure", "target": "Roof / Garage", "active": True},
-    {"id": "HZ-CLEAR", "label": "Power Line / Driveway Clearance", "target": "Access / Utility", "active": True},
-]
-
-DEFAULT_VALIDITY_GATES = {
-    "require_structure": True,
-    "require_canopy_reach": True,
-    "require_address": True,
-    "cooldown_days": 180,
-}
-
-HAZARD_REGISTRY = {
-    "flags": [dict(x) for x in DEFAULT_HAZARD_FLAGS],
-    "gates": dict(DEFAULT_VALIDITY_GATES),
-}
-
+    return redirect(url_for("d6_switchboard"))
 
 def evaluate_zip_territory_inventory(zips_input, quota_per_tenant=40, active_tenants_count=0):
     raw_zips = [z.strip() for z in str(zips_input or "").replace(";", ",").split(",") if z.strip()]
