@@ -2005,99 +2005,165 @@ def d6_global_reports():
     if not require_admin():
         return redirect(url_for("login"))
 
+    if "ensure_demo_and_partner_defaults" in globals() and callable(ensure_demo_and_partner_defaults):
+        ensure_demo_and_partner_defaults(TENANTS)
+
     report_view = (request.args.get("view") or "global").strip().lower()
     if report_view not in ("global", "single_d2", "harvesting"):
         report_view = "global"
     zip_q = (request.args.get("zip") or "").strip()
-    preset = (request.args.get("preset") or "90d").strip().lower()
-    report_scope = "single" if (request.args.get("scope") or "").strip().lower() == "single" else "global"
     search_q = (request.args.get("q") or "").strip()
     requested_tid = (request.args.get("tenant") or "").strip().lower()
-    start_dt = (request.args.get("start_date") or "").strip()
-    end_dt = (request.args.get("end_date") or "").strip()
-
-    today = datetime.now().date()
-    release_floor = "2026-11-01"
-    days_map = {"30d": 30, "60d": 60, "90d": 90}
-    if preset in days_map:
-        start_dt = (today - timedelta(days=days_map[preset])).strftime("%Y-%m-%d")
-        end_dt = today.strftime("%Y-%m-%d")
-    else:
-        if not start_dt or start_dt < release_floor:
-            start_dt = release_floor
-        if not end_dt:
-            end_dt = today.strftime("%Y-%m-%d")
+    selected_month = (request.args.get("month") or "").strip()
 
     raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), dict) else {}
-    real_tenants = [
-        t for t in raw_tenants.values()
-        if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")
-    ]
+    real_tenants = []
+    for k, t in raw_tenants.items():
+        if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock"):
+            item = dict(t)
+            item.setdefault("_key", str(k))
+            item.setdefault("username", str(k))
+            real_tenants.append(item)
 
     q_lower = search_q.lower()
     matched_tenants = []
-    selected_tenant = None
-
     for t in real_tenants:
-        hay = f"{t.get('short_name', '')} {t.get('company_legal_name', '')} {t.get('username', '')} {' '.join(t.get('zips') or [])}".lower()
-        if q_lower and q_lower not in hay:
-            continue
-        if "compute_tenant_usage_totals" in globals():
-            totals, _ = compute_tenant_usage_totals(t, start_date=start_dt or None, end_date=end_dt or None)
-        else:
-            totals = {"leads_run": 0, "ad_hocs": 0, "appointments_set": 0, "callbacks": 0, "missed_texts": 0, "revenue": 0.0}
-        matched_tenants.append({"tenant": t, "totals": totals})
+        hay = " ".join([
+            str(t.get("_key", "")),
+            str(t.get("short_name", "")),
+            str(t.get("company_legal_name", "")),
+            str(t.get("username", "")),
+            str(t.get("tenant_id", "")),
+            " ".join(str(z) for z in (t.get("zips") or [])),
+        ]).lower()
+        if not q_lower or q_lower in hay:
+            matched_tenants.append(t)
 
-    if report_scope == "single":
-        if requested_tid:
-            for row in matched_tenants:
-                t = row["tenant"]
-                if (
-                    str(t.get("username", "")).lower() == requested_tid
-                    or str(t.get("tenant_id", "")).lower() == requested_tid
-                    or str(t.get("short_name", "")).lower() == requested_tid
-                ):
-                    selected_tenant = t
-                    break
-        elif len(matched_tenants) == 1:
-            selected_tenant = matched_tenants[0]["tenant"]
+    selected_tenant = None
+    if requested_tid:
+        for t in real_tenants:
+            if requested_tid in (
+                str(t.get("_key", "")).lower(),
+                str(t.get("username", "")).lower(),
+                str(t.get("tenant_id", "")).lower(),
+                str(t.get("short_name", "")).lower(),
+            ):
+                selected_tenant = t
+                break
+    if not selected_tenant and matched_tenants:
+        selected_tenant = matched_tenants[0]
 
-        if selected_tenant:
-            matched_tenants = [r for r in matched_tenants if r["tenant"] is selected_tenant]
+    # Collect available YYYY-MM keys, always including prior year Dec, current Dec, and next year Dec/Jan
+    now_d = date.now()
+    cur_ym = f"{now_d.year:04d}-{now_d.month:02d}"
+    seed_months = [
+        f"{now_d.year - 1:04d}-12",
+        f"{now_d.year:04d}-11",
+        f"{now_d.year:04d}-12",
+        f"{now_d.year + 1:04d}-01",
+        f"{now_d.year + 1:04d}-12",
+    ]
+    month_keys = set(seed_months)
 
-    agg = {"leads_run": 0, "ad_hocs": 0, "appointments_set": 0, "callbacks": 0, "missed_texts": 0, "revenue": 0.0}
-    if report_scope == "global" or selected_tenant:
-        for row in matched_tenants:
-            for k in agg:
-                agg[k] += row["totals"].get(k, 0)
+    source_tenants = [selected_tenant] if (report_view == "single_d2" and selected_tenant) else (matched_tenants if search_q else real_tenants)
+    for t in source_tenants:
+        for h in (t.get("usage_history") or []):
+            if isinstance(h, dict):
+                raw_m = str(h.get("month") or h.get("period") or h.get("date") or "")[:7]
+                if len(raw_m) == 7 and raw_m[4] == "-":
+                    month_keys.add(raw_m)
 
-    sb = get_pinned_scoreboard() if "get_pinned_scoreboard" in globals() else {
-        "pilot_count": sum(1 for t in real_tenants if str(t.get("tier", "Pilot")).lower() == "pilot"),
-        "member_count": sum(1 for t in real_tenants if str(t.get("tier", "")).lower() == "member"),
-        "leads_run": 0,
-        "ad_hocs": 0,
-        "appointments_set": 0,
-        "callbacks": 0,
-        "missed_texts": 0,
-        "revenue": 0.0,
-    }
+    sorted_months = sorted(month_keys)
+    if not selected_month:
+        dec_cur = f"{now_d.year:04d}-12"
+        selected_month = dec_cur if dec_cur in sorted_months else sorted_months[-1]
+
+    def _num(val, is_float=False):
+        try:
+            if val is None or val == "":
+                return 0.0 if is_float else 0
+            return float(val) if is_float else int(float(val))
+        except Exception:
+            return 0.0 if is_float else 0
+
+    monthly_reports = []
+    for ym in sorted_months:
+        monies_received = 0.0
+        appointments_set = 0
+        total_sold = 0
+        sms_resets = 0
+        sms_first_appt = 0
+        sms_sorry_missed = 0
+        sms_copies_sent = 0
+        leads_cnt = 0
+        adhocs_cnt = 0
+        total_projected = 0.0
+
+        for t in source_tenants:
+            history = t.get("usage_history") or []
+            matched_rows = [
+                h for h in history
+                if isinstance(h, dict) and str(h.get("month") or h.get("period") or h.get("date") or "")[:7] == ym
+            ]
+            if not matched_rows and ym == cur_ym and len(source_tenants) == 1:
+                matched_rows = [t]
+
+            for r in matched_rows:
+                monies_received += _num(r.get("monies_received") if r.get("monies_received") is not None else r.get("revenue"), True)
+                appointments_set += _num(r.get("appointments_set") if r.get("appointments_set") is not None else r.get("appts_set"))
+                total_sold += _num(r.get("total_sold") if r.get("total_sold") is not None else r.get("sold"))
+                sms_resets += _num(r.get("sms_resets") if r.get("sms_resets") is not None else r.get("resets"))
+                sms_first_appt += _num(r.get("sms_first_appointment_set") if r.get("sms_first_appointment_set") is not None else r.get("first_appointment_set"))
+                sms_sorry_missed += _num(r.get("sms_sorry_we_missed_you") if r.get("sms_sorry_we_missed_you") is not None else r.get("missed_texts"))
+                sms_copies_sent += _num(r.get("sms_copies_sent") if r.get("sms_copies_sent") is not None else r.get("copies_sent"))
+                leads_cnt += _num(r.get("leads") if r.get("leads") is not None else r.get("leads_run"))
+                adhocs_cnt += _num(r.get("adhocs") if r.get("adhocs") is not None else r.get("ad_hocs"))
+                total_projected += _num(r.get("total_projected") if r.get("total_projected") is not None else r.get("projected_revenue"), True)
+
+        total_sms = sms_resets + sms_first_appt + sms_sorry_missed
+        total_copies = sms_copies_sent + leads_cnt + adhocs_cnt
+        yr_s, mo_s = ym.split("-")
+        month_names = {
+            "01": "January", "02": "February", "03": "March", "04": "April",
+            "05": "May", "06": "June", "07": "July", "08": "August",
+            "09": "September", "10": "October", "11": "November", "12": "December",
+        }
+        label = f"{month_names.get(mo_s, mo_s)} {yr_s}"
+
+        monthly_reports.append({
+            "ym": ym,
+            "month": label,
+            "total_monies_received": monies_received,
+            "total_appointments_set": appointments_set,
+            "total_sold": total_sold,
+            "total_sms": total_sms,
+            "sms_resets": sms_resets,
+            "sms_first_appointment_set": sms_first_appt,
+            "sms_sorry_we_missed_you": sms_sorry_missed,
+            "total_copies": total_copies,
+            "sms_copies_sent": sms_copies_sent,
+            "leads": leads_cnt,
+            "adhocs": adhocs_cnt,
+            "total_projected": total_projected,
+        })
+
+    active_month_report = next((m for m in monthly_reports if m["ym"] == selected_month), monthly_reports[-1])
 
     return render_template(
         "d6_global_reports.html",
+        scoreboard=globals().get("SCOREBOARD") or {},
         report_view=report_view,
         zip_q=zip_q,
-        sb=sb,
-        scoreboard=sb,
-        preset=preset,
-        report_scope=report_scope,
+        q=search_q,
         search_q=search_q,
         selected_tenant=selected_tenant,
-        start_dt=start_dt,
-        end_dt=end_dt,
-        agg=agg,
         matched_tenants=matched_tenants,
+        monthly_reports=monthly_reports,
+        active_month_report=active_month_report,
+        selected_month=selected_month,
         flash_msg=None,
     )
+
 
 @app.route("/d6/publications", methods=["GET", "POST"])
 def publications_page():

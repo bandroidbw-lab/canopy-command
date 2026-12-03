@@ -1,82 +1,132 @@
 {% extends "d6_base.html" %}
 {% block d6_content %}
   {% set v_mode = report_view if report_view is defined else 'global' %}
-  {% set m_rows = monthly_reports if monthly_reports is defined else [] %}
-  {% set matched_list = matched_tenants if matched_tenants is defined else [] %}
-  {% set sel_t = selected_tenant if selected_tenant is defined else (matched_list[0] if matched_list else None) %}
+  {% set m_list = monthly_reports if monthly_reports is defined else [] %}
+  {% set m_active = active_month_report if active_month_report is defined and active_month_report else (m_list[0] if m_list else {}) %}
+  {% set sel_t = selected_tenant if selected_tenant is defined and selected_tenant else None %}
+  {% set v_phone = (sel_t.phone or sel_t.dispatch_phone or (sel_t.phones[0] if sel_t.phones else '-')) if sel_t else '-' %}
 
   <div style="display:flex;flex-direction:column;gap:12px;">
     {% if v_mode == 'single_d2' %}
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
           <strong style="color:#38bdf8;font-size:1rem;">Single D2 Reports</strong>
           <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;gap:8px;align-items:center;margin:0;">
             <input type="hidden" name="view" value="single_d2" />
-            <input type="text" name="q" value="{{ search_q if search_q is defined else (q if q is defined else '') }}" placeholder="Search D2 tenant..." style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:0.86rem;" />
+            {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
+            <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Search tenant (e.g. bailey)..." style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:0.86rem;" />
             <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:6px 14px;">Search</button>
           </form>
         </div>
-        {% if sel_t %}
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:12px;font-size:0.88rem;color:#f8fafc;">
-            <strong>{{ sel_t.short_name or sel_t.company_legal_name or sel_t.username }}</strong>
-            <span style="color:#94a3b8;margin-left:8px;">ZIPs: {{ (sel_t.zips or []) | join(', ') or '-' }}</span>
-          </div>
-        {% else %}
-          <div style="color:#94a3b8;font-size:0.86rem;">Search a D2 tenant above to view its single D2 report.</div>
-        {% endif %}
+
+        <!-- Vitals -->
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:0.84rem;">
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Vitals • Name</span><strong>{{ (sel_t.short_name or sel_t.company_legal_name or sel_t.username) if sel_t else (search_q or '-') }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Company</span><strong>{{ sel_t.company_legal_name if (sel_t and sel_t.company_legal_name) else '-' }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Phone</span><strong>{{ v_phone }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Tier</span><strong>{{ sel_t.tier if (sel_t and sel_t.tier) else 'Pilot' }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">ZIPs</span><strong>{{ ((sel_t.zips or sel_t.assigned_zips or []) | join(', ')) if sel_t else '-' }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Address</span><strong>{{ (sel_t.vitals_address or sel_t.city) if sel_t else '-' }}</strong></div>
+        </div>
       </div>
 
     {% elif v_mode == 'harvesting' %}
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
           <strong style="color:#38bdf8;font-size:1rem;">Lead Harvesting Reports</strong>
           <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;gap:8px;align-items:center;margin:0;">
             <input type="hidden" name="view" value="harvesting" />
-            <input type="text" name="zip" value="{{ zip_q if zip_q is defined else '' }}" placeholder="Search ZIP code(s)..." style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:0.86rem;" />
+            {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
+            <input type="text" name="zip" value="{{ zip_q or '' }}" placeholder="Search ZIP code(s)..." style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:0.86rem;" />
             <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:6px 14px;">Search ZIP</button>
           </form>
         </div>
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:12px;font-size:0.86rem;color:#cbd5e1;">
-          {% if zip_q is defined and zip_q %}
-            ZIP Filter: <strong>{{ zip_q }}</strong> — Ready for harvested lead values.
-          {% else %}
-            Enter a ZIP code above to inspect lead harvesting for that territory.
-          {% endif %}
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;font-size:0.84rem;color:#cbd5e1;">
+          <strong>Vitals • ZIP Territory:</strong> {{ zip_q or 'All Territories' }}
         </div>
       </div>
 
     {% else %}
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
           <strong style="color:#38bdf8;font-size:1rem;">Global Reports — Monthly</strong>
-          <span style="font-size:0.8rem;color:#94a3b8;">Monthly Rollup</span>
+          <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;gap:8px;align-items:center;margin:0;">
+            {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
+            <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Filter tenant (optional)..." style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 10px;font-size:0.84rem;" />
+            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:5px 12px;">Filter</button>
+          </form>
         </div>
-        <div style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:0.86rem;">
-            <thead>
-              <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
-                <th style="padding:8px 10px;">Month</th>
-                <th style="padding:8px 10px;">Summary</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% if m_rows %}
-                {% for row in m_rows %}
-                  <tr style="border-bottom:1px solid #1e293b;">
-                    <td style="padding:8px 10px;font-weight:700;color:#f8fafc;">{{ row.month or row.label or '-' }}</td>
-                    <td style="padding:8px 10px;color:#cbd5e1;">{{ row.summary or '' }}</td>
-                  </tr>
-                {% endfor %}
-              {% else %}
-                <tr style="border-bottom:1px solid #1e293b;">
-                  <td style="padding:8px 10px;font-weight:700;color:#f8fafc;">December 2026</td>
-                  <td style="padding:8px 10px;color:#cbd5e1;">Monthly report slot ready for metrics.</td>
-                </tr>
-              {% endif %}
-            </tbody>
-          </table>
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;font-size:0.84rem;color:#cbd5e1;">
+          <strong>Vitals • Scope:</strong> {{ (sel_t.short_name or sel_t.company_legal_name or search_q) if (sel_t or search_q) else 'All Active Tenants' }}
+          &bull; <strong>ZIPs:</strong> {{ ((sel_t.zips or sel_t.assigned_zips or []) | join(', ')) if sel_t else 'All' }}
         </div>
       </div>
     {% endif %}
+
+    <!-- Clickable Months (Including December and Prior/Forward Years When Available) -->
+    <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+      <span style="font-size:0.76rem;color:#94a3b8;font-weight:700;margin-right:4px;">Months:</span>
+      {% for m in m_list %}
+        {% set is_cur_m = (m.ym == m_active.ym) %}
+        <a href="{{ url_for('d6_global_reports', view=v_mode, q=search_q, zip=zip_q, month=m.ym) }}"
+           class="btn btn-sm"
+           style="text-decoration:none;font-size:0.78rem;font-weight:700;padding:5px 10px;border-radius:6px;border:1px solid #38bdf8;background:{{ '#0284c7' if is_cur_m else '#0f172a' }};color:#ffffff;">
+          {{ m.month }}
+        </a>
+      {% endfor %}
+    </div>
+
+    <!-- Monthly Report Breakdown for Selected Month -->
+    <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263348;padding-bottom:8px;">
+        <strong style="color:#f8fafc;font-size:1rem;">{{ m_active.month }} Report</strong>
+        <span style="font-size:0.8rem;color:#94a3b8;">{{ m_active.ym }}</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;font-size:0.85rem;">
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+          <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Monies Received</div>
+          <div style="font-weight:800;font-size:1rem;color:#4ade80;">${{ "%.2f"|format(m_active.total_monies_received or 0) }}</div>
+        </div>
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+          <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Appointments Set</div>
+          <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_appointments_set or 0 }}</div>
+        </div>
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+          <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Sold</div>
+          <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_sold or 0 }}</div>
+        </div>
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+          <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Projected</div>
+          <div style="font-weight:800;font-size:1rem;color:#38bdf8;">${{ "%.2f"|format(m_active.total_projected or 0) }}</div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:0.85rem;">
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+            <strong style="color:#38bdf8;">Total SMS</strong>
+            <strong>{{ m_active.total_sms or 0 }}</strong>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
+            <div style="display:flex;justify-content:space-between;"><span>Resets</span><strong>{{ m_active.sms_resets or 0 }}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>First Appointment Set</span><strong>{{ m_active.sms_first_appointment_set or 0 }}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>Sorry We Missed You</span><strong>{{ m_active.sms_sorry_we_missed_you or 0 }}</strong></div>
+          </div>
+        </div>
+
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+            <strong style="color:#38bdf8;">Copies</strong>
+            <strong>{{ m_active.total_copies or 0 }}</strong>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
+            <div style="display:flex;justify-content:space-between;"><span>SMS Copies Sent</span><strong>{{ m_active.sms_copies_sent or 0 }}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>Leads</span><strong>{{ m_active.leads or 0 }}</strong></div>
+            <div style="display:flex;justify-content:space-between;"><span>Adhocs</span><strong>{{ m_active.adhocs or 0 }}</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 {% endblock %}
