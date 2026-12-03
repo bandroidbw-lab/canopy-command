@@ -63,7 +63,7 @@
     <div class="cc-top-center">
       {{ tenant.tier if tenant and tenant.get("tier") in ["Pilot", "Member"] else ("Pilot" if is_pilot else "Member") }}
     </div>
-    <a class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border-color:#475569;" href="{{ url_for('logout') }}">Sign Out</a>
+    <a class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border-color:#475569;" href="{{ url_for('logout') }}" style="background:#ef4444;color:#ffffff;border:1px solid #fca5a5;font-weight:700;padding:6px 12px;border-radius:6px;text-decoration:none;opacity:1;">Sign Out</a>
   </div>
 </div>
 

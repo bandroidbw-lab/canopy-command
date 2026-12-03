@@ -253,8 +253,6 @@
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <a href="/d2/board/{{ t_slug }}" class="btn btn-sm" style="text-decoration:none;">D2 Board</a>
-            <a href="/d2/board/{{ t_slug }}/d3-live" class="btn btn-sm" style="text-decoration:none;">D3 Live</a>
-            <a href="/d2/board/{{ t_slug }}/d5-live" class="btn btn-sm" style="text-decoration:none;">D5 Live</a>
             <button type="button" onclick="window.d6OpenStripeModal()" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;">Stripe Payment</button>
           </div>
         </div>
@@ -323,10 +321,7 @@
         <iframe src="/d2/board/{{ t_slug }}" title="Tenant D2 Board" style="width:100%;min-height:460px;border:1px solid var(--border);border-radius:8px;background:#131c2e;"></iframe>
       </div>
     {% else %}
-      <div style="padding:28px;border:1px dashed var(--border);border-radius:10px;text-align:center;color:var(--muted);">
-        No tenant selected. Use Search or New Tenant above.
-      </div>
-    {% endif %}
+      {% endif %}
   </div>
 
   <div id="d6-stripe-modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.65);z-index:1200;align-items:center;justify-content:center;padding:16px;">
@@ -370,15 +365,6 @@
   </script>
 
 {% set fallback_slug = t_slug if t_slug else ((results_list[0].username or results_list[0].tenant_id) if results_list else '') %}
-  <div class="d6-nested-links">
-    {% if fallback_slug %}
-      <a href="/d2/board/{{ fallback_slug }}/home">D2 • Owner Board ({{ fallback_slug }})</a>
-      <a href="/d2/board/{{ fallback_slug }}/d3-live">D3 • Canvasser Live</a>
-      <a href="/d2/board/{{ fallback_slug }}/d5-live">D5 • Inspector Live</a>
-    {% else %}
-      <span style="font-size:0.8rem;color:#94a3b8;">Select or create a tenant above to launch D2, D3, or D5.</span>
-    {% endif %}
   </div>
-</div>
 
 {% endblock %}

@@ -225,7 +225,7 @@
         <button type="button" id="d6-ham-open" aria-label="Open admin menu" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 11px;font-size:1.15rem;line-height:1;font-weight:700;cursor:pointer;">&#9776;</button>
         <strong>D6 ADMIN SCOREBOARD</strong>
       </div>
-      <a class="btn btn-sm" style="background:#334155;color:#131c2e;border-color:#475569;" href="{{ url_for('logout') }}">Log Out</a>
+      <a class="btn btn-sm" style="background:#334155;color:#131c2e;border-color:#475569;" href="{{ url_for('logout') }}" style="background:#ef4444;color:#ffffff;border:1px solid #fca5a5;font-weight:700;padding:6px 12px;border-radius:6px;text-decoration:none;opacity:1;">Log Out</a>
     </div>
     <div class="sb-grid">
       <div class="sb-item"><div class="sb-label">Pilot Tenants</div><div class="sb-val">{{ sb_view.pilot_count if sb_view.pilot_count is defined else (sb_view.pilot_tenants if sb_view.pilot_tenants is defined else 0) }}</div></div>
