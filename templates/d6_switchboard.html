@@ -148,10 +148,8 @@
   </style>
 
   <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;">
-    <h2 style="margin:0;">Live Dialer{% if mode == 'auto' %} — Auto Dialer{% else %} — Single Call{% endif %}</h2>
     <form method="get" action="{{ url_for('d6_switchboard') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
-    <h2 style="margin:0;">Live Dialer{% if mode == 'auto' %} — Auto Dialer{% else %} — Single Call{% endif %}</h2>
     <form method="get" action="{{ url_for('d6_switchboard') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
       {% if mode == 'auto' %}
         <input type="hidden" name="mode" value="auto" />
