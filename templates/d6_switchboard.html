@@ -151,254 +151,324 @@
     <h2 style="margin:0;">Live Dialer{% if mode == 'auto' %} — Auto Dialer{% else %} — Single Call{% endif %}</h2>
     <form method="get" action="{{ url_for('d6_switchboard') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
       {% if mode == 'auto' %}
-        <input type="hidden" name="mode" value="auto" />
-      {% endif %}
-      {% if t_slug %}
-        <input type="hidden" name="tenant" value="{{ t_slug }}" />
-      {% endif %}
-      <input type="text" name="q" value="{{ q or '' }}" placeholder="Search tenant..." />
-      <button type="submit" class="btn btn-sm">Search</button>
-      <a href="{{ url_for('d6_tenants') }}?new=1" class="btn btn-sm" style="background:#0284c7;color:#131c2e;border-color:#0284c7;text-decoration:none;">New Tenant</a>
-    </form>
-  </div>
-
-  {% if q %}
-    <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:16px;background:#131c2e;">
-      <div style="font-weight:700;margin-bottom:8px;">Matching Tenants for "{{ q }}"</div>
-      {% if results_list %}
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          {% for t in results_list %}
-            {% set item_slug = t.username or t.tenant_id or t.short_name %}
-            <a href="{{ url_for('d6_switchboard', q=q, tenant=item_slug, mode=mode) }}" class="btn btn-sm" style="background:#0f172a;color:#131c2e;text-decoration:none;">
-              {{ t.short_name or t.company_legal_name or item_slug }}
-            </a>
-          {% endfor %}
+    <!-- AUTO DIALER WORKSPACE: Persistent Left Column Queue Links + Callback Lists + Next / Dial / Hang Up -->
+    <div id="auto-dialer-workspace" style="display:grid;grid-template-columns:230px 1fr;gap:14px;align-items:start;">
+      <aside style="background:#0f172a;border:1px solid #38bdf8;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;position:sticky;top:10px;">
+        <div style="font-size:0.74rem;text-transform:uppercase;color:#38bdf8;font-weight:800;letter-spacing:0.04em;">Auto Dialer Queues</div>
+        <a href="#slot-scheduled-callbacks" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;font-size:0.82rem;font-weight:700;">
+          <span>1 &bull; Scheduled</span>
+          <span style="color:#f59e0b;">{{ sched_list|length }}</span>
+        </a>
+        <a href="#slot-usage-callback" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;font-size:0.82rem;font-weight:700;">
+          <span>2 &bull; Usage (20/40)</span>
+          <span style="color:#f59e0b;">{{ usage_queue|length }}</span>
+        </a>
+        <a href="#slot-stalled-pilot-d2" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;font-size:0.82rem;font-weight:700;">
+          <span>3 &bull; Pilot &ge; 7d</span>
+          <span style="color:#f59e0b;">{{ (stalled_pilots|length) if stalled_pilots is defined else 0 }}</span>
+        </a>
+        <a href="#slot-broadcaster-ready" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;font-size:0.82rem;font-weight:700;">
+          <span>4 &bull; Broadcaster</span>
+          <span style="color:#38bdf8;">{{ broadcaster_buffer_count if broadcaster_buffer_count is defined else 0 }}/10</span>
+        </a>
+        <div style="border-top:1px solid #334155;padding-top:8px;margin-top:2px;display:flex;flex-direction:column;gap:6px;">
+          <a href="{{ url_for('d6_switchboard') }}" style="display:block;padding:7px 10px;border-radius:7px;background:#131c2e;color:#bae6fd;border:1px solid #334155;text-decoration:none;font-size:0.8rem;font-weight:700;">&larr; Single Call View</a>
+          <a href="{{ url_for('d6_broadcaster') }}" style="display:block;padding:7px 10px;border-radius:7px;background:#131c2e;color:#7dd3fc;border:1px solid #334155;text-decoration:none;font-size:0.8rem;font-weight:700;">Broadcaster Studio</a>
         </div>
-      {% else %}
-        <div style="color:var(--muted);font-size:0.9rem;">No matching tenant found.</div>
-      {% endif %}
-    </div>
-  {% endif %}
+      </aside>
 
-  {% if mode == 'auto' %}
-    <div id="auto-dialer-workspace">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;font-size:0.84rem;color:var(--muted);">
-        <span>Auto Dialer Queue (Manual Click-to-Dial &bull; 20 of 40 Comped Trigger)</span>
-        <span id="broadcaster-bg-badge" style="font-weight:700;color:#0284c7;">
-          Broadcaster Background Engine: Active (Buffer {{ broadcaster_buffer_count if broadcaster_buffer_count is defined else 0 }}/10)
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <!-- Top Auto Dialer Action Bar: Next / Dial / Hang Up -->
+        {% set first_target = (sched_list[0] if sched_list else (usage_next if usage_next else (stalled_pilots[0] if (stalled_pilots is defined and stalled_pilots) else bcast_next))) %}
+        {% set active_call_name = (active_vitals.name if active_vitals else (first_target.name if (first_target and first_target.name is defined) else (first_target.company if (first_target and first_target.company is defined) else ''))) %}
+        {% set active_call_phone = (active_vitals.phone if active_vitals else (first_target.phone if (first_target and first_target.phone is defined) else '')) %}
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;background:#162032;border:1px solid #38bdf8;">
+          <div>
+            <div style="font-size:0.74rem;text-transform:uppercase;color:#94a3b8;font-weight:700;">Auto Dialer Control</div>
+            <div id="auto-dial-status" style="font-size:0.9rem;font-weight:700;color:#38bdf8;">
+              {% if active_call_name %}Ready: {{ active_call_name }}{% if active_call_phone %} ({{ active_call_phone }}){% endif %}{% else %}Queue ready.{% endif %}
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <button type="button" onclick="window.d6AutoNext && window.d6AutoNext()" class="btn btn-sm" style="background:#0284c7;color:#f8fafc;border:1px solid #38bdf8;font-weight:700;padding:6px 14px;">Next</button>
+            <button type="button" id="btn-auto-dial-main" data-phone="{{ active_call_phone }}" data-name="{{ active_call_name }}" onclick="window.d6AutoDialClick && window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border:1px solid #4ade80;font-weight:700;padding:6px 16px;">Dial</button>
+            <button type="button" onclick="window.d6AutoHangUp && window.d6AutoHangUp()" class="btn btn-sm" style="background:#dc2626;color:#ffffff;border:1px solid #fca5a5;font-weight:700;padding:6px 14px;">Hang Up</button>
+          </div>
+        </div>
+
+        <!-- SLOT 1: Scheduled Contractor Callbacks -->
+        <div id="slot-scheduled-callbacks" class="d6-slot-card {{ 'd6-slot-flashing' if sched_list else '' }}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:0.92rem;">1. Scheduled Contractor Callbacks</strong>
+            <span style="font-size:0.78rem;color:var(--muted);">{{ sched_list|length }} due</span>
+          </div>
+          {% if sched_list %}
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              {% for cb in sched_list %}
+                <div class="d6-auto-queue-row" data-phone="{{ cb.phone }}" data-name="{{ cb.name }}" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #f59e0b;border-radius:8px;background:#131c2e;">
+                  <div>
+                    <strong>{{ cb.name }}</strong>
+                    <span style="font-size:0.84rem;color:var(--muted);">&bull; {{ cb.phone }} &bull; Due: {{ cb.due_at }}</span>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <a href="{{ url_for('d6_switchboard', mode='auto', slot='scheduled', item=cb.id) }}" class="btn btn-sm" style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;">Load Vitals</a>
+                    <button type="button" data-phone="{{ cb.phone }}" data-name="{{ cb.name }}" onclick="window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border-color:#16a34a;">Dial</button>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="d6-empty-line" aria-label="No scheduled callbacks"></div>
+          {% endif %}
+        </div>
+
+        <!-- SLOT 2: Usage-for-Conversion Callback -->
+        <div id="slot-usage-callback" class="d6-slot-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:0.92rem;">2. Usage-for-Conversion Callback (20 / 40 Comped Trigger)</strong>
+            <span style="font-size:0.78rem;color:var(--muted);">{{ usage_queue|length }} eligible</span>
+          </div>
+          {% if usage_next %}
+            <div class="d6-auto-queue-row" data-phone="{{ usage_next.phone }}" data-name="{{ usage_next.name }}" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#131c2e;">
+              <div>
+                <strong>{{ usage_next.name }}</strong>
+                <span style="font-size:0.84rem;color:var(--muted);">
+                  &bull; {{ usage_next.phone }}
+                  &bull; Used: {{ usage_next.leads_used }}/40
+                  &bull; Comped: {{ usage_next.date_comped }}
+                </span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <a href="{{ url_for('d6_switchboard', mode='auto', slot='usage', item=usage_next.id) }}" class="btn btn-sm" style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;">Load Vitals</a>
+                <button type="button" data-phone="{{ usage_next.phone }}" data-name="{{ usage_next.name }}" onclick="window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border-color:#16a34a;">Dial</button>
+              </div>
+            </div>
+          {% else %}
+            <div class="d6-empty-line" aria-label="No usage callbacks"></div>
+          {% endif %}
+        </div>
+
+        <!-- SLOT 2.5: Pilot D2 Signed Up 7+ Days With Zero Usage -->
+        <div id="slot-stalled-pilot-d2" class="d6-slot-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:0.92rem;">3. Pilot D2 &mdash; Signed Up 7+ Days With Zero Usage</strong>
+            <span style="font-size:0.78rem;color:var(--muted);">{{ (stalled_pilots|length) if stalled_pilots is defined else 0 }} queued</span>
+          </div>
+          {% if stalled_pilots is defined and stalled_pilots %}
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              {% for sp in stalled_pilots %}
+                <div class="d6-auto-queue-row" data-phone="{{ sp.phone }}" data-name="{{ sp.company }}" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#131c2e;">
+                  <div>
+                    <strong>{{ sp.company }}</strong>
+                    <span style="font-size:0.84rem;color:var(--muted);">
+                      &bull; {{ sp.phone }} &bull; ZIPs: {{ sp.zips or '-' }} &bull; {{ sp.days_since_signup }}d (0 usage)
+                    </span>
+                  </div>
+                  <button type="button" data-phone="{{ sp.phone }}" data-name="{{ sp.company }}" onclick="window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border-color:#16a34a;">Dial</button>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="d6-empty-line" aria-label="No pilot D2 stalled 7+ days with zero usage"></div>
+          {% endif %}
+        </div>
+
+        <!-- SLOT 3: Broadcast Dialer List Feed -->
+        <div id="slot-broadcaster-ready" class="d6-slot-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <strong style="font-size:0.92rem;">4. Broadcast Dialer List Feed</strong>
+            <span style="font-size:0.78rem;color:var(--muted);">Post-storm shop-bound canopy corridor</span>
+          </div>
+          {% if bcast_next %}
+            <div class="d6-auto-queue-row" data-phone="{{ bcast_next.phone }}" data-name="{{ bcast_next.name }}" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #10b981;border-radius:8px;background:#131c2e;">
+              <div>
+                <a href="{{ url_for('d6_switchboard', mode='auto', slot='broadcaster', item=bcast_next.id) }}" style="font-weight:800;color:#34d399;text-decoration:underline;">
+                  Ready: {{ bcast_next.name }}
+                </a>
+                <span style="font-size:0.84rem;color:#cbd5e1;">
+                  &bull; {{ bcast_next.phone }} &bull; ZIP {{ bcast_next.zip }} &bull; {{ bcast_next.weather_note or 'Shop-bound pressure match' }}
+                </span>
+              </div>
+              <button type="button" data-phone="{{ bcast_next.phone }}" data-name="{{ bcast_next.name }}" onclick="window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border-color:#16a34a;">Dial</button>
+            </div>
+          {% else %}
+            <div class="d6-empty-line" aria-label="No broadcaster ready lead"></div>
+          {% endif %}
+        </div>
+
+        <!-- Active Contractor Vitals -->
+        <div id="auto-vitals-panel" style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#131c2e;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+            <h3 style="margin:0;font-size:1rem;">Contractor Vitals</h3>
+            <span style="font-size:0.8rem;color:#94a3b8;">Auto Dialer Active Target</span>
+          </div>
+          {% if active_vitals %}
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;font-size:0.86rem;">
+              <div><strong>Contractor:</strong> {{ active_vitals.name }}</div>
+              <div><strong>Phone:</strong> {{ active_vitals.phone }}</div>
+              <div><strong>Address:</strong> {{ active_vitals.address or '-' }}</div>
+              <div><strong>ZIPs:</strong> {{ (active_vitals.zips or []) | join(', ') if active_vitals.zips else (active_vitals.zip or '-') }}</div>
+            </div>
+          {% else %}
+            <div style="color:var(--muted);font-size:0.86rem;">Select any callback item or click Next / Dial above.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+  {% else %}
+    <!-- SINGLE CALL (LIVE CALLER HOME): Vitals + Unique D3 Reports Below Search + Pinned Bottom Live Dial Controls -->
+    {% set active_single = sel_tenant if sel_tenant else (results_list[0] if results_list else None) %}
+    {% set s_slug = (active_single.username or active_single.tenant_id or '') if active_single else '' %}
+    {% set s_phone = (active_single.phones[0] if (active_single and active_single.phones) else (active_single.phone if (active_single and active_single.phone) else '')) %}
+    {% set latest_u = (active_single.usage_history[-1] if (active_single and active_single.get('usage_history')) else {}) %}
+
+    <div id="single-call-workspace" style="padding-bottom:68px;display:flex;flex-direction:column;gap:12px;">
+      <!-- Tenant Vitals Card Directly Below Search -->
+      <div style="border:1px solid #334155;border-radius:10px;padding:14px;background:#131c2e;">
+        {% if active_single %}
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid #263348;">
+            <div>
+              <h3 style="margin:0;font-size:1.08rem;">{{ active_single.short_name or active_single.company_legal_name or s_slug }}</h3>
+              <div style="font-size:0.84rem;color:#cbd5e1;margin-top:2px;">
+                Tier: <strong style="color:#38bdf8;">{{ active_single.tier or 'Pilot' }}</strong>
+                {% if s_phone %} &bull; Phone: <strong>{{ s_phone }}</strong>{% endif %}
+                {% if active_single.zips %} &bull; ZIPs: {{ active_single.zips | join(', ') }}{% endif %}
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <a href="{{ url_for('d2_admin_workspace', tenant_id=s_slug) }}" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;font-weight:700;">Open D2 Workspace</a>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px;font-size:0.86rem;">
+            <div><strong>Company:</strong> {{ active_single.company_legal_name or active_single.short_name or '-' }}</div>
+            <div><strong>Address:</strong> {{ active_single.vitals_address or '-' }}</div>
+            <div><strong>Primary Phone:</strong> {{ s_phone or '-' }}</div>
+            <div><strong>Tenant ID:</strong> {{ active_single.tenant_id or s_slug }}</div>
+          </div>
+        {% else %}
+          <div style="padding:18px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:8px;">
+            Search and select a tenant above to load vitals, unique D3 reports, and live dialing controls.
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Unique D3 Reports Card -->
+      <div style="border:1px solid #263348;border-radius:10px;padding:12px 14px;background:#131c2e;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <strong style="color:#38bdf8;font-size:0.94rem;">Unique D3 Reports{% if active_single %} &bull; {{ active_single.short_name or active_single.company_legal_name or s_slug }}{% endif %}</strong>
+          <a href="{{ url_for('d6_global_reports') }}" style="color:#38bdf8;font-size:0.8rem;font-weight:700;text-decoration:none;">Full Reports &rarr;</a>
+        </div>
+        {% if active_single %}
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;font-size:0.84rem;">
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 10px;">
+              <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Leads Run</div>
+              <div style="font-weight:800;font-size:1.05rem;">{{ latest_u.get('leads_run', active_single.get('leads_run', 0)) }}</div>
+            </div>
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 10px;">
+              <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Ad Hocs</div>
+              <div style="font-weight:800;font-size:1.05rem;">{{ latest_u.get('ad_hocs', active_single.get('ad_hocs', 0)) }}</div>
+            </div>
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 10px;">
+              <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Appts Set</div>
+              <div style="font-weight:800;font-size:1.05rem;">{{ latest_u.get('appointments_set', active_single.get('appointments_set', 0)) }}</div>
+            </div>
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 10px;">
+              <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Callbacks</div>
+              <div style="font-weight:800;font-size:1.05rem;">{{ latest_u.get('callbacks', active_single.get('callbacks', 0)) }}</div>
+            </div>
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 10px;">
+              <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Missed Texts</div>
+              <div style="font-weight:800;font-size:1.05rem;">{{ latest_u.get('missed_texts', active_single.get('missed_texts', 0)) }}</div>
+            </div>
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 10px;">
+              <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Territory ZIPs</div>
+              <div style="font-weight:700;font-size:0.86rem;">{{ (active_single.zips or active_single.assigned_zips or []) | join(', ') or '—' }}</div>
+            </div>
+          </div>
+        {% else %}
+          <div style="color:#94a3b8;font-size:0.84rem;">Select a tenant to inspect its unique D3 activity report.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Bottom-Pinned Live Dialing Controls -->
+    <div id="single-call-bottom-bar" style="position:fixed;left:16px;right:16px;bottom:14px;z-index:40;background:#162032;border:1px solid #38bdf8;border-radius:10px;padding:9px 16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 -4px 20px rgba(0,0,0,0.45);">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:0.74rem;text-transform:uppercase;color:#94a3b8;font-weight:800;">Live Dial Controls</span>
+        <span id="single-call-status" style="font-size:0.88rem;font-weight:700;color:#38bdf8;">
+          {% if active_single %}Ready: {{ active_single.short_name or s_slug }}{% if s_phone %} ({{ s_phone }}){% endif %}{% else %}Select a tenant to dial{% endif %}
         </span>
       </div>
-
-      <!-- SLOT 1: Scheduled Contractor Callbacks (Flashing) -->
-      <div id="slot-scheduled-callbacks" class="d6-slot-card {{ 'd6-slot-flashing' if sched_list else '' }}">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-          <strong style="font-size:0.92rem;">1. Scheduled Contractor Callbacks</strong>
-          <span style="font-size:0.78rem;color:var(--muted);">{{ sched_list|length }} due</span>
-        </div>
-        {% if sched_list %}
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            {% for cb in sched_list %}
-              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #f59e0b;border-radius:8px;background:#131c2e;">
-                <div>
-                  <strong>{{ cb.name }}</strong>
-                  <span style="font-size:0.84rem;color:var(--muted);">&bull; {{ cb.phone }} &bull; Due: {{ cb.due_at }}</span>
-                </div>
-                <div style="display:flex;gap:6px;">
-                  <a href="{{ url_for('d6_switchboard', mode='auto', slot='scheduled', item=cb.id) }}" class="btn btn-sm" style="background:#0f172a;color:#131c2e;text-decoration:none;">Load Vitals</a>
-                  <button type="button" data-phone="{{ cb.phone }}" data-name="{{ cb.name }}" onclick="window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#131c2e;border-color:#16a34a;">Dial</button>
-                </div>
-              </div>
-            {% endfor %}
-          </div>
-        {% else %}
-          <div class="d6-empty-line" aria-label="No scheduled callbacks"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <button type="button" id="btn-single-dial" data-phone="{{ s_phone }}" data-tenant="{{ (active_single.short_name or s_slug) if active_single else '' }}" onclick="window.d6PlaceSingleCall && window.d6PlaceSingleCall(this)" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border:1px solid #4ade80;padding:6px 16px;font-weight:700;">Dial</button>
+        <button type="button" onclick="window.d6SingleHold && window.d6SingleHold()" class="btn btn-sm" style="background:#d97706;color:#ffffff;border:1px solid #fbbf24;padding:6px 14px;font-weight:700;">Hold</button>
+        <button type="button" onclick="window.d6SingleMute && window.d6SingleMute()" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;padding:6px 14px;font-weight:700;">Mute</button>
+        {% if active_single %}
+          <a href="{{ url_for('d2_admin_workspace', tenant_id=s_slug) }}" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;padding:6px 14px;font-weight:700;text-decoration:none;">Transfer / D2</a>
         {% endif %}
+        <button type="button" onclick="window.d6SingleHangUp && window.d6SingleHangUp()" class="btn btn-sm" style="background:#dc2626;color:#ffffff;border:1px solid #fca5a5;padding:6px 14px;font-weight:700;">Hang Up</button>
       </div>
-
-      <!-- SLOT 2: Usage-for-Conversion Callback (One non-flashing item at a time at >=20/40 leads used) -->
-      <div id="slot-usage-callback" class="d6-slot-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-          <strong style="font-size:0.92rem;">2. Usage-for-Conversion Callback (20 / 40 Comped Trigger)</strong>
-          <span style="font-size:0.78rem;color:var(--muted);">{{ usage_queue|length }} eligible</span>
-        </div>
-        {% if usage_next %}
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#131c2e;">
-            <div>
-              <strong>{{ usage_next.name }}</strong>
-              <span style="font-size:0.84rem;color:var(--muted);">
-                &bull; {{ usage_next.phone }}
-                &bull; Used: {{ usage_next.leads_used }}/40
-                &bull; Comped: {{ usage_next.date_comped }}
-              </span>
-            </div>
-            <div style="display:flex;gap:6px;">
-              <a href="{{ url_for('d6_switchboard', mode='auto', slot='usage', item=usage_next.id) }}" class="btn btn-sm" style="background:#0f172a;color:#131c2e;text-decoration:none;">Load Vitals</a>
-              <button type="button" data-phone="{{ usage_next.phone }}" data-name="{{ usage_next.name }}" onclick="window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#131c2e;border-color:#16a34a;">Dial</button>
-            </div>
-          </div>
-        {% else %}
-          <div class="d6-empty-line" aria-label="No usage callbacks"></div>
-        {% endif %}
-      </div>
-
-            <!-- SLOT 2.5: Pilot D2 Signed Up 7+ Days With Zero Usage (Between Usage & Broadcaster) -->
-      <div id="slot-stalled-pilot-d2" class="d6-slot-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-          <strong style="font-size:0.92rem;">Pilot D2 — Signed Up 7+ Days With Zero Usage</strong>
-          <span style="font-size:0.78rem;color:var(--muted);">{{ (stalled_pilots|length) if stalled_pilots is defined else 0 }} queued</span>
-        </div>
-        {% if stalled_pilots is defined and stalled_pilots %}
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            {% for sp in stalled_pilots %}
-              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#fefce8;">
-                <div>
-                  <strong>{{ sp.company }}</strong>
-                  <span style="font-size:0.84rem;color:var(--muted);">
-                    &bull; {{ sp.phone }} &bull; ZIPs: {{ sp.zips or '-' }} &bull; {{ sp.days_since_signup }}d (0 usage)
-                  </span>
-                </div>
-                <button type="button" data-phone="{{ sp.phone }}" data-name="{{ sp.company }}" onclick="window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#131c2e;border-color:#16a34a;">Dial</button>
-              </div>
-            {% endfor %}
-          </div>
-        {% else %}
-          <div class="d6-empty-line" aria-label="No pilot D2 stalled 7+ days with zero usage"></div>
-        {% endif %}
-      </div>
-
-      <!-- SLOT 3: Broadcast Dialer List Feed (One ready item at a time) -->
-      <div id="slot-broadcaster-ready" class="d6-slot-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-          <strong style="font-size:0.92rem;">3. Broadcast Dialer List Feed</strong>
-          <span style="font-size:0.78rem;color:var(--muted);">Post-storm shop-bound canopy corridor</span>
-        </div>
-        {% if bcast_next %}
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border:1px solid #10b981;border-radius:8px;background:#ecfdf5;">
-            <div>
-              <a href="{{ url_for('d6_switchboard', mode='auto', slot='broadcaster', item=bcast_next.id) }}" style="font-weight:800;color:#065f46;text-decoration:underline;">
-                Ready: {{ bcast_next.name }}
-              </a>
-              <span style="font-size:0.84rem;color:#047857;">
-                &bull; {{ bcast_next.phone }} &bull; ZIP {{ bcast_next.zip }} &bull; {{ bcast_next.weather_note or 'Shop-bound pressure match' }}
-              </span>
-            </div>
-            <button type="button" data-phone="{{ bcast_next.phone }}" data-name="{{ bcast_next.name }}" onclick="window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#131c2e;border-color:#16a34a;">Dial</button>
-          </div>
-        {% else %}
-          <div class="d6-empty-line" aria-label="No broadcaster ready lead"></div>
-        {% endif %}
-      </div>
-
-      <!-- LOWER VITALS & USAGE / MONTHLY ESTIMATE SECTION -->
-      <div id="auto-vitals-panel" style="border:1px solid var(--border);border-radius:10px;padding:16px;background:#131c2e;margin-top:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-          <h3 style="margin:0;">Contractor Vitals</h3>
-          <span id="auto-dial-status" style="font-size:0.86rem;font-weight:700;color:#0284c7;">Ready for click-to-dial.</span>
-        </div>
-        {% if active_vitals %}
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:0.88rem;padding-bottom:12px;border-bottom:1px solid var(--border);">
-            <div><strong>Contractor:</strong> {{ active_vitals.name }}</div>
-            <div><strong>Phone:</strong> {{ active_vitals.phone }}</div>
-            <div><strong>Address:</strong> {{ active_vitals.address or '-' }}</div>
-            <div><strong>ZIPs:</strong> {{ (active_vitals.zips or []) | join(', ') if active_vitals.zips else (active_vitals.zip or '-') }}</div>
-          </div>
-
-          {% if active_vitals.leads_used and active_vitals.leads_used > 0 %}
-            <div id="auto-usage-estimate" style="margin-top:12px;padding:10px 12px;border-radius:8px;background:#131c2e;border:1px solid var(--border);font-size:0.88rem;">
-              <strong>Usage &amp; Paid Member Monthly Estimate:</strong>
-              <div style="margin-top:4px;">
-                Comped Usage: <strong>{{ active_vitals.leads_used }} / 40 leads</strong>
-                &bull; Reserved ZIPs: <strong>{{ active_vitals.zip_count or 1 }}</strong>
-                &bull; Estimated Monthly Member Cost So Far: <strong>${{ "%.2f"|format(active_vitals.monthly_estimate_usd or 0) }}/mo</strong>
-                {% if active_vitals.total_pilots_monthly_usd is defined and active_vitals.total_pilots_monthly_usd > 0 %}
-                  &bull; Active Pilots Monthly Total Estimate: <strong>${{ "%.2f"|format(active_vitals.total_pilots_monthly_usd) }}/mo</strong>
-                {% endif %}
-              </div>
-            </div>
-          {% endif %}
-        {% else %}
-          <div style="color:var(--muted);font-size:0.9rem;">Click any Scheduled List, Usage List, or Broadcast Dialer List item above to view vitals and dial.</div>
-        {% endif %}
-      </div>
-    </div>
-  {% else %}
-    <div id="single-call-workspace" style="border:1px solid var(--border);border-radius:10px;padding:16px;background:#131c2e;">
-      {% if sel_tenant %}
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--border);">
-          <div>
-            <h3 style="margin:0;">{{ sel_tenant.short_name or sel_tenant.company_legal_name or t_slug }}</h3>
-            <div style="font-size:0.86rem;color:var(--muted);">
-              Tier: {{ sel_tenant.tier or 'Pilot' }}
-              {% if t_phone %} &bull; Phone: <strong>{{ t_phone }}</strong>{% endif %}
-              {% if sel_tenant.zips %} &bull; ZIPs: {{ sel_tenant.zips | join(', ') }}{% endif %}
-            </div>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <button type="button" id="btn-single-dial" data-phone="{{ t_phone }}" data-tenant="{{ sel_tenant.short_name or t_slug }}" onclick="window.d6PlaceSingleCall && window.d6PlaceSingleCall(this)" class="btn btn-sm" style="background:#16a34a;color:#131c2e;border-color:#16a34a;padding:6px 16px;font-weight:700;">
-              Dial
-            </button>
-          </div>
-        </div>
-        <div id="single-call-status" style="font-size:0.88rem;font-weight:600;color:#0284c7;margin-bottom:10px;">Ready for single call.</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:0.88rem;">
-          <div><strong>Company:</strong> {{ sel_tenant.company_legal_name or sel_tenant.short_name or '-' }}</div>
-          <div><strong>Address:</strong> {{ sel_tenant.vitals_address or '-' }}</div>
-          <div><strong>Primary Phone:</strong> {{ t_phone or '-' }}</div>
-          <div><strong>Tenant ID:</strong> {{ sel_tenant.tenant_id or t_slug }}</div>
-        </div>
-      {% else %}
-        <div style="padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:8px;">
-          Search and select a tenant above to load details and place a single call.
-        </div>
-      {% endif %}
     </div>
   {% endif %}
 
   <script>
   (function(){
+    let autoQueueIndex = 0;
+    let isMuted = false;
     window.d6PlaceSingleCall = function(btn){
-      const tenantName = (btn && btn.dataset && btn.dataset.tenant) || "Tenant";
+      const name = (btn && btn.dataset && btn.dataset.tenant) || "Tenant";
       const phone = (btn && btn.dataset && btn.dataset.phone) || "";
-      const statusEl = document.getElementById("single-call-status");
-      if(statusEl){
-        statusEl.textContent = phone
-          ? ("Dialing " + tenantName + " (" + phone + ")...")
-          : ("Dialing " + tenantName + "...");
+      const st = document.getElementById("single-call-status");
+      if(st){
+        st.style.color = "#4ade80";
+        st.textContent = phone ? ("Dialing " + name + " (" + phone + ")...") : ("Dialing " + name + " (no phone set)...");
       }
+    };
+    window.d6SingleHold = function(){
+      const st = document.getElementById("single-call-status");
+      if(st){ st.style.color = "#fbbf24"; st.textContent = "Call placed on Hold."; }
+    };
+    window.d6SingleMute = function(){
+      isMuted = !isMuted;
+      const st = document.getElementById("single-call-status");
+      if(st){ st.style.color = "#38bdf8"; st.textContent = isMuted ? "Microphone Muted." : "Microphone Live."; }
+    };
+    window.d6SingleHangUp = function(){
+      const st = document.getElementById("single-call-status");
+      if(st){ st.style.color = "#f87171"; st.textContent = "Call disconnected."; }
     };
     window.d6AutoDialClick = function(btn){
       const name = (btn && btn.dataset && btn.dataset.name) || "Contractor";
       const phone = (btn && btn.dataset && btn.dataset.phone) || "";
       const statusEl = document.getElementById("auto-dial-status");
       if(statusEl){
-        statusEl.textContent = phone
-          ? ("Dialing " + name + " (" + phone + ")...")
-          : ("Dialing " + name + "...");
+        statusEl.style.color = "#4ade80";
+        statusEl.textContent = phone ? ("Dialing " + name + " (" + phone + ")...") : ("Dialing " + name + "...");
       }
+    };
+    window.d6AutoNext = function(){
+      const rows = Array.from(document.querySelectorAll(".d6-auto-queue-row"));
+      const statusEl = document.getElementById("auto-dial-status");
+      if(!rows.length){
+        if(statusEl){ statusEl.style.color = "#94a3b8"; statusEl.textContent = "No queued callbacks available."; }
+        return;
+      }
+      autoQueueIndex = (autoQueueIndex + 1) % rows.length;
+      const row = rows[autoQueueIndex];
+      const name = row.dataset.name || "Contractor";
+      const phone = row.dataset.phone || "";
+      const mainBtn = document.getElementById("btn-auto-dial-main");
+      if(mainBtn){ mainBtn.dataset.name = name; mainBtn.dataset.phone = phone; }
+      if(statusEl){
+        statusEl.style.color = "#38bdf8";
+        statusEl.textContent = phone ? ("Next up: " + name + " (" + phone + ")") : ("Next up: " + name);
+      }
+    };
+    window.d6AutoHangUp = function(){
+      const statusEl = document.getElementById("auto-dial-status");
+      if(statusEl){ statusEl.style.color = "#f87171"; statusEl.textContent = "Auto dialer call hung up."; }
     };
   })();
   </script>
-
-<div id="d6-autodialer-queues" class="d6-zone-card" style="margin:12px 0;">
-  <div class="d6-zone-title">Auto Dialer Queue Priority (Below Hold Queue)</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
-    <div style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #263348;">
-      <div style="font-size:0.72rem;color:#94a3b8;">1 • CALLBACK FIELD</div>
-      <div style="font-weight:700;color:#f59e0b;font-size:0.95rem;">Scheduled</div>
-    </div>
-    <div style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #263348;">
-      <div style="font-size:0.72rem;color:#94a3b8;">2 • CALLBACK FIELD</div>
-      <div style="font-weight:700;color:#f59e0b;font-size:0.95rem;">Usage</div>
-    </div>
-    <div style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #263348;">
-      <div style="font-size:0.72rem;color:#94a3b8;">3 • PILOT ≥ 7 DAYS</div>
-      <div style="font-weight:700;color:#f59e0b;font-size:0.95rem;">No Usage</div>
-    </div>
-    <div style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid #263348;">
-      <div style="font-size:0.72rem;color:#94a3b8;">4 • PRIME LISTS</div>
-      <div style="font-weight:700;color:#f59e0b;font-size:0.95rem;">Broadcaster</div>
-    </div>
-  </div>
-</div>
-
 {% endblock %}
