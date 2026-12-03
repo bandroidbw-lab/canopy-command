@@ -415,6 +415,19 @@ def current_tenant():
             _tdata.setdefault("is_founding_partner", True)
             _tdata["amount_due"] = 0
 
+    req_tid = (request.args.get("tenant") or "").strip()
+    if req_tid and req_tid in TENANTS:
+        session["active_d2_tenant"] = req_tid
+        if session.get("role") == "admin" or session.get("admin_logged_in"):
+            return TENANTS[req_tid]
+        session["tenant_id"] = req_tid
+        return TENANTS[req_tid]
+
+    if session.get("role") == "admin" or session.get("admin_logged_in"):
+        for cand in (session.get("active_d2_tenant"), session.get("tenant_id"), "baileys"):
+            if cand and cand in TENANTS:
+                return TENANTS[cand]
+
     tid = session.get("tenant_id")
     if tid and tid in TENANTS:
         return TENANTS[tid]
@@ -699,6 +712,12 @@ def d2_home():
         return redirect(url_for("login"))
 
     route = t.setdefault("active_route", {})
+    route.setdefault("runner_name", t.get("short_name") or "Field Runner")
+    route.setdefault("runner_pin", "7394")
+    route.setdefault("current_index", 0)
+    route.setdefault("total_driving_sec", 0)
+    route.setdefault("talk_time_sec", 0)
+    route.setdefault("handoff_log", [])
     completed_count = sum(1 for s in route.get("stops", []) if s.get("completed"))
     total_stops = len(route.get("stops", []))
     if route.get("started"):
@@ -1052,7 +1071,8 @@ def d2_d5_live():
                 idx = min(d5.setdefault("current_index", 0), len(appts) - 1)
                 appts[idx]["outcome"] = "Callback Requested"
                 appts[idx]["callback_note"] = (request.form.get("callback_note") or "Follow up call").strip()
-                t["usage_history"][-1]["callbacks"] += 1
+                if t.get("usage_history"):
+                    t["usage_history"][-1]["callbacks"] = t["usage_history"][-1].get("callbacks", 0) + 1
                 flash_msg = f"Callback set for {appts[idx]['homeowner']}."
         elif act == "reset_appt":
             if appts:
@@ -1060,9 +1080,9 @@ def d2_d5_live():
                 new_time = (request.form.get("new_time") or "02:30 PM").strip()
                 appts[idx]["time"] = new_time
                 appts[idx]["outcome"] = "Rescheduled"
-                flash_msg = f"Appointment reset to {new_time} (spread: {t['appt_spread_hours']} hrs)."
+                flash_msg = f"Appointment reset to {new_time} (spread: {t.get('appt_spread_hours', 2)} hrs)."
         elif act == "add_adhoc":
-            if t["tier"] != "Member":
+            if t.get("tier") != "Member":
                 flash_msg = "Engine search & ad hoc hazard cards are available for paid Members (similar to D3 Pilot lookup)."
             else:
                 addr = (request.form.get("adhoc_address") or "742 San Juan Ave, Alamosa, CO 81101").strip()
