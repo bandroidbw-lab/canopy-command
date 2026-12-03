@@ -116,174 +116,126 @@
   {% set mode = dial_mode if dial_mode is defined else 'single' %}
   {% set results_list = matched_tenants if matched_tenants is defined else [] %}
   {% set sel_tenant = selected_tenant if selected_tenant is defined else None %}
-  {% set t_slug = (sel_tenant.username or sel_tenant.tenant_id or '') if sel_tenant else '' %}
-  {% set t_phone = (sel_tenant.phones[0] if (sel_tenant and sel_tenant.phones) else (sel_tenant.phone if (sel_tenant and sel_tenant.phone) else '')) %}
-  {% set sched_list = scheduled_callbacks if scheduled_callbacks is defined else [] %}
-  {% set usage_next = next_usage_callback if next_usage_callback is defined else None %}
-  {% set usage_queue = usage_callbacks if usage_callbacks is defined else [] %}
-  {% set bcast_next = next_broadcaster_ready if next_broadcaster_ready is defined else None %}
-  {% set active_vitals = auto_vitals if auto_vitals is defined else None %}
+  {% set active_single = sel_tenant if sel_tenant else (results_list[0] if results_list else None) %}
+  {% set s_slug = (active_single.username or active_single.tenant_id or '') if active_single else '' %}
+  {% set s_phone = (active_single.phone if (active_single and active_single.phone) else (active_single.dispatch_phone if (active_single and active_single.dispatch_phone) else (active_single.phones[0] if (active_single and active_single.phones) else ''))) %}
+  {% set latest_u = (active_single.usage_history[-1] if (active_single and active_single.get('usage_history')) else {}) %}
+  {% set creating_new = is_new_tenant if is_new_tenant is defined else False %}
 
-  <style>
-    @keyframes d6RowPulse {
-      0%, 49% { background-color: #fef3c7; border-color: #f59e0b; }
-      50%, 100% { background-color: #fffbeb; border-color: #fbbf24; }
-    }
-    .d6-slot-card {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      background: #131c2e;
-      margin-bottom: 12px;
-    }
-    .d6-slot-flashing {
-      animation: d6RowPulse 1s infinite;
-      border: 2px solid #f59e0b;
-    }
-    .d6-empty-line {
-      border-top: 2px solid #cbd5e1;
-      margin: 10px 0 4px;
-      height: 1px;
-    }
-  </style>
-
-  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;">
-    <form method="get" action="{{ url_for('d6_switchboard') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
-    <form method="get" action="{{ url_for('d6_switchboard') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
+  <!-- Top Search Bar -->
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+    <form method="get" action="{{ url_for('d6_switchboard') }}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0;flex:1;">
       {% if mode == 'auto' %}
         <input type="hidden" name="mode" value="auto" />
       {% endif %}
-      {% if t_slug %}
-        <input type="hidden" name="tenant" value="{{ t_slug }}" />
-      {% endif %}
-      <input type="text" name="q" value="{{ q or '' }}" placeholder="Search tenant..." style="background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:6px 10px;" />
-      <button type="submit" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;font-weight:700;">Search</button>
-      <a href="{{ url_for('d6_switchboard', new='1') }}" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;text-decoration:none;font-weight:700;">New Tenant</a>
+      <input type="text" name="q" value="{{ q or '' }}" placeholder="Search tenant..." style="min-width:220px;flex:1;max-width:380px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:0.86rem;" />
+      <button type="submit" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;font-weight:700;padding:6px 13px;">Search</button>
+      <a href="{{ url_for('d6_switchboard', new='1') }}" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;text-decoration:none;font-weight:700;padding:6px 13px;">New Tenant</a>
     </form>
   </div>
 
-  {% if q %}
-    <div style="border:1px solid #263348;border-radius:10px;padding:10px 12px;margin-bottom:14px;background:#131c2e;">
-      <div style="font-weight:700;margin-bottom:6px;font-size:0.9rem;">Matching Tenants for "{{ q }}"</div>
-      {% if results_list %}
-        <div style="display:flex;flex-wrap:wrap;gap:8px;">
-          {% for t in results_list %}
-            {% set item_slug = t.username or t.tenant_id or t.short_name %}
-            <a href="{{ url_for('d6_switchboard', q=q, tenant=item_slug, mode=mode) }}" class="btn btn-sm" style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;">
-              {{ t.short_name or t.company_legal_name or item_slug }}
-            </a>
-          {% endfor %}
+  {% if mode == 'auto' %}
+    <div id="auto-dialer-workspace" style="display:grid;grid-template-columns:215px 1fr;gap:10px;align-items:start;">
+      <aside style="background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;">
+        <a href="#slot-scheduled-callbacks" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;text-align:left;">1 &bull; Scheduled</a>
+        <a href="#slot-usage-callback" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;text-align:left;">2 &bull; Usage (20/40)</a>
+        <a href="#slot-stalled-pilot-d2" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;text-align:left;">3 &bull; Pilot &ge; 7d</a>
+        <a href="#slot-broadcaster-ready" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;text-decoration:none;text-align:left;">4 &bull; Broadcaster</a>
+      </aside>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;background:#162032;border:1px solid #38bdf8;">
+          <span id="auto-dial-status" style="font-size:0.86rem;font-weight:700;color:#38bdf8;">Queue ready.</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" onclick="window.d6AutoNext && window.d6AutoNext()" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;">Next</button>
+            <button type="button" id="btn-auto-dial-main" data-phone="" data-name="" onclick="window.d6AutoDialClick && window.d6AutoDialClick(this)" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border:1px solid #4ade80;font-weight:700;">Dial</button>
+            <button type="button" onclick="window.d6AutoHangUp && window.d6AutoHangUp()" class="btn btn-sm" style="background:#dc2626;color:#ffffff;border:1px solid #fca5a5;font-weight:700;">Hang Up</button>
+          </div>
         </div>
-      {% else %}
-    <!-- SINGLE-SCREEN HOME: Vitals / New Vitals Body (Edit + Save) -> Dialing Controls -> Unique D3 Reports -> D2 Scoreboard -->
-    {% set creating_new = is_new_tenant if is_new_tenant is defined else False %}
-    {% set active_single = sel_tenant if sel_tenant else (results_list[0] if results_list else None) %}
-    {% set s_slug = (active_single.username or active_single.tenant_id or '') if active_single else '' %}
-    {% set s_phone = (active_single.phone if (active_single and active_single.phone) else (active_single.dispatch_phone if (active_single and active_single.dispatch_phone) else (active_single.phones[0] if (active_single and active_single.phones) else ''))) %}
-    {% set latest_u = (active_single.usage_history[-1] if (active_single and active_single.get('usage_history')) else {}) %}
-
+        <div id="slot-scheduled-callbacks" class="d6-slot-card"><strong style="font-size:0.86rem;">1. Scheduled Callbacks</strong><div class="d6-empty-line"></div></div>
+        <div id="slot-usage-callback" class="d6-slot-card"><strong style="font-size:0.86rem;">2. Usage Callbacks</strong><div class="d6-empty-line"></div></div>
+        <div id="slot-stalled-pilot-d2" class="d6-slot-card"><strong style="font-size:0.86rem;">3. Pilot &ge; 7 Days Zero Usage</strong><div class="d6-empty-line"></div></div>
+        <div id="slot-broadcaster-ready" class="d6-slot-card"><strong style="font-size:0.86rem;">4. Broadcaster Feed</strong><div class="d6-empty-line"></div></div>
+      </div>
+    </div>
+  {% else %}
     <div id="single-call-workspace" style="display:flex;flex-direction:column;gap:8px;">
-
-      <!-- 1. Main Body: Tenant Vitals / New Vitals with Edit & Save -->
+      <!-- Main Body: Vitals / New Vitals with Edit & Save -->
       <div id="tenant-vitals-body" style="background:#131c2e;border:1px solid #38bdf8;border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:8px;">
         {% if creating_new %}
-          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263348;padding-bottom:6px;">
-            <strong style="color:#38bdf8;font-size:0.95rem;">New Tenant Vitals</strong>
-            <a href="{{ url_for('d6_switchboard', q=q, tenant=s_slug) }}" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;text-decoration:none;font-size:0.78rem;">Cancel</a>
-          </div>
-          <form method="POST" action="{{ url_for('d6_switchboard') }}" style="display:grid;grid-template-columns:repeat(4,minmax(130px,1fr));gap:8px;align-items:end;">
-            <label style="font-size:0.7rem;color:#94a3b8;">Company Legal Name
+          <form method="POST" action="{{ url_for('d6_switchboard') }}" style="display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:8px;align-items:end;">
+            <label style="font-size:0.7rem;color:#94a3b8;">Company
               <input type="text" name="company_legal_name" required style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
             </label>
             <label style="font-size:0.7rem;color:#94a3b8;">Short Name
               <input type="text" name="short_name" required style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
             </label>
-            <label style="font-size:0.7rem;color:#94a3b8;">Phone Number
+            <label style="font-size:0.7rem;color:#94a3b8;">Phone
               <input type="text" name="phone" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
             </label>
-            <label style="font-size:0.7rem;color:#94a3b8;">Tier
-              <select name="tier" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;">
-                <option value="Pilot">Pilot</option>
-                <option value="Pre-Release Partner">Pre-Release Partner</option>
-                <option value="Member">Member</option>
-              </select>
-            </label>
-            <label style="font-size:0.7rem;color:#94a3b8;grid-column:span 2;">Street Address
-              <input type="text" name="vitals_address" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
-            </label>
-            <label style="font-size:0.7rem;color:#94a3b8;">Territory ZIPs
+            <label style="font-size:0.7rem;color:#94a3b8;">ZIPs
               <input type="text" name="zips" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
+            </label>
+            <label style="font-size:0.7rem;color:#94a3b8;grid-column:span 3;">Address
+              <input type="text" name="vitals_address" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
             </label>
             <button type="submit" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border:1px solid #4ade80;font-weight:700;padding:6px 14px;">Save</button>
           </form>
         {% elif active_single %}
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #263348;padding-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #263348;padding-bottom:6px;">
             <div>
-              <strong style="font-size:1.02rem;color:#f8fafc;">{{ active_single.company_legal_name or active_single.short_name or s_slug }}</strong>
-              <span style="font-size:0.8rem;color:#38bdf8;font-weight:700;margin-left:8px;">{{ active_single.tier or 'Pre-Release Partner' }}</span>
+              <strong style="font-size:1rem;color:#f8fafc;">{{ active_single.company_legal_name or active_single.short_name or s_slug }}</strong>
+              <span style="font-size:0.78rem;color:#38bdf8;font-weight:700;margin-left:8px;">{{ active_single.tier or 'Pre-Release Partner' }}</span>
             </div>
             <button type="button" id="btn-toggle-vitals-edit" onclick="window.toggleVitalsEditForm && window.toggleVitalsEditForm()" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;font-weight:700;padding:4px 12px;">Edit</button>
           </div>
-
-          <div id="vitals-read-view" style="display:grid;grid-template-columns:repeat(5,minmax(110px,1fr));gap:6px;font-size:0.82rem;">
+          <div id="vitals-read-view" style="display:grid;grid-template-columns:repeat(5,minmax(100px,1fr));gap:6px;font-size:0.82rem;">
             <div style="background:#0f172a;border:1px solid #263348;border-radius:6px;padding:6px 8px;">
-              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;font-weight:700;">Short Name</div>
-              <div style="font-weight:800;color:#f8fafc;">{{ active_single.short_name or s_slug }}</div>
+              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;">Short Name</div>
+              <div style="font-weight:800;">{{ active_single.short_name or s_slug }}</div>
             </div>
             <div style="background:#0f172a;border:1px solid #263348;border-radius:6px;padding:6px 8px;">
-              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;font-weight:700;">Phone</div>
+              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;">Phone</div>
               <div style="font-weight:800;color:#4ade80;">{{ s_phone or '-' }}</div>
             </div>
             <div style="background:#0f172a;border:1px solid #263348;border-radius:6px;padding:6px 8px;">
-              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;font-weight:700;">Territory ZIPs</div>
-              <div style="font-weight:700;color:#f8fafc;">{{ (active_single.zips or active_single.assigned_zips or []) | join(', ') or '-' }}</div>
+              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;">ZIPs</div>
+              <div style="font-weight:700;">{{ (active_single.zips or active_single.assigned_zips or []) | join(', ') or '-' }}</div>
             </div>
             <div style="background:#0f172a;border:1px solid #263348;border-radius:6px;padding:6px 8px;">
-              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;font-weight:700;">Address</div>
+              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;">Address</div>
               <div style="font-weight:700;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ active_single.vitals_address or '-' }}</div>
             </div>
             <div style="background:#0f172a;border:1px solid #263348;border-radius:6px;padding:6px 8px;">
-              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;font-weight:700;">Tenant ID</div>
+              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;">ID</div>
               <div style="font-weight:700;color:#cbd5e1;">{{ active_single.tenant_id or s_slug }}</div>
             </div>
           </div>
-
-          <form id="vitals-edit-form" method="POST" action="{{ url_for('d6_switchboard', q=q, tenant=s_slug, mode=mode) }}" style="display:none;grid-template-columns:repeat(4,minmax(130px,1fr));gap:8px;align-items:end;padding-top:4px;">
+          <form id="vitals-edit-form" method="POST" action="{{ url_for('d6_switchboard', q=q, tenant=s_slug, mode=mode) }}" style="display:none;grid-template-columns:repeat(4,minmax(120px,1fr));gap:8px;align-items:end;padding-top:4px;">
             <input type="hidden" name="tenant_key" value="{{ s_slug }}" />
-            <label style="font-size:0.7rem;color:#94a3b8;">Company Legal Name
+            <label style="font-size:0.7rem;color:#94a3b8;">Company
               <input type="text" name="company_legal_name" value="{{ active_single.company_legal_name or '' }}" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
             </label>
             <label style="font-size:0.7rem;color:#94a3b8;">Short Name
               <input type="text" name="short_name" value="{{ active_single.short_name or '' }}" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
             </label>
-            <label style="font-size:0.7rem;color:#94a3b8;">Phone Number
+            <label style="font-size:0.7rem;color:#94a3b8;">Phone
               <input type="text" name="phone" value="{{ s_phone }}" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
             </label>
-            <label style="font-size:0.7rem;color:#94a3b8;">Tier
-              <select name="tier" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;">
-                <option value="Pilot" {% if active_single.tier == 'Pilot' %}selected{% endif %}>Pilot</option>
-                <option value="Pre-Release Partner" {% if active_single.tier == 'Pre-Release Partner' %}selected{% endif %}>Pre-Release Partner</option>
-                <option value="Member" {% if active_single.tier == 'Member' %}selected{% endif %}>Member</option>
-              </select>
-            </label>
-            <label style="font-size:0.7rem;color:#94a3b8;grid-column:span 2;">Street Address
-              <input type="text" name="vitals_address" value="{{ active_single.vitals_address or '' }}" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
-            </label>
-            <label style="font-size:0.7rem;color:#94a3b8;">Territory ZIPs
+            <label style="font-size:0.7rem;color:#94a3b8;">ZIPs
               <input type="text" name="zips" value="{{ (active_single.zips or active_single.assigned_zips or []) | join(', ') }}" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
+            </label>
+            <label style="font-size:0.7rem;color:#94a3b8;grid-column:span 3;">Address
+              <input type="text" name="vitals_address" value="{{ active_single.vitals_address or '' }}" style="width:100%;background:#0b1120;color:#f8fafc;border:1px solid #475569;border-radius:5px;padding:5px 8px;font-size:0.8rem;margin-top:2px;" />
             </label>
             <button type="submit" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border:1px solid #4ade80;font-weight:700;padding:6px 14px;">Save</button>
           </form>
-        {% else %}
-          <div style="padding:8px;color:#94a3b8;font-size:0.84rem;">—</div>
         {% endif %}
       </div>
 
-      <!-- 2. Dialing / VoIP Controls Directly Beneath Vitals -->
-      <div id="dialing-controls-strip" style="background:#162032;border:1px solid #38bdf8;border-radius:8px;padding:7px 12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+      <!-- VoIP Line Controls -->
+      <div id="voip-line-controls" style="background:#162032;border:1px solid #38bdf8;border-radius:8px;padding:7px 12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
         <span id="single-call-status" style="font-size:0.84rem;font-weight:700;color:#38bdf8;">
-          {% if active_single %}{{ active_single.short_name or s_slug }}{% if s_phone %} &bull; {{ s_phone }}{% endif %}{% else %}—{% endif %}
+          {{ (active_single.short_name or s_slug) if active_single else 'VoIP Line' }}{% if s_phone %} &bull; {{ s_phone }}{% endif %}
         </span>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
           <button type="button" id="btn-single-dial" data-phone="{{ s_phone }}" data-tenant="{{ (active_single.short_name or s_slug) if active_single else '' }}" onclick="window.d6PlaceSingleCall && window.d6PlaceSingleCall(this)" class="btn btn-sm" style="background:#16a34a;color:#ffffff;border:1px solid #4ade80;padding:5px 14px;font-weight:700;">Dial</button>
@@ -293,47 +245,14 @@
         </div>
       </div>
 
-      <!-- 3. Unique D3 Reports Directly Beneath VoIP / Dialing Controls -->
-      <div id="unique-d3-reports-panel" style="background:#131c2e;border:1px solid #263348;border-radius:8px;padding:9px 12px;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-          <strong style="color:#38bdf8;font-size:0.9rem;">Unique D3 Reports{% if active_single %} &bull; {{ active_single.short_name or s_slug }}{% endif %}</strong>
-          <a href="{{ url_for('d6_global_reports') }}" style="color:#38bdf8;font-size:0.78rem;font-weight:700;text-decoration:none;">Full Reports &rarr;</a>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(6,minmax(100px,1fr));gap:6px;font-size:0.82rem;">
-          <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px 8px;">
-            <div style="color:#94a3b8;font-size:0.65rem;text-transform:uppercase;">Leads Run</div>
-            <div style="font-weight:800;font-size:0.95rem;">{{ latest_u.get('leads_run', active_single.get('leads_run', 0)) if active_single else 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px 8px;">
-            <div style="color:#94a3b8;font-size:0.65rem;text-transform:uppercase;">Ad Hocs</div>
-            <div style="font-weight:800;font-size:0.95rem;">{{ latest_u.get('ad_hocs', active_single.get('ad_hocs', 0)) if active_single else 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px 8px;">
-            <div style="color:#94a3b8;font-size:0.65rem;text-transform:uppercase;">Appts Set</div>
-            <div style="font-weight:800;font-size:0.95rem;">{{ latest_u.get('appointments_set', active_single.get('appointments_set', 0)) if active_single else 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px 8px;">
-            <div style="color:#94a3b8;font-size:0.65rem;text-transform:uppercase;">Callbacks</div>
-            <div style="font-weight:800;font-size:0.95rem;">{{ latest_u.get('callbacks', active_single.get('callbacks', 0)) if active_single else 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px 8px;">
-            <div style="color:#94a3b8;font-size:0.65rem;text-transform:uppercase;">Missed Texts</div>
-            <div style="font-weight:800;font-size:0.95rem;">{{ latest_u.get('missed_texts', active_single.get('missed_texts', 0)) if active_single else 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:6px 8px;">
-            <div style="color:#94a3b8;font-size:0.65rem;text-transform:uppercase;">Territory ZIPs</div>
-            <div style="font-weight:700;font-size:0.8rem;">{{ ((active_single.zips or active_single.assigned_zips or []) | join(', ')) if active_single else '-' }}</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4. D2 Scoreboard Across Bottom Right Beneath Unique D3 Reports -->
-      <div id="d2-scoreboard-bottom" style="background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:8px 14px;display:grid;grid-template-columns:repeat(5,minmax(100px,1fr));gap:8px;align-items:center;font-size:0.84rem;">
-        <div><strong style="color:#38bdf8;">D2 Scoreboard{% if s_slug %} ({{ s_slug }}){% endif %}</strong></div>
-        <div>Leads: <strong>{{ latest_u.get('leads_run', active_single.get('leads_run', 0)) if active_single else 0 }}</strong></div>
-        <div>Appts: <strong>{{ latest_u.get('appointments_set', active_single.get('appointments_set', 0)) if active_single else 0 }}</strong></div>
+      <!-- D2 Unique Reports Scoreboard Across Bottom -->
+      <div id="d2-unique-reports-scoreboard" style="background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:8px 14px;display:grid;grid-template-columns:repeat(6,minmax(95px,1fr));gap:8px;align-items:center;font-size:0.82rem;">
+        <div><strong style="color:#38bdf8;">D2 Unique Reports</strong></div>
+        <div>Leads Run: <strong>{{ latest_u.get('leads_run', active_single.get('leads_run', 0)) if active_single else 0 }}</strong></div>
+        <div>Ad Hocs: <strong>{{ latest_u.get('ad_hocs', active_single.get('ad_hocs', 0)) if active_single else 0 }}</strong></div>
+        <div>Appts Set: <strong>{{ latest_u.get('appointments_set', active_single.get('appointments_set', 0)) if active_single else 0 }}</strong></div>
         <div>Callbacks: <strong>{{ latest_u.get('callbacks', active_single.get('callbacks', 0)) if active_single else 0 }}</strong></div>
-        <div>Value Delivered: <strong>${{ active_single.get('value_delivered', 0) if active_single else 0 }}</strong></div>
+        <div>Value: <strong>${{ active_single.get('value_delivered', 0) if active_single else 0 }}</strong></div>
       </div>
     </div>
   {% endif %}
@@ -342,13 +261,21 @@
   (function(){
     let autoQueueIndex = 0;
     let isMuted = false;
+    window.toggleVitalsEditForm = function(){
+      const form = document.getElementById("vitals-edit-form");
+      const btn = document.getElementById("btn-toggle-vitals-edit");
+      if(!form) return;
+      const opening = form.style.display === "none" || !form.style.display;
+      form.style.display = opening ? "grid" : "none";
+      if(btn) btn.textContent = opening ? "Close Edit" : "Edit";
+    };
     window.d6PlaceSingleCall = function(btn){
       const name = (btn && btn.dataset && btn.dataset.tenant) || "Tenant";
       const phone = (btn && btn.dataset && btn.dataset.phone) || "";
       const st = document.getElementById("single-call-status");
       if(st){
         st.style.color = "#4ade80";
-        st.textContent = phone ? ("Dialing " + name + " (" + phone + ")...") : ("Dialing " + name + " (no phone set)...");
+        st.textContent = phone ? ("Dialing " + name + " (" + phone + ")...") : ("Dialing " + name + "...");
       }
     };
     window.d6SingleHold = function(){
@@ -397,5 +324,4 @@
     };
   })();
   </script>
-  {% endif %}
 {% endblock %}
