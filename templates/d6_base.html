@@ -226,7 +226,7 @@
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
       <div style="display:flex;align-items:center;gap:10px;">
         <button type="button" id="d6-ham-open" aria-label="Open admin menu" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 11px;font-size:1.15rem;line-height:1;font-weight:700;cursor:pointer;">&#9776;</button>
-        <strong>Home</strong>
+        <strong>{% if page_title is defined and page_title %}{{ page_title }}{% else %}Home{% endif %}</strong>
       </div>
       <a href="{{ url_for('logout') }}" style="background:#dc2626 !important;color:#ffffff !important;border:1px solid #fca5a5 !important;font-weight:700 !important;padding:6px 12px !important;border-radius:6px !important;text-decoration:none !important;opacity:1 !important;">Log Out</a>
     </div>
