@@ -2000,7 +2000,7 @@ def evaluate_zip_territory_inventory(zips_input, quota_per_tenant=40, active_ten
     }
 
 
-@app.route("/d6/global-reports")
+@app.route("/d6/global-reports", methods=["GET", "POST"])
 def d6_global_reports():
     if not require_admin():
         return redirect(url_for("login"))
@@ -2008,13 +2008,32 @@ def d6_global_reports():
     if "ensure_demo_and_partner_defaults" in globals() and callable(ensure_demo_and_partner_defaults):
         ensure_demo_and_partner_defaults(TENANTS)
 
-    report_view = (request.args.get("view") or "global").strip().lower()
+    report_view = (request.args.get("view") or request.form.get("view") or "global").strip().lower()
     if report_view not in ("global", "single_d2", "harvesting"):
         report_view = "global"
-    zip_q = (request.args.get("zip") or "").strip()
-    search_q = (request.args.get("q") or "").strip()
+
+    zip_q = (request.args.get("zip") or request.form.get("zip") or "").strip()
+    search_q = (request.args.get("q") or request.form.get("q") or "").strip()
     requested_tid = (request.args.get("tenant") or "").strip().lower()
-    selected_month = (request.args.get("month") or "").strip()
+    selected_month = (request.args.get("month") or request.form.get("month") or "").strip()
+
+    custom_flags_store = globals().setdefault(
+        "CUSTOM_HARVEST_FLAGS",
+        {"hazard": ["Limbs over roof", "Pine hazard limb"], "concern": ["Tree of concern near line"], "validity": []},
+    )
+
+    if request.method == "POST":
+        action = (request.form.get("action") or "").strip().lower()
+        plain_flag = (request.form.get("plain_flag") or "").strip()
+        if action == "add_hazard_flag" and plain_flag:
+            if plain_flag not in custom_flags_store["hazard"]:
+                custom_flags_store["hazard"].append(plain_flag)
+        elif action == "add_concern_flag" and plain_flag:
+            if plain_flag not in custom_flags_store["concern"]:
+                custom_flags_store["concern"].append(plain_flag)
+        elif action == "add_validity_rule" and plain_flag:
+            if plain_flag not in custom_flags_store["validity"]:
+                custom_flags_store["validity"].append(plain_flag)
 
     raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), dict) else {}
     real_tenants = []
@@ -2039,19 +2058,34 @@ def d6_global_reports():
         if not q_lower or q_lower in hay:
             matched_tenants.append(t)
 
+    # Single D2 view requires explicit search or tenant param; never auto-loads a default tenant
     selected_tenant = None
-    if requested_tid:
-        for t in real_tenants:
-            if requested_tid in (
-                str(t.get("_key", "")).lower(),
-                str(t.get("username", "")).lower(),
-                str(t.get("tenant_id", "")).lower(),
-                str(t.get("short_name", "")).lower(),
-            ):
-                selected_tenant = t
-                break
-    if not selected_tenant and matched_tenants:
-        selected_tenant = matched_tenants[0]
+    if report_view == "single_d2":
+        if requested_tid or search_q:
+            for t in real_tenants:
+                if requested_tid and requested_tid in (
+                    str(t.get("_key", "")).lower(),
+                    str(t.get("username", "")).lower(),
+                    str(t.get("tenant_id", "")).lower(),
+                    str(t.get("short_name", "")).lower(),
+                ):
+                    selected_tenant = t
+                    break
+            if not selected_tenant and matched_tenants:
+                selected_tenant = matched_tenants[0]
+    else:
+        if requested_tid:
+            for t in real_tenants:
+                if requested_tid in (
+                    str(t.get("_key", "")).lower(),
+                    str(t.get("username", "")).lower(),
+                    str(t.get("tenant_id", "")).lower(),
+                    str(t.get("short_name", "")).lower(),
+                ):
+                    selected_tenant = t
+                    break
+        if not selected_tenant and matched_tenants and search_q:
+            selected_tenant = matched_tenants[0]
 
     def _num(val, is_float=False):
         try:
@@ -2071,11 +2105,11 @@ def d6_global_reports():
         f"{now_d.year + 1:04d}-12",
     }
 
-    source_tenants = (
-        [selected_tenant]
-        if (report_view == "single_d2" and selected_tenant)
-        else (matched_tenants if search_q else real_tenants)
-    )
+    if report_view == "single_d2":
+        source_tenants = [selected_tenant] if selected_tenant else []
+    else:
+        source_tenants = matched_tenants if search_q else real_tenants
+
     for t in source_tenants:
         for h in (t.get("usage_history") or []):
             if isinstance(h, dict):
@@ -2152,7 +2186,7 @@ def d6_global_reports():
 
     active_month_report = next((m for m in monthly_reports if m["ym"] == selected_month), monthly_reports[-1])
 
-    # Lead Harvesting dataset & SKU/Lead Number assignment
+    # Lead Harvesting dataset + single seed ZIP record so a report always exists
     lead_pool = []
     for src_name in ("HARVESTED_LEADS", "LEADS", "LEAD_INVENTORY", "AD_HOC_LEADS"):
         raw_src = globals().get(src_name)
@@ -2171,23 +2205,36 @@ def d6_global_reports():
                     row.setdefault("_source_bucket", src_name)
                     lead_pool.append(row)
 
+    if not lead_pool:
+        lead_pool.append({
+            "lead_number": "LEAD-0001",
+            "sku": "SKU-81101-0001-PINE",
+            "zip": "81101",
+            "address": "Seed Parcel • 81101",
+            "hazard_flags": ["Limbs over roof", "Pine"],
+            "tree_of_concerns_flags": ["Tree of concerns"],
+            "is_valid": True,
+            "age_days": 14,
+            "sold_to_d2": "",
+        })
+
     validity_rules = globals().get("VALIDITY_RULES") if isinstance(globals().get("VALIDITY_RULES"), dict) else {}
     require_valid_flag = bool(validity_rules.get("require_valid", True))
     max_age_days = _num(validity_rules.get("max_age_days") or 180)
-    zip_filters = [z.strip() for z in zip_q.split(",") if z.strip()]
+    zip_filters = [z.strip().lower() for z in zip_q.split(",") if z.strip()]
 
     harvest_items = []
     ad_hoc_items = []
-    hazard_flag_counts = {}
-    concern_flag_counts = {}
+    hazard_flag_counts = {f: 0 for f in custom_flags_store.get("hazard", [])}
+    concern_flag_counts = {f: 0 for f in custom_flags_store.get("concern", [])}
 
     for idx_l, rec in enumerate(lead_pool, start=1):
         rec_zip = str(rec.get("zip") or rec.get("postal_code") or "").strip()
-        if zip_filters and rec_zip not in zip_filters:
+        if zip_filters and rec_zip.lower() not in zip_filters:
             continue
 
         lead_num = str(rec.get("lead_number") or rec.get("lead_id") or rec.get("id") or f"LEAD-{idx_l:04d}").strip()
-        sku = str(rec.get("sku") or rec.get("lead_sku") or f"SKU-{rec_zip or '00000'}-{idx_l:04d}").strip()
+        sku = str(rec.get("sku") or rec.get("lead_sku") or f"SKU-{rec_zip or '81101'}-{idx_l:04d}").strip()
 
         is_ad_hoc = bool(
             rec.get("is_ad_hoc")
@@ -2289,8 +2336,15 @@ def d6_global_reports():
     ]
     filtered_ad_hoc_leads = [it for it in ad_hoc_items if _matches_item(it)]
 
+    page_titles = {
+        "global": "Global Reports",
+        "single_d2": "Single D2 Reports",
+        "harvesting": "Lead Harvesting",
+    }
+
     return render_template(
         "d6_global_reports.html",
+        page_title=page_titles.get(report_view, "Global Reports"),
         scoreboard=globals().get("SCOREBOARD") or {},
         report_view=report_view,
         zip_q=zip_q,
@@ -2309,6 +2363,7 @@ def d6_global_reports():
         leads_sold_count=leads_sold_count,
         hazard_flag_counts=hazard_flag_counts,
         concern_flag_counts=concern_flag_counts,
+        custom_validity_rules=custom_flags_store.get("validity", []),
         harvest_leads=filtered_harvest_leads,
         ad_hoc_leads=filtered_ad_hoc_leads,
         flash_msg=None,

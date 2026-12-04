@@ -8,24 +8,89 @@
 
   <div style="display:flex;flex-direction:column;gap:12px;">
     {% if v_mode == 'single_d2' %}
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
-          <strong style="color:#38bdf8;font-size:1rem;">Single D2 Reports</strong>
-          <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;gap:8px;align-items:center;margin:0;">
-            <input type="hidden" name="view" value="single_d2" />
-            {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
-            <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Search tenant (e.g. bailey)..." style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:0.86rem;" />
-            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:6px 14px;">Search</button>
-          </form>
+      <!-- Single D2: Months directly below scoreboard/hold queue, search bar to pick D2, no auto-loaded D2 -->
+      <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <span style="font-size:0.76rem;color:#94a3b8;font-weight:700;margin-right:4px;">Months:</span>
+        {% for m in m_list %}
+          {% set is_cur_m = (m.ym == m_active.ym) %}
+          <a href="{{ url_for('d6_global_reports', view='single_d2', q=search_q, month=m.ym) }}"
+             class="btn btn-sm"
+             style="text-decoration:none;font-size:0.78rem;font-weight:700;padding:5px 10px;border-radius:6px;border:1px solid #38bdf8;background:{{ '#0284c7' if is_cur_m else '#0f172a' }};color:#ffffff;">
+            {{ m.month }}
+          </a>
+        {% endfor %}
+      </div>
+
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <strong style="color:#38bdf8;font-size:0.95rem;">Select D2 Tenant</strong>
+        <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;gap:8px;align-items:center;margin:0;">
+          <input type="hidden" name="view" value="single_d2" />
+          {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
+          <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Search D2 tenant..." style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:0.86rem;" />
+          <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:6px 14px;">Search</button>
+        </form>
+      </div>
+
+      {% if sel_t %}
+        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:0.84rem;">
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Vitals • Name</span><strong>{{ sel_t.short_name or sel_t.company_legal_name or sel_t.username }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Company</span><strong>{{ sel_t.company_legal_name or '-' }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Phone</span><strong>{{ v_phone }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Tier</span><strong>{{ sel_t.tier or 'Pilot' }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">ZIPs</span><strong>{{ (sel_t.zips or sel_t.assigned_zips or []) | join(', ') or '-' }}</strong></div>
+          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Address</span><strong>{{ sel_t.vitals_address or sel_t.city or '-' }}</strong></div>
+        </div>
+      {% endif %}
+
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263348;padding-bottom:8px;">
+          <strong style="color:#f8fafc;font-size:1rem;">{{ m_active.month }} Report</strong>
+          <span style="font-size:0.8rem;color:#94a3b8;">{{ m_active.ym }}</span>
         </div>
 
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:0.84rem;">
-          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Vitals • Name</span><strong>{{ (sel_t.short_name or sel_t.company_legal_name or sel_t.username) if sel_t else (search_q or '-') }}</strong></div>
-          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Company</span><strong>{{ sel_t.company_legal_name if (sel_t and sel_t.company_legal_name) else '-' }}</strong></div>
-          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Phone</span><strong>{{ v_phone }}</strong></div>
-          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Tier</span><strong>{{ sel_t.tier if (sel_t and sel_t.tier) else 'Pilot' }}</strong></div>
-          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">ZIPs</span><strong>{{ ((sel_t.zips or sel_t.assigned_zips or []) | join(', ')) if sel_t else '-' }}</strong></div>
-          <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Address</span><strong>{{ (sel_t.vitals_address or sel_t.city) if sel_t else '-' }}</strong></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;font-size:0.85rem;">
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Monies Received</div>
+            <div style="font-weight:800;font-size:1rem;color:#4ade80;">${{ "%.2f"|format(m_active.total_monies_received or 0) }}</div>
+          </div>
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Appointments Set</div>
+            <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_appointments_set or 0 }}</div>
+          </div>
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Sold</div>
+            <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_sold or 0 }}</div>
+          </div>
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Projected</div>
+            <div style="font-weight:800;font-size:1rem;color:#38bdf8;">${{ "%.2f"|format(m_active.total_projected or 0) }}</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:0.85rem;">
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <strong style="color:#38bdf8;">Total SMS</strong>
+              <strong>{{ m_active.total_sms or 0 }}</strong>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
+              <div style="display:flex;justify-content:space-between;"><span>Resets</span><strong>{{ m_active.sms_resets or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>First Appointment Set</span><strong>{{ m_active.sms_first_appointment_set or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>Sorry We Missed You</span><strong>{{ m_active.sms_sorry_we_missed_you or 0 }}</strong></div>
+            </div>
+          </div>
+
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <strong style="color:#38bdf8;">Copies</strong>
+              <strong>{{ m_active.total_copies or 0 }}</strong>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
+              <div style="display:flex;justify-content:space-between;"><span>SMS Copies Sent</span><strong>{{ m_active.sms_copies_sent or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>Leads</span><strong>{{ m_active.leads or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>Adhocs</span><strong>{{ m_active.adhocs or 0 }}</strong></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -36,31 +101,29 @@
       {% set ah_list = ad_hoc_leads if ad_hoc_leads is defined else [] %}
       {% set h_flags = hazard_flag_counts if hazard_flag_counts is defined else {} %}
       {% set c_flags = concern_flag_counts if concern_flag_counts is defined else {} %}
+      {% set v_rules = custom_validity_rules if custom_validity_rules is defined else [] %}
 
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:12px;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
-          <strong style="color:#38bdf8;font-size:1rem;">Lead Harvesting Reports</strong>
-          <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
-            <input type="hidden" name="view" value="harvesting" />
-            {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
-            <input type="text" name="zip" value="{{ zip_q or '' }}" placeholder="ZIP code(s)..." style="width:140px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 9px;font-size:0.84rem;" />
-            <input type="text" name="item_q" value="{{ item_search_q or '' }}" placeholder="Search SKU, Lead #, or sold..." style="min-width:210px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 9px;font-size:0.84rem;" />
-            <select name="validity" style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 9px;font-size:0.84rem;">
-              <option value="all" {% if v_filt == 'all' %}selected{% endif %}>Validity: All</option>
-              <option value="valid" {% if v_filt == 'valid' %}selected{% endif %}>Validity: Verified</option>
-              <option value="invalid" {% if v_filt == 'invalid' %}selected{% endif %}>Validity: Flagged/Invalid</option>
-            </select>
-            <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;color:#f8fafc;cursor:pointer;">
-              <input type="radio" name="lead_mode" value="total" {% if l_mode == 'total' %}checked{% endif %} />
-              Leads Total ({{ leads_total_count if leads_total_count is defined else 0 }})
-            </label>
-            <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;color:#f8fafc;cursor:pointer;">
-              <input type="radio" name="lead_mode" value="left_to_sell" {% if l_mode == 'left_to_sell' %}checked{% endif %} />
-              Leads Left to Sell ({{ leads_left_to_sell_count if leads_left_to_sell_count is defined else 0 }})
-            </label>
-            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:5px 14px;">Apply</button>
-          </form>
-        </div>
+      <!-- Box 1: ZIP search, SKU/Lead #/sold/flag search, validity filter, radio buttons -->
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
+        <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
+          <input type="hidden" name="view" value="harvesting" />
+          <input type="text" name="zip" value="{{ zip_q or '' }}" placeholder="ZIP code (e.g. 81101)..." style="width:155px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 9px;font-size:0.84rem;" />
+          <input type="text" name="item_q" value="{{ item_search_q or '' }}" placeholder="Search SKU, Lead #, sold, or pine..." style="min-width:225px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 9px;font-size:0.84rem;" />
+          <select name="validity" style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 9px;font-size:0.84rem;">
+            <option value="all" {% if v_filt == 'all' %}selected{% endif %}>Validity: All</option>
+            <option value="valid" {% if v_filt == 'valid' %}selected{% endif %}>Validity: Verified</option>
+            <option value="invalid" {% if v_filt == 'invalid' %}selected{% endif %}>Validity: Flagged/Invalid</option>
+          </select>
+          <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;color:#f8fafc;cursor:pointer;">
+            <input type="radio" name="lead_mode" value="total" {% if l_mode == 'total' %}checked{% endif %} />
+            Leads Total ({{ leads_total_count if leads_total_count is defined else 0 }})
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;color:#f8fafc;cursor:pointer;">
+            <input type="radio" name="lead_mode" value="left_to_sell" {% if l_mode == 'left_to_sell' %}checked{% endif %} />
+            Leads Left to Sell ({{ leads_left_to_sell_count if leads_left_to_sell_count is defined else 0 }})
+          </label>
+          <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:5px 14px;">Search</button>
+        </form>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:0.84rem;">
           <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:8px 10px;">
@@ -80,33 +143,100 @@
             <div style="font-weight:800;font-size:1rem;">{{ ah_list|length }}</div>
           </div>
         </div>
+      </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:0.84rem;">
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
-            <strong style="color:#f59e0b;display:block;margin-bottom:6px;">Hazard Tree Flags</strong>
-            {% if h_flags %}
-              {% for fname, fcnt in h_flags.items() %}
-                <div style="display:flex;justify-content:space-between;font-size:0.82rem;padding:2px 0;"><span>{{ fname }}</span><strong>{{ fcnt }}</strong></div>
-              {% endfor %}
-            {% else %}
-              <div style="font-size:0.82rem;color:#cbd5e1;">No hazard tree flags: <strong>0</strong></div>
-            {% endif %}
-          </div>
-
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
-            <strong style="color:#38bdf8;display:block;margin-bottom:6px;">Tree of Concerns Flags</strong>
-            {% if c_flags %}
-              {% for cname, ccnt in c_flags.items() %}
-                <div style="display:flex;justify-content:space-between;font-size:0.82rem;padding:2px 0;"><span>{{ cname }}</span><strong>{{ ccnt }}</strong></div>
-              {% endfor %}
-            {% else %}
-              <div style="font-size:0.82rem;color:#cbd5e1;">No tree of concerns flags: <strong>0</strong></div>
-            {% endif %}
-          </div>
+      <!-- Box 2: Hazard Tree Flags, Tree of Concerns Flags, & Validity Filters + Plain-English Flag Inputs -->
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:0.84rem;">
+        <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+          <strong style="color:#f59e0b;">Hazard Tree Flags</strong>
+          {% if h_flags %}
+            {% for fname, fcnt in h_flags.items() %}
+              <div style="display:flex;justify-content:space-between;font-size:0.82rem;padding:2px 0;"><span>{{ fname }}</span><strong>{{ fcnt }}</strong></div>
+            {% endfor %}
+          {% else %}
+            <div style="font-size:0.82rem;color:#cbd5e1;">0</div>
+          {% endif %}
+          <form method="post" action="{{ url_for('d6_global_reports', view='harvesting', zip=zip_q, item_q=item_search_q, validity=v_filt, lead_mode=l_mode) }}" style="display:flex;gap:6px;margin-top:auto;">
+            <input type="hidden" name="action" value="add_hazard_flag" />
+            <input type="text" name="plain_flag" placeholder="Plain-English hazard flag..." style="flex:1;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:0.8rem;" />
+            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:none;font-weight:700;padding:4px 10px;">Add</button>
+          </form>
         </div>
 
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
-          <strong style="color:#f8fafc;font-size:0.9rem;display:block;margin-bottom:6px;">Harvested Leads ({{ h_list|length }})</strong>
+        <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+          <strong style="color:#38bdf8;">Tree of Concerns Flags</strong>
+          {% if c_flags %}
+            {% for cname, ccnt in c_flags.items() %}
+              <div style="display:flex;justify-content:space-between;font-size:0.82rem;padding:2px 0;"><span>{{ cname }}</span><strong>{{ ccnt }}</strong></div>
+            {% endfor %}
+          {% else %}
+            <div style="font-size:0.82rem;color:#cbd5e1;">0</div>
+          {% endif %}
+          <form method="post" action="{{ url_for('d6_global_reports', view='harvesting', zip=zip_q, item_q=item_search_q, validity=v_filt, lead_mode=l_mode) }}" style="display:flex;gap:6px;margin-top:auto;">
+            <input type="hidden" name="action" value="add_concern_flag" />
+            <input type="text" name="plain_flag" placeholder="Plain-English concern flag..." style="flex:1;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:0.8rem;" />
+            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:none;font-weight:700;padding:4px 10px;">Add</button>
+          </form>
+        </div>
+
+        <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
+          <strong style="color:#4ade80;">Validity Rules</strong>
+          {% if v_rules %}
+            {% for r_txt in v_rules %}
+              <div style="font-size:0.82rem;color:#cbd5e1;">{{ r_txt }}</div>
+            {% endfor %}
+          {% else %}
+            <div style="font-size:0.82rem;color:#cbd5e1;">0 custom rules</div>
+          {% endif %}
+          <form method="post" action="{{ url_for('d6_global_reports', view='harvesting', zip=zip_q, item_q=item_search_q, validity=v_filt, lead_mode=l_mode) }}" style="display:flex;gap:6px;margin-top:auto;">
+            <input type="hidden" name="action" value="add_validity_rule" />
+            <input type="text" name="plain_flag" placeholder="Plain-English validity rule..." style="flex:1;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:0.8rem;" />
+            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:none;font-weight:700;padding:4px 10px;">Add</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Harvested Leads Table -->
+      <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 12px;">
+        <strong style="color:#f8fafc;font-size:0.9rem;display:block;margin-bottom:6px;">Harvested Leads ({{ h_list|length }})</strong>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+            <thead>
+              <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
+                <th style="padding:6px 8px;">Lead #</th>
+                <th style="padding:6px 8px;">SKU</th>
+                <th style="padding:6px 8px;">ZIP</th>
+                <th style="padding:6px 8px;">Hazard Tree Flags</th>
+                <th style="padding:6px 8px;">Tree of Concerns</th>
+                <th style="padding:6px 8px;">Validity</th>
+                <th style="padding:6px 8px;">Sold to D2</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in h_list %}
+                <tr style="border-bottom:1px solid #1e293b;">
+                  <td style="padding:6px 8px;font-weight:700;">{{ item.lead_number }}</td>
+                  <td style="padding:6px 8px;color:#38bdf8;font-weight:700;">{{ item.sku }}</td>
+                  <td style="padding:6px 8px;">{{ item.zip }}</td>
+                  <td style="padding:6px 8px;">{{ item.hazard_flags | join(', ') if item.hazard_flags else '0' }}</td>
+                  <td style="padding:6px 8px;">{{ item.concern_flags | join(', ') if item.concern_flags else '0' }}</td>
+                  <td style="padding:6px 8px;">{{ 'Verified' if item.validity_verified else 'Flagged' }}</td>
+                  <td style="padding:6px 8px;">{{ item.sold_to_d2 if item.is_sold else '0' }}</td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="7" style="padding:8px;color:#94a3b8;">0 leads matched.</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Separately Listed Ad Hoc Section -->
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:10px 12px;">
+        <strong style="color:#38bdf8;font-size:0.9rem;display:block;margin-bottom:6px;">Ad Hoc ({{ ah_list|length }})</strong>
+        {% if ah_list %}
           <div style="overflow-x:auto;">
             <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
               <thead>
@@ -121,142 +251,99 @@
                 </tr>
               </thead>
               <tbody>
-                {% for item in h_list %}
+                {% for ah in ah_list %}
                   <tr style="border-bottom:1px solid #1e293b;">
-                    <td style="padding:6px 8px;font-weight:700;">{{ item.lead_number }}</td>
-                    <td style="padding:6px 8px;color:#38bdf8;font-weight:700;">{{ item.sku }}</td>
-                    <td style="padding:6px 8px;">{{ item.zip }}</td>
-                    <td style="padding:6px 8px;">{{ item.hazard_flags | join(', ') if item.hazard_flags else '0' }}</td>
-                    <td style="padding:6px 8px;">{{ item.concern_flags | join(', ') if item.concern_flags else '0' }}</td>
-                    <td style="padding:6px 8px;">{{ 'Verified' if item.validity_verified else 'Flagged' }}</td>
-                    <td style="padding:6px 8px;">{{ item.sold_to_d2 if item.is_sold else '0' }}</td>
-                  </tr>
-                {% else %}
-                  <tr>
-                    <td colspan="7" style="padding:8px;color:#94a3b8;">0 leads matched.</td>
+                    <td style="padding:6px 8px;font-weight:700;">{{ ah.lead_number }}</td>
+                    <td style="padding:6px 8px;color:#38bdf8;font-weight:700;">{{ ah.sku }}</td>
+                    <td style="padding:6px 8px;">{{ ah.zip }}</td>
+                    <td style="padding:6px 8px;">{{ ah.hazard_flags | join(', ') if ah.hazard_flags else '0' }}</td>
+                    <td style="padding:6px 8px;">{{ ah.concern_flags | join(', ') if ah.concern_flags else '0' }}</td>
+                    <td style="padding:6px 8px;">{{ 'Verified' if ah.validity_verified else 'Flagged' }}</td>
+                    <td style="padding:6px 8px;">{{ ah.sold_to_d2 if ah.is_sold else '0' }}</td>
                   </tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
-        </div>
+        {% else %}
+          <div style="font-size:0.82rem;color:#cbd5e1;">0</div>
+        {% endif %}
+      </div>
 
-        <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:10px 12px;">
-          <strong style="color:#38bdf8;font-size:0.9rem;display:block;margin-bottom:6px;">Ad Hoc ({{ ah_list|length }})</strong>
-          {% if ah_list %}
-            <div style="overflow-x:auto;">
-              <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
-                <thead>
-                  <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
-                    <th style="padding:6px 8px;">Lead #</th>
-                    <th style="padding:6px 8px;">SKU</th>
-                    <th style="padding:6px 8px;">ZIP</th>
-                    <th style="padding:6px 8px;">Hazard Tree Flags</th>
-                    <th style="padding:6px 8px;">Tree of Concerns</th>
-                    <th style="padding:6px 8px;">Validity</th>
-                    <th style="padding:6px 8px;">Sold to D2</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for ah in ah_list %}
-                    <tr style="border-bottom:1px solid #1e293b;">
-                      <td style="padding:6px 8px;font-weight:700;">{{ ah.lead_number }}</td>
-                      <td style="padding:6px 8px;color:#38bdf8;font-weight:700;">{{ ah.sku }}</td>
-                      <td style="padding:6px 8px;">{{ ah.zip }}</td>
-                      <td style="padding:6px 8px;">{{ ah.hazard_flags | join(', ') if ah.hazard_flags else '0' }}</td>
-                      <td style="padding:6px 8px;">{{ ah.concern_flags | join(', ') if ah.concern_flags else '0' }}</td>
-                      <td style="padding:6px 8px;">{{ 'Verified' if ah.validity_verified else 'Flagged' }}</td>
-                      <td style="padding:6px 8px;">{{ ah.sold_to_d2 if ah.is_sold else '0' }}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          {% else %}
-            <div style="font-size:0.82rem;color:#cbd5e1;">Ad Hoc: <strong>0</strong></div>
-          {% endif %}
-        </div>
+      <!-- Bottom Totals Bar (no month tabs/report card on Lead Harvesting) -->
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:0.84rem;">
+        <div><strong>Totals:</strong></div>
+        <div>Leads Total: <strong>{{ leads_total_count if leads_total_count is defined else 0 }}</strong></div>
+        <div>Leads Left to Sell: <strong>{{ leads_left_to_sell_count if leads_left_to_sell_count is defined else 0 }}</strong></div>
+        <div>Sold to D2s: <strong>{{ leads_sold_count if leads_sold_count is defined else 0 }}</strong></div>
+        <div>Ad Hoc: <strong>{{ ah_list|length }}</strong></div>
       </div>
 
     {% else %}
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
-          <strong style="color:#38bdf8;font-size:1rem;">Global Reports — Monthly</strong>
-          <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;gap:8px;align-items:center;margin:0;">
-            {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
-            <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Filter tenant (optional)..." style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 10px;font-size:0.84rem;" />
-            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:5px 12px;">Filter</button>
-          </form>
+      <!-- Global Reports: Months directly below scoreboard/hold queue, no tenant search/vitals box -->
+      <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <span style="font-size:0.76rem;color:#94a3b8;font-weight:700;margin-right:4px;">Months:</span>
+        {% for m in m_list %}
+          {% set is_cur_m = (m.ym == m_active.ym) %}
+          <a href="{{ url_for('d6_global_reports', view='global', month=m.ym) }}"
+             class="btn btn-sm"
+             style="text-decoration:none;font-size:0.78rem;font-weight:700;padding:5px 10px;border-radius:6px;border:1px solid #38bdf8;background:{{ '#0284c7' if is_cur_m else '#0f172a' }};color:#ffffff;">
+            {{ m.month }}
+          </a>
+        {% endfor %}
+      </div>
+
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263348;padding-bottom:8px;">
+          <strong style="color:#f8fafc;font-size:1rem;">{{ m_active.month }} Report</strong>
+          <span style="font-size:0.8rem;color:#94a3b8;">{{ m_active.ym }}</span>
         </div>
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;font-size:0.84rem;color:#cbd5e1;">
-          <strong>Vitals • Scope:</strong> {{ (sel_t.short_name or sel_t.company_legal_name or search_q) if (sel_t or search_q) else 'All Active Tenants' }}
-          &bull; <strong>ZIPs:</strong> {{ ((sel_t.zips or sel_t.assigned_zips or []) | join(', ')) if sel_t else 'All' }}
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;font-size:0.85rem;">
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Monies Received</div>
+            <div style="font-weight:800;font-size:1rem;color:#4ade80;">${{ "%.2f"|format(m_active.total_monies_received or 0) }}</div>
+          </div>
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Appointments Set</div>
+            <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_appointments_set or 0 }}</div>
+          </div>
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Sold</div>
+            <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_sold or 0 }}</div>
+          </div>
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
+            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Projected</div>
+            <div style="font-weight:800;font-size:1rem;color:#38bdf8;">${{ "%.2f"|format(m_active.total_projected or 0) }}</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:0.85rem;">
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <strong style="color:#38bdf8;">Total SMS</strong>
+              <strong>{{ m_active.total_sms or 0 }}</strong>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
+              <div style="display:flex;justify-content:space-between;"><span>Resets</span><strong>{{ m_active.sms_resets or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>First Appointment Set</span><strong>{{ m_active.sms_first_appointment_set or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>Sorry We Missed You</span><strong>{{ m_active.sms_sorry_we_missed_you or 0 }}</strong></div>
+            </div>
+          </div>
+
+          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <strong style="color:#38bdf8;">Copies</strong>
+              <strong>{{ m_active.total_copies or 0 }}</strong>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
+              <div style="display:flex;justify-content:space-between;"><span>SMS Copies Sent</span><strong>{{ m_active.sms_copies_sent or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>Leads</span><strong>{{ m_active.leads or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;"><span>Adhocs</span><strong>{{ m_active.adhocs or 0 }}</strong></div>
+            </div>
+          </div>
         </div>
       </div>
     {% endif %}
-
-    <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-      <span style="font-size:0.76rem;color:#94a3b8;font-weight:700;margin-right:4px;">Months:</span>
-      {% for m in m_list %}
-        {% set is_cur_m = (m.ym == m_active.ym) %}
-        <a href="{{ url_for('d6_global_reports', view=v_mode, q=search_q, zip=zip_q, month=m.ym) }}"
-           class="btn btn-sm"
-           style="text-decoration:none;font-size:0.78rem;font-weight:700;padding:5px 10px;border-radius:6px;border:1px solid #38bdf8;background:{{ '#0284c7' if is_cur_m else '#0f172a' }};color:#ffffff;">
-          {{ m.month }}
-        </a>
-      {% endfor %}
-    </div>
-
-    <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263348;padding-bottom:8px;">
-        <strong style="color:#f8fafc;font-size:1rem;">{{ m_active.month }} Report</strong>
-        <span style="font-size:0.8rem;color:#94a3b8;">{{ m_active.ym }}</span>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;font-size:0.85rem;">
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-          <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Monies Received</div>
-          <div style="font-weight:800;font-size:1rem;color:#4ade80;">${{ "%.2f"|format(m_active.total_monies_received or 0) }}</div>
-        </div>
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-          <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Appointments Set</div>
-          <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_appointments_set or 0 }}</div>
-        </div>
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-          <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Sold</div>
-          <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_sold or 0 }}</div>
-        </div>
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-          <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Projected</div>
-          <div style="font-weight:800;font-size:1rem;color:#38bdf8;">${{ "%.2f"|format(m_active.total_projected or 0) }}</div>
-        </div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:0.85rem;">
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
-          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-            <strong style="color:#38bdf8;">Total SMS</strong>
-            <strong>{{ m_active.total_sms or 0 }}</strong>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
-            <div style="display:flex;justify-content:space-between;"><span>Resets</span><strong>{{ m_active.sms_resets or 0 }}</strong></div>
-            <div style="display:flex;justify-content:space-between;"><span>First Appointment Set</span><strong>{{ m_active.sms_first_appointment_set or 0 }}</strong></div>
-            <div style="display:flex;justify-content:space-between;"><span>Sorry We Missed You</span><strong>{{ m_active.sms_sorry_we_missed_you or 0 }}</strong></div>
-          </div>
-        </div>
-
-        <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
-          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-            <strong style="color:#38bdf8;">Copies</strong>
-            <strong>{{ m_active.total_copies or 0 }}</strong>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
-            <div style="display:flex;justify-content:space-between;"><span>SMS Copies Sent</span><strong>{{ m_active.sms_copies_sent or 0 }}</strong></div>
-            <div style="display:flex;justify-content:space-between;"><span>Leads</span><strong>{{ m_active.leads or 0 }}</strong></div>
-            <div style="display:flex;justify-content:space-between;"><span>Adhocs</span><strong>{{ m_active.adhocs or 0 }}</strong></div>
-          </div>
-        </div>
-      </div>
-    </div>
   </div>
 {% endblock %}
