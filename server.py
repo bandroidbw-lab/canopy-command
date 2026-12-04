@@ -2053,19 +2053,29 @@ def d6_global_reports():
     if not selected_tenant and matched_tenants:
         selected_tenant = matched_tenants[0]
 
-    # Collect available YYYY-MM keys, always including prior year Dec, current Dec, and next year Dec/Jan
+    def _num(val, is_float=False):
+        try:
+            if val is None or val == "":
+                return 0.0 if is_float else 0
+            return float(val) if is_float else int(float(val))
+        except Exception:
+            return 0.0 if is_float else 0
+
     now_d = date.now()
     cur_ym = f"{now_d.year:04d}-{now_d.month:02d}"
-    seed_months = [
+    month_keys = {
         f"{now_d.year - 1:04d}-12",
         f"{now_d.year:04d}-11",
         f"{now_d.year:04d}-12",
         f"{now_d.year + 1:04d}-01",
         f"{now_d.year + 1:04d}-12",
-    ]
-    month_keys = set(seed_months)
+    }
 
-    source_tenants = [selected_tenant] if (report_view == "single_d2" and selected_tenant) else (matched_tenants if search_q else real_tenants)
+    source_tenants = (
+        [selected_tenant]
+        if (report_view == "single_d2" and selected_tenant)
+        else (matched_tenants if search_q else real_tenants)
+    )
     for t in source_tenants:
         for h in (t.get("usage_history") or []):
             if isinstance(h, dict):
@@ -2078,13 +2088,11 @@ def d6_global_reports():
         dec_cur = f"{now_d.year:04d}-12"
         selected_month = dec_cur if dec_cur in sorted_months else sorted_months[-1]
 
-    def _num(val, is_float=False):
-        try:
-            if val is None or val == "":
-                return 0.0 if is_float else 0
-            return float(val) if is_float else int(float(val))
-        except Exception:
-            return 0.0 if is_float else 0
+    month_names = {
+        "01": "January", "02": "February", "03": "March", "04": "April",
+        "05": "May", "06": "June", "07": "July", "08": "August",
+        "09": "September", "10": "October", "11": "November", "12": "December",
+    }
 
     monthly_reports = []
     for ym in sorted_months:
@@ -2123,11 +2131,6 @@ def d6_global_reports():
         total_sms = sms_resets + sms_first_appt + sms_sorry_missed
         total_copies = sms_copies_sent + leads_cnt + adhocs_cnt
         yr_s, mo_s = ym.split("-")
-        month_names = {
-            "01": "January", "02": "February", "03": "March", "04": "April",
-            "05": "May", "06": "June", "07": "July", "08": "August",
-            "09": "September", "10": "October", "11": "November", "12": "December",
-        }
         label = f"{month_names.get(mo_s, mo_s)} {yr_s}"
 
         monthly_reports.append({
@@ -2149,6 +2152,143 @@ def d6_global_reports():
 
     active_month_report = next((m for m in monthly_reports if m["ym"] == selected_month), monthly_reports[-1])
 
+    # Lead Harvesting dataset & SKU/Lead Number assignment
+    lead_pool = []
+    for src_name in ("HARVESTED_LEADS", "LEADS", "LEAD_INVENTORY", "AD_HOC_LEADS"):
+        raw_src = globals().get(src_name)
+        if isinstance(raw_src, dict):
+            for k, item in raw_src.items():
+                if isinstance(item, dict):
+                    row = dict(item)
+                    row.setdefault("_src_key", str(k))
+                    row.setdefault("_source_bucket", src_name)
+                    lead_pool.append(row)
+        elif isinstance(raw_src, list):
+            for idx_i, item in enumerate(raw_src):
+                if isinstance(item, dict):
+                    row = dict(item)
+                    row.setdefault("_src_key", str(idx_i))
+                    row.setdefault("_source_bucket", src_name)
+                    lead_pool.append(row)
+
+    validity_rules = globals().get("VALIDITY_RULES") if isinstance(globals().get("VALIDITY_RULES"), dict) else {}
+    require_valid_flag = bool(validity_rules.get("require_valid", True))
+    max_age_days = _num(validity_rules.get("max_age_days") or 180)
+    zip_filters = [z.strip() for z in zip_q.split(",") if z.strip()]
+
+    harvest_items = []
+    ad_hoc_items = []
+    hazard_flag_counts = {}
+    concern_flag_counts = {}
+
+    for idx_l, rec in enumerate(lead_pool, start=1):
+        rec_zip = str(rec.get("zip") or rec.get("postal_code") or "").strip()
+        if zip_filters and rec_zip not in zip_filters:
+            continue
+
+        lead_num = str(rec.get("lead_number") or rec.get("lead_id") or rec.get("id") or f"LEAD-{idx_l:04d}").strip()
+        sku = str(rec.get("sku") or rec.get("lead_sku") or f"SKU-{rec_zip or '00000'}-{idx_l:04d}").strip()
+
+        is_ad_hoc = bool(
+            rec.get("is_ad_hoc")
+            or "adhoc" in str(rec.get("lead_type") or rec.get("type") or rec.get("_source_bucket") or "").lower()
+            or "ad_hoc" in str(rec.get("lead_type") or rec.get("type") or rec.get("_source_bucket") or "").lower()
+        )
+
+        raw_hazard_flags = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
+        if isinstance(raw_hazard_flags, str):
+            raw_hazard_flags = [x.strip() for x in raw_hazard_flags.split(",") if x.strip()]
+        if not raw_hazard_flags and rec.get("hazard_flag"):
+            raw_hazard_flags = [str(rec.get("hazard_flag")).strip()]
+
+        raw_concern_flags = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
+        if isinstance(raw_concern_flags, str):
+            raw_concern_flags = [x.strip() for x in raw_concern_flags.split(",") if x.strip()]
+        if not raw_concern_flags and rec.get("concern_flag"):
+            raw_concern_flags = [str(rec.get("concern_flag")).strip()]
+
+        sold_to_d2 = str(
+            rec.get("sold_to_d2")
+            or rec.get("sold_to_tenant")
+            or rec.get("assigned_d2")
+            or rec.get("buyer_d2")
+            or ""
+        ).strip()
+        is_sold_to_d2 = bool(
+            sold_to_d2
+            or rec.get("sold_to_d2_flag")
+            or rec.get("sold")
+            or str(rec.get("status") or "").strip().lower() in ("sold", "sold_to_d2", "assigned_to_d2")
+        )
+
+        age_days = _num(rec.get("age_days") or rec.get("parcel_age_days") or 0)
+        has_flag_block = bool(rec.get("blocked") or rec.get("invalid"))
+        validity_ok = (not has_flag_block) and (age_days <= max_age_days if max_age_days > 0 else True)
+        if require_valid_flag and rec.get("is_valid") is False:
+            validity_ok = False
+
+        entry = {
+            "lead_number": lead_num,
+            "sku": sku,
+            "zip": rec_zip or "-",
+            "address": str(rec.get("address") or rec.get("property_address") or "-"),
+            "is_ad_hoc": is_ad_hoc,
+            "hazard_flags": list(raw_hazard_flags),
+            "concern_flags": list(raw_concern_flags),
+            "is_sold": is_sold_to_d2,
+            "sold_to_d2": sold_to_d2 or ("D2 Tenant" if is_sold_to_d2 else ""),
+            "validity_verified": validity_ok,
+        }
+
+        if is_ad_hoc:
+            ad_hoc_items.append(entry)
+        else:
+            harvest_items.append(entry)
+            for hf in raw_hazard_flags:
+                hazard_flag_counts[hf] = hazard_flag_counts.get(hf, 0) + 1
+            for cf in raw_concern_flags:
+                concern_flag_counts[cf] = concern_flag_counts.get(cf, 0) + 1
+
+    leads_total_count = len(harvest_items)
+    leads_sold_count = sum(1 for x in harvest_items if x["is_sold"])
+    leads_left_to_sell_count = max(0, leads_total_count - leads_sold_count)
+
+    lead_mode = (request.args.get("lead_mode") or "total").strip().lower()
+    if lead_mode not in ("total", "left_to_sell"):
+        lead_mode = "total"
+    validity_filter = (request.args.get("validity") or "all").strip().lower()
+    if validity_filter not in ("all", "valid", "invalid"):
+        validity_filter = "all"
+    item_search_q = (request.args.get("item_q") or "").strip()
+    iq_low = item_search_q.lower()
+
+    def _matches_item(it):
+        if validity_filter == "valid" and not it["validity_verified"]:
+            return False
+        if validity_filter == "invalid" and it["validity_verified"]:
+            return False
+        if not iq_low:
+            return True
+        if iq_low == "sold":
+            return bool(it["is_sold"])
+        hay_item = " ".join([
+            it["sku"],
+            it["lead_number"],
+            it["zip"],
+            it["address"],
+            it.get("sold_to_d2", ""),
+            "sold sold_to_d2" if it["is_sold"] else "available",
+            " ".join(it["hazard_flags"]),
+            " ".join(it["concern_flags"]),
+        ]).lower()
+        return iq_low in hay_item
+
+    filtered_harvest_leads = [
+        it for it in harvest_items
+        if _matches_item(it) and (lead_mode == "total" or not it["is_sold"])
+    ]
+    filtered_ad_hoc_leads = [it for it in ad_hoc_items if _matches_item(it)]
+
     return render_template(
         "d6_global_reports.html",
         scoreboard=globals().get("SCOREBOARD") or {},
@@ -2161,6 +2301,16 @@ def d6_global_reports():
         monthly_reports=monthly_reports,
         active_month_report=active_month_report,
         selected_month=selected_month,
+        lead_mode=lead_mode,
+        validity_filter=validity_filter,
+        item_search_q=item_search_q,
+        leads_total_count=leads_total_count,
+        leads_left_to_sell_count=leads_left_to_sell_count,
+        leads_sold_count=leads_sold_count,
+        hazard_flag_counts=hazard_flag_counts,
+        concern_flag_counts=concern_flag_counts,
+        harvest_leads=filtered_harvest_leads,
+        ad_hoc_leads=filtered_ad_hoc_leads,
         flash_msg=None,
     )
 
