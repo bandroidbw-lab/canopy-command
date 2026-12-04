@@ -2061,7 +2061,7 @@ def d6_global_reports():
         except Exception:
             return 0.0 if is_float else 0
 
-    now_d = date.now()
+    now_d = datetime.now().date()
     cur_ym = f"{now_d.year:04d}-{now_d.month:02d}"
     month_keys = {
         f"{now_d.year - 1:04d}-12",
