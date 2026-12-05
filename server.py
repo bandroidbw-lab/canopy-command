@@ -4,6 +4,8 @@ import math
 from datetime import datetime, timedelta
 from urllib.parse import quote
 from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
+import os
+import json
 
 
 # --- CANOPY_PILOT_DEMO_PARTNER_BLOCK ---
