@@ -2008,32 +2008,297 @@ def d6_global_reports():
     if "ensure_demo_and_partner_defaults" in globals() and callable(ensure_demo_and_partner_defaults):
         ensure_demo_and_partner_defaults(TENANTS)
 
-    report_view = (request.args.get("view") or request.form.get("view") or "global").strip().lower()
-    if report_view not in ("global", "single_d2", "harvesting"):
-        report_view = "global"
+    os.makedirs("data", exist_ok=True)
+    state_path = os.path.join("data", "report_state.json")
 
-    zip_q = (request.args.get("zip") or request.form.get("zip") or "").strip()
+    default_categories = [
+        {
+            "id": "global_monthly",
+            "label": "1. Global Monthly Totals",
+            "slice": "global_monthly",
+            "input_type": "none",
+            "placeholder": "No search input needed — select month below",
+            "hint": "System-wide monthly financial, appointment, SMS, and copy totals.",
+        },
+        {
+            "id": "single_contractor",
+            "label": "2. Single Contractor",
+            "slice": "single_contractor",
+            "input_type": "contractor",
+            "placeholder": "Enter D2 contractor name or username (e.g. Johnny)",
+            "hint": "Requires a D2 contractor name, username, or tenant ID.",
+        },
+        {
+            "id": "sku_lookup",
+            "label": "3. SKU Lookup / Range / List",
+            "slice": "sku_lookup",
+            "input_type": "sku",
+            "placeholder": "SKU-81101-0001-PINE  |  SKU-001 through SKU-010  |  SKU-1, SKU-2",
+            "hint": "Accepts a single SKU, 'SKU-A through SKU-B' range, or comma-delimited SKUs. Includes Validity & Audit.",
+        },
+        {
+            "id": "sold_zip_inventory",
+            "label": "4. Sold to D2s / ZIP Inventory",
+            "slice": "sold_zip_inventory",
+            "input_type": "zip_or_d2",
+            "placeholder": "Enter 5-digit ZIP(s) (e.g. 81101, 28150) or D2 name",
+            "hint": "Enter 5-digit ZIP(s) and/or D2 name. Shows Sold to D2s (0 if none assigned), Left to Sell, and simple Hazard/Concern totals.",
+        },
+        {
+            "id": "hazard_trees",
+            "label": "5. Hazard Trees",
+            "slice": "hazard_trees",
+            "input_type": "zip_optional",
+            "placeholder": "Enter 5-digit ZIP(s) (e.g. 81101, 28150) or leave blank for all",
+            "hint": "Historical ZIP-based hazard tree rollup & full database hazard flag list (no species).",
+        },
+        {
+            "id": "trees_of_concern",
+            "label": "6. Trees of Concern",
+            "slice": "trees_of_concern",
+            "input_type": "zip_optional",
+            "placeholder": "Enter 5-digit ZIP(s) (e.g. 81101) or leave blank for all",
+            "hint": "Forward 3-4 year hazard projections + D5/Ad Hoc supplemental concern items (no species).",
+        },
+        {
+            "id": "lead_validation_filters",
+            "label": "7. Lead Validation Filters",
+            "slice": "lead_validation_filters",
+            "input_type": "keyword_optional",
+            "placeholder": "Filter rule keyword (e.g. Ghost Structure) or leave blank for all",
+            "hint": "System-wide plain-English lead verification filters (e.g. Ghost Structure demolition permit check).",
+        },
+    ]
+
+    def _load_report_state():
+        base = {
+            "categories": [dict(c) for c in default_categories],
+            "hazard_flags": [
+                "Limbs over driveway or egress",
+                "Shared neighbor hazard",
+                "Slant increase over time suggesting unhealthy root/foot plate toward structure",
+            ],
+            "concern_flags": [
+                "3-4 year lean trajectory projected to cross hazard degree threshold",
+                "D5 Ad Hoc supplemental canopy concern near structure/utility",
+            ],
+            "validation_filters": [
+                "Ghost Structure: Parcel records show structure but demolition/building permits must be checked to verify it still stands",
+                "Parcel Data Freshness: Record verified within active validity window",
+            ],
+            "category_overrides": {},
+        }
+        if os.path.exists(state_path):
+            try:
+                loaded = json.loads(open(state_path, encoding="utf-8").read())
+                if isinstance(loaded, dict):
+                    if isinstance(loaded.get("categories"), list) and loaded["categories"]:
+                        base["categories"] = loaded["categories"]
+                    if isinstance(loaded.get("hazard_flags"), list):
+                        base["hazard_flags"] = loaded["hazard_flags"]
+                    if isinstance(loaded.get("concern_flags"), list):
+                        base["concern_flags"] = loaded["concern_flags"]
+                    if isinstance(loaded.get("validation_filters"), list):
+                        base["validation_filters"] = loaded["validation_filters"]
+                    if isinstance(loaded.get("category_overrides"), dict):
+                        base["category_overrides"] = loaded["category_overrides"]
+            except Exception:
+                pass
+        return base
+
+    def _save_report_state(st):
+        try:
+            with open(state_path, "w", encoding="utf-8") as fh:
+                json.dump(st, fh, indent=2)
+        except Exception:
+            pass
+
+    r_state = _load_report_state()
+    categories = r_state["categories"]
+
+    legacy_map = {
+        "global": "global_monthly",
+        "single_d2": "single_contractor",
+        "harvesting": "sold_zip_inventory",
+    }
+    raw_cat = (request.args.get("cat") or request.form.get("cat") or "").strip()
+    if not raw_cat:
+        legacy_v = (request.args.get("view") or "").strip().lower()
+        raw_cat = legacy_map.get(legacy_v, categories[0]["id"] if categories else "global_monthly")
+
+    active_cat = next((c for c in categories if c["id"] == raw_cat), categories[0] if categories else default_categories[0])
+    cat_id = active_cat["id"]
+    cat_slice = active_cat.get("slice") or cat_id
+
     search_q = (request.args.get("q") or request.form.get("q") or "").strip()
-    requested_tid = (request.args.get("tenant") or "").strip().lower()
     selected_month = (request.args.get("month") or request.form.get("month") or "").strip()
+    requested_tid = (request.args.get("tenant") or "").strip().lower()
 
-    custom_flags_store = globals().setdefault(
-        "CUSTOM_HARVEST_FLAGS",
-        {"hazard": ["Limbs over roof", "Pine hazard limb"], "concern": ["Tree of concern near line"], "validity": []},
-    )
+    validation_error = None
+    ai_confirm_prompt = None
+    status_banner = None
+
+    def _find_similar_items(new_text, existing_list):
+        nt = new_text.strip().lower()
+        tokens = {w for w in re.findall(r"[a-z0-9]+", nt) if len(w) > 2}
+        matches = []
+        for ex in existing_list:
+            el = ex.strip().lower()
+            if nt == el or nt in el or el in nt:
+                matches.append(ex)
+                continue
+            etoks = {w for w in re.findall(r"[a-z0-9]+", el) if len(w) > 2}
+            if tokens and etoks and len(tokens & etoks) >= max(1, min(len(tokens), len(etoks)) // 2 + 1):
+                matches.append(ex)
+        return matches
 
     if request.method == "POST":
-        action = (request.form.get("action") or "").strip().lower()
-        plain_flag = (request.form.get("plain_flag") or "").strip()
-        if action == "add_hazard_flag" and plain_flag:
-            if plain_flag not in custom_flags_store["hazard"]:
-                custom_flags_store["hazard"].append(plain_flag)
-        elif action == "add_concern_flag" and plain_flag:
-            if plain_flag not in custom_flags_store["concern"]:
-                custom_flags_store["concern"].append(plain_flag)
-        elif action == "add_validity_rule" and plain_flag:
-            if plain_flag not in custom_flags_store["validity"]:
-                custom_flags_store["validity"].append(plain_flag)
+        action = (request.form.get("action") or "").strip()
+        target_pool_key = {
+            "hazard_trees": "hazard_flags",
+            "trees_of_concern": "concern_flags",
+            "lead_validation_filters": "validation_filters",
+        }.get(cat_slice)
+
+        if action == "stage_plain_rule" and target_pool_key:
+            rule_op = (request.form.get("rule_op") or "add").strip()
+            plain_text = (request.form.get("plain_text") or "").strip()
+            if not plain_text:
+                validation_error = "Enter a plain-English statement before requesting AI verification."
+            else:
+                existing_list = r_state.get(target_pool_key, [])
+                dups = _find_similar_items(plain_text, existing_list)
+                ai_confirm_prompt = {
+                    "rule_op": rule_op,
+                    "plain_text": plain_text,
+                    "duplicates": dups,
+                    "exact_exists": any(plain_text.lower() == x.lower() for x in existing_list),
+                }
+
+        elif action == "commit_plain_rule" and target_pool_key:
+            rule_op = (request.form.get("rule_op") or "add").strip()
+            plain_text = (request.form.get("plain_text") or "").strip()
+            existing_list = r_state.setdefault(target_pool_key, [])
+            if rule_op == "add" and plain_text:
+                if not any(plain_text.lower() == x.lower() for x in existing_list):
+                    existing_list.append(plain_text)
+                    _save_report_state(r_state)
+                    status_banner = f'Confirmed and added: "{plain_text}"'
+                else:
+                    validation_error = f'Already exists in this category: "{plain_text}"'
+            elif rule_op == "delete" and plain_text:
+                before_n = len(existing_list)
+                r_state[target_pool_key] = [x for x in existing_list if x.lower() != plain_text.lower()]
+                if len(r_state[target_pool_key]) < before_n:
+                    _save_report_state(r_state)
+                    status_banner = f'Confirmed and deleted: "{plain_text}"'
+                else:
+                    validation_error = f'Exact entry not found to delete: "{plain_text}"'
+
+        elif action == "add_category_override":
+            ov_label = (request.form.get("ov_label") or "").strip()
+            ov_detail = (request.form.get("ov_detail") or "").strip()
+            ov_zip = (request.form.get("ov_zip") or "").strip()
+            if not ov_label:
+                validation_error = "Enter a result label/SKU/note to add to this category."
+            else:
+                ov_bucket = r_state.setdefault("category_overrides", {}).setdefault(cat_id, {"added": [], "deleted": []})
+                ov_bucket["added"].append({
+                    "id": f"OVR-{int(datetime.now().timestamp() * 1000)}",
+                    "label": ov_label,
+                    "detail": ov_detail or "Manual category override",
+                    "zip": ov_zip or "-",
+                })
+                _save_report_state(r_state)
+                status_banner = f"Persistent result added to {active_cat['label']} only."
+
+        elif action == "delete_category_result":
+            target_key = (request.form.get("target_key") or "").strip()
+            ov_bucket = r_state.setdefault("category_overrides", {}).setdefault(cat_id, {"added": [], "deleted": []})
+            if target_key.startswith("OVR-"):
+                ov_bucket["added"] = [x for x in ov_bucket["added"] if x.get("id") != target_key]
+            elif target_key and target_key not in ov_bucket["deleted"]:
+                ov_bucket["deleted"].append(target_key)
+            _save_report_state(r_state)
+            status_banner = f"Result removed from {active_cat['label']} (persistent until restored)."
+
+        elif action == "clear_category_overrides":
+            r_state.setdefault("category_overrides", {})[cat_id] = {"added": [], "deleted": []}
+            _save_report_state(r_state)
+            status_banner = f"Cleared persistent additions/deletions for {active_cat['label']}."
+
+        elif action == "add_dropdown_category":
+            new_label = (request.form.get("new_cat_label") or "").strip()
+            new_slice = (request.form.get("new_cat_slice") or "sold_zip_inventory").strip()
+            new_input = (request.form.get("new_cat_input") or "zip_optional").strip()
+            new_ph = (request.form.get("new_cat_placeholder") or "Enter filter value...").strip()
+            if not new_label:
+                validation_error = "Enter a name for the new dropdown category."
+            else:
+                slug = re.sub(r"[^a-z0-9]+", "_", new_label.lower()).strip("_") or f"custom_{len(categories)+1}"
+                if any(c["id"] == slug for c in categories):
+                    slug = f"{slug}_{len(categories)+1}"
+                categories.append({
+                    "id": slug,
+                    "label": new_label,
+                    "slice": new_slice,
+                    "input_type": new_input,
+                    "placeholder": new_ph,
+                    "hint": f"Custom category mapped to {new_slice.replace('_', ' ')}.",
+                })
+                _save_report_state(r_state)
+                return redirect(url_for("d6_global_reports", cat=slug))
+
+        elif action == "delete_dropdown_category":
+            del_id = (request.form.get("del_cat_id") or "").strip()
+            if len(categories) <= 1:
+                validation_error = "At least one dropdown category must remain."
+            else:
+                r_state["categories"] = [c for c in categories if c["id"] != del_id]
+                _save_report_state(r_state)
+                next_id = r_state["categories"][0]["id"]
+                return redirect(url_for("d6_global_reports", cat=next_id))
+
+        elif action == "restore_default_categories":
+            r_state["categories"] = [dict(c) for c in default_categories]
+            _save_report_state(r_state)
+            return redirect(url_for("d6_global_reports", cat="global_monthly"))
+
+    in_type = active_cat.get("input_type") or "none"
+    has_query_param = "q" in request.args
+    if not validation_error and (has_query_param or search_q):
+        if in_type == "contractor":
+            if not search_q:
+                validation_error = "Invalid input for Single Contractor: enter a D2 contractor name, username, or tenant ID."
+            elif re.fullmatch(r"\d{5}(?:\s*,\s*\d{5})*", search_q):
+                validation_error = "Invalid input for Single Contractor: ZIP codes are not valid here — enter a D2 contractor name."
+        elif in_type == "sku":
+            if not search_q:
+                validation_error = "Invalid input for SKU Lookup: enter a SKU, 'SKU-A through SKU-B' range, or comma-delimited SKUs."
+            else:
+                is_range = bool(re.search(r"\bthrough\b", search_q, re.I))
+                parts = [p.strip() for p in (re.split(r"\bthrough\b", search_q, flags=re.I) if is_range else search_q.split(",")) if p.strip()]
+                if (is_range and len(parts) != 2) or not parts or any(not re.fullmatch(r"[A-Za-z0-9._-]+", p) for p in parts):
+                    validation_error = "Invalid SKU format: use a single SKU (SKU-81101-0001-PINE), range (SKU-001 through SKU-010), or comma-delimited SKUs."
+        elif in_type == "zip_or_d2":
+            if search_q:
+                tokens = [p.strip() for p in search_q.split(",") if p.strip()]
+                bad = [t for t in tokens if not (re.fullmatch(r"\d{5}", t) or re.fullmatch(r"[A-Za-z0-9 ._-]{2,}", t))]
+                if bad:
+                    validation_error = "Invalid input for Sold to D2s / ZIP Inventory: enter 5-digit ZIP(s) (e.g. 81101, 28150) or a D2 name."
+        elif in_type == "zip_optional":
+            if search_q:
+                tokens = [p.strip() for p in search_q.split(",") if p.strip()]
+                if any(not re.fullmatch(r"\d{5}", t) for t in tokens):
+                    validation_error = f"Invalid ZIP format for {active_cat['label']}: enter 5-digit ZIP code(s) separated by commas (e.g. 81101, 28150) or leave blank."
+
+    def _num(val, is_float=False):
+        try:
+            if val is None or val == "":
+                return 0.0 if is_float else 0
+            return float(val) if is_float else int(float(val))
+        except Exception:
+            return 0.0 if is_float else 0
 
     raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), dict) else {}
     real_tenants = []
@@ -2058,9 +2323,8 @@ def d6_global_reports():
         if not q_lower or q_lower in hay:
             matched_tenants.append(t)
 
-    # Single D2 view requires explicit search or tenant param; never auto-loads a default tenant
     selected_tenant = None
-    if report_view == "single_d2":
+    if cat_slice == "single_contractor" and not validation_error:
         if requested_tid or search_q:
             for t in real_tenants:
                 if requested_tid and requested_tid in (
@@ -2073,27 +2337,8 @@ def d6_global_reports():
                     break
             if not selected_tenant and matched_tenants:
                 selected_tenant = matched_tenants[0]
-    else:
-        if requested_tid:
-            for t in real_tenants:
-                if requested_tid in (
-                    str(t.get("_key", "")).lower(),
-                    str(t.get("username", "")).lower(),
-                    str(t.get("tenant_id", "")).lower(),
-                    str(t.get("short_name", "")).lower(),
-                ):
-                    selected_tenant = t
-                    break
-        if not selected_tenant and matched_tenants and search_q:
-            selected_tenant = matched_tenants[0]
-
-    def _num(val, is_float=False):
-        try:
-            if val is None or val == "":
-                return 0.0 if is_float else 0
-            return float(val) if is_float else int(float(val))
-        except Exception:
-            return 0.0 if is_float else 0
+        if (search_q or requested_tid) and not selected_tenant:
+            validation_error = f"No D2 contractor matched '{search_q or requested_tid}'."
 
     now_d = datetime.now().date()
     cur_ym = f"{now_d.year:04d}-{now_d.month:02d}"
@@ -2105,11 +2350,7 @@ def d6_global_reports():
         f"{now_d.year + 1:04d}-12",
     }
 
-    if report_view == "single_d2":
-        source_tenants = [selected_tenant] if selected_tenant else []
-    else:
-        source_tenants = matched_tenants if search_q else real_tenants
-
+    source_tenants = [selected_tenant] if cat_slice == "single_contractor" and selected_tenant else ([] if cat_slice == "single_contractor" else real_tenants)
     for t in source_tenants:
         for h in (t.get("usage_history") or []):
             if isinstance(h, dict):
@@ -2165,11 +2406,9 @@ def d6_global_reports():
         total_sms = sms_resets + sms_first_appt + sms_sorry_missed
         total_copies = sms_copies_sent + leads_cnt + adhocs_cnt
         yr_s, mo_s = ym.split("-")
-        label = f"{month_names.get(mo_s, mo_s)} {yr_s}"
-
         monthly_reports.append({
             "ym": ym,
-            "month": label,
+            "month": f"{month_names.get(mo_s, mo_s)} {yr_s}",
             "total_monies_received": monies_received,
             "total_appointments_set": appointments_set,
             "total_sold": total_sold,
@@ -2186,7 +2425,6 @@ def d6_global_reports():
 
     active_month_report = next((m for m in monthly_reports if m["ym"] == selected_month), monthly_reports[-1])
 
-    # Lead Harvesting dataset + single seed ZIP record so a report always exists
     lead_pool = []
     for src_name in ("HARVESTED_LEADS", "LEADS", "LEAD_INVENTORY", "AD_HOC_LEADS"):
         raw_src = globals().get(src_name)
@@ -2211,8 +2449,9 @@ def d6_global_reports():
             "sku": "SKU-81101-0001-PINE",
             "zip": "81101",
             "address": "Seed Parcel • 81101",
-            "hazard_flags": ["Limbs over roof", "Pine"],
-            "tree_of_concerns_flags": ["Tree of concerns"],
+            "species": "Ponderosa Pine",
+            "hazard_flags": ["Limbs over driveway or egress"],
+            "tree_of_concerns_flags": ["3-4 year lean trajectory projected to cross hazard degree threshold"],
             "is_valid": True,
             "age_days": 14,
             "sold_to_d2": "",
@@ -2221,20 +2460,16 @@ def d6_global_reports():
     validity_rules = globals().get("VALIDITY_RULES") if isinstance(globals().get("VALIDITY_RULES"), dict) else {}
     require_valid_flag = bool(validity_rules.get("require_valid", True))
     max_age_days = _num(validity_rules.get("max_age_days") or 180)
-    zip_filters = [z.strip().lower() for z in zip_q.split(",") if z.strip()]
 
-    harvest_items = []
-    ad_hoc_items = []
-    hazard_flag_counts = {f: 0 for f in custom_flags_store.get("hazard", [])}
-    concern_flag_counts = {f: 0 for f in custom_flags_store.get("concern", [])}
+    cat_ov = r_state.get("category_overrides", {}).get(cat_id, {"added": [], "deleted": []})
+    deleted_keys = set(cat_ov.get("deleted") or [])
+    added_overrides = list(cat_ov.get("added") or [])
 
+    all_records = []
     for idx_l, rec in enumerate(lead_pool, start=1):
-        rec_zip = str(rec.get("zip") or rec.get("postal_code") or "").strip()
-        if zip_filters and rec_zip.lower() not in zip_filters:
-            continue
-
+        rec_zip = str(rec.get("zip") or rec.get("postal_code") or "").strip() or "-"
         lead_num = str(rec.get("lead_number") or rec.get("lead_id") or rec.get("id") or f"LEAD-{idx_l:04d}").strip()
-        sku = str(rec.get("sku") or rec.get("lead_sku") or f"SKU-{rec_zip or '81101'}-{idx_l:04d}").strip()
+        sku = str(rec.get("sku") or rec.get("lead_sku") or f"SKU-{rec_zip}-{idx_l:04d}").strip()
 
         is_ad_hoc = bool(
             rec.get("is_ad_hoc")
@@ -2242,26 +2477,17 @@ def d6_global_reports():
             or "ad_hoc" in str(rec.get("lead_type") or rec.get("type") or rec.get("_source_bucket") or "").lower()
         )
 
-        raw_hazard_flags = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
-        if isinstance(raw_hazard_flags, str):
-            raw_hazard_flags = [x.strip() for x in raw_hazard_flags.split(",") if x.strip()]
-        if not raw_hazard_flags and rec.get("hazard_flag"):
-            raw_hazard_flags = [str(rec.get("hazard_flag")).strip()]
-
-        raw_concern_flags = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
-        if isinstance(raw_concern_flags, str):
-            raw_concern_flags = [x.strip() for x in raw_concern_flags.split(",") if x.strip()]
-        if not raw_concern_flags and rec.get("concern_flag"):
-            raw_concern_flags = [str(rec.get("concern_flag")).strip()]
+        raw_hf = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
+        if isinstance(raw_hf, str):
+            raw_hf = [x.strip() for x in raw_hf.split(",") if x.strip()]
+        raw_cf = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
+        if isinstance(raw_cf, str):
+            raw_cf = [x.strip() for x in raw_cf.split(",") if x.strip()]
 
         sold_to_d2 = str(
-            rec.get("sold_to_d2")
-            or rec.get("sold_to_tenant")
-            or rec.get("assigned_d2")
-            or rec.get("buyer_d2")
-            or ""
+            rec.get("sold_to_d2") or rec.get("sold_to_tenant") or rec.get("assigned_d2") or rec.get("buyer_d2") or ""
         ).strip()
-        is_sold_to_d2 = bool(
+        is_sold = bool(
             sold_to_d2
             or rec.get("sold_to_d2_flag")
             or rec.get("sold")
@@ -2269,105 +2495,193 @@ def d6_global_reports():
         )
 
         age_days = _num(rec.get("age_days") or rec.get("parcel_age_days") or 0)
-        has_flag_block = bool(rec.get("blocked") or rec.get("invalid"))
-        validity_ok = (not has_flag_block) and (age_days <= max_age_days if max_age_days > 0 else True)
+        has_block = bool(rec.get("blocked") or rec.get("invalid") or rec.get("ghost_structure"))
+        validity_ok = (not has_block) and (age_days <= max_age_days if max_age_days > 0 else True)
         if require_valid_flag and rec.get("is_valid") is False:
             validity_ok = False
 
-        entry = {
+        reason_parts = []
+        if rec.get("ghost_structure"):
+            reason_parts.append("Failed Ghost Structure permit check")
+        elif rec.get("blocked") or rec.get("invalid") or rec.get("is_valid") is False:
+            reason_parts.append(str(rec.get("invalid_reason") or "Flagged by validation rule"))
+        elif max_age_days > 0 and age_days > max_age_days:
+            reason_parts.append(f"Exceeded max age ({age_days}d > {max_age_days}d)")
+        else:
+            reason_parts.append(f"Passed all {len(r_state.get('validation_filters', []))} active validation filters ({age_days}d old)")
+
+        species_val = str(rec.get("species") or rec.get("tree_species") or "").strip()
+        if not species_val and "-" in sku:
+            tail_tok = sku.rsplit("-", 1)[-1]
+            if tail_tok.isalpha():
+                species_val = tail_tok.title()
+
+        all_records.append({
+            "row_key": sku,
             "lead_number": lead_num,
             "sku": sku,
-            "zip": rec_zip or "-",
+            "zip": rec_zip,
             "address": str(rec.get("address") or rec.get("property_address") or "-"),
+            "species": species_val if is_sold else (species_val or "Not designated (unsold)"),
             "is_ad_hoc": is_ad_hoc,
-            "hazard_flags": list(raw_hazard_flags),
-            "concern_flags": list(raw_concern_flags),
-            "is_sold": is_sold_to_d2,
-            "sold_to_d2": sold_to_d2 or ("D2 Tenant" if is_sold_to_d2 else ""),
+            "hazard_flags": list(raw_hf),
+            "concern_flags": list(raw_cf),
+            "is_sold": is_sold,
+            "sold_to_d2": sold_to_d2 if is_sold else "",
             "validity_verified": validity_ok,
-        }
+            "audit_note": "; ".join(reason_parts),
+            "verified_ts": str(rec.get("verified_at") or rec.get("scan_date") or cur_ym),
+        })
 
-        if is_ad_hoc:
-            ad_hoc_items.append(entry)
+    sku_results = []
+    zip_inventory_rows = []
+    zip_inventory_totals = {"leads_total": 0, "sold_to_d2": 0, "left_to_sell": 0, "hazard_total": 0, "concern_total": 0}
+    hazard_rows = []
+    concern_rows = []
+
+    if cat_slice == "sku_lookup" and not validation_error:
+        if search_q:
+            is_range = bool(re.search(r"\bthrough\b", search_q, re.I))
+            if is_range:
+                start_s, end_s = [p.strip().lower() for p in re.split(r"\bthrough\b", search_q, maxsplit=1, flags=re.I)]
+                in_span = False
+                for r in all_records:
+                    if r["row_key"] in deleted_keys:
+                        continue
+                    sk_l = r["sku"].lower()
+                    if sk_l == start_s or start_s in sk_l:
+                        in_span = True
+                    if in_span:
+                        sku_results.append(r)
+                    if in_span and (sk_l == end_s or end_s in sk_l):
+                        break
+            else:
+                wanted = [p.strip().lower() for p in search_q.split(",") if p.strip()]
+                for r in all_records:
+                    if r["row_key"] in deleted_keys:
+                        continue
+                    sk_l = r["sku"].lower()
+                    ld_l = r["lead_number"].lower()
+                    if any(w == sk_l or w == ld_l or w in sk_l for w in wanted):
+                        sku_results.append(r)
         else:
-            harvest_items.append(entry)
-            for hf in raw_hazard_flags:
-                hazard_flag_counts[hf] = hazard_flag_counts.get(hf, 0) + 1
-            for cf in raw_concern_flags:
-                concern_flag_counts[cf] = concern_flag_counts.get(cf, 0) + 1
+            sku_results = [r for r in all_records if r["row_key"] not in deleted_keys]
 
-    leads_total_count = len(harvest_items)
-    leads_sold_count = sum(1 for x in harvest_items if x["is_sold"])
-    leads_left_to_sell_count = max(0, leads_total_count - leads_sold_count)
+    elif cat_slice == "sold_zip_inventory" and not validation_error:
+        tokens = [p.strip() for p in search_q.split(",") if p.strip()]
+        zip_tokens = [t for t in tokens if re.fullmatch(r"\d{5}", t)]
+        d2_tokens = [t.lower() for t in tokens if not re.fullmatch(r"\d{5}", t)]
 
-    lead_mode = (request.args.get("lead_mode") or "total").strip().lower()
-    if lead_mode not in ("total", "left_to_sell"):
-        lead_mode = "total"
-    validity_filter = (request.args.get("validity") or "all").strip().lower()
-    if validity_filter not in ("all", "valid", "invalid"):
-        validity_filter = "all"
-    item_search_q = (request.args.get("item_q") or "").strip()
-    iq_low = item_search_q.lower()
+        by_zip = {}
+        for r in all_records:
+            if r["row_key"] in deleted_keys:
+                continue
+            z = r["zip"]
+            if zip_tokens and z not in zip_tokens:
+                continue
+            if d2_tokens:
+                d2_low = (r["sold_to_d2"] or "").lower()
+                if not any(dt in d2_low for dt in d2_tokens):
+                    continue
+            bucket = by_zip.setdefault(z, {
+                "row_key": f"ZIP-{z}",
+                "zip": z,
+                "leads_total": 0,
+                "sold_to_d2": 0,
+                "left_to_sell": 0,
+                "hazard_total": 0,
+                "concern_total": 0,
+                "d2_names": set(),
+            })
+            bucket["leads_total"] += 1
+            if r["is_sold"]:
+                bucket["sold_to_d2"] += 1
+                if r["sold_to_d2"]:
+                    bucket["d2_names"].add(r["sold_to_d2"])
+            else:
+                bucket["left_to_sell"] += 1
+            if r["hazard_flags"]:
+                bucket["hazard_total"] += 1
+            if r["concern_flags"] or r["is_ad_hoc"]:
+                bucket["concern_total"] += 1
 
-    def _matches_item(it):
-        if validity_filter == "valid" and not it["validity_verified"]:
-            return False
-        if validity_filter == "invalid" and it["validity_verified"]:
-            return False
-        if not iq_low:
-            return True
-        if iq_low == "sold":
-            return bool(it["is_sold"])
-        hay_item = " ".join([
-            it["sku"],
-            it["lead_number"],
-            it["zip"],
-            it["address"],
-            it.get("sold_to_d2", ""),
-            "sold sold_to_d2" if it["is_sold"] else "available",
-            " ".join(it["hazard_flags"]),
-            " ".join(it["concern_flags"]),
-        ]).lower()
-        return iq_low in hay_item
+        for z_req in zip_tokens:
+            if z_req not in by_zip and f"ZIP-{z_req}" not in deleted_keys:
+                by_zip[z_req] = {
+                    "row_key": f"ZIP-{z_req}",
+                    "zip": z_req,
+                    "leads_total": 0,
+                    "sold_to_d2": 0,
+                    "left_to_sell": 0,
+                    "hazard_total": 0,
+                    "concern_total": 0,
+                    "d2_names": set(),
+                }
 
-    filtered_harvest_leads = [
-        it for it in harvest_items
-        if _matches_item(it) and (lead_mode == "total" or not it["is_sold"])
-    ]
-    filtered_ad_hoc_leads = [it for it in ad_hoc_items if _matches_item(it)]
+        for z_k in sorted(by_zip.keys()):
+            b = by_zip[z_k]
+            if b["row_key"] in deleted_keys:
+                continue
+            b["d2_summary"] = ", ".join(sorted(b["d2_names"])) if b["d2_names"] else "None assigned"
+            zip_inventory_rows.append(b)
+            zip_inventory_totals["leads_total"] += b["leads_total"]
+            zip_inventory_totals["sold_to_d2"] += b["sold_to_d2"]
+            zip_inventory_totals["left_to_sell"] += b["left_to_sell"]
+            zip_inventory_totals["hazard_total"] += b["hazard_total"]
+            zip_inventory_totals["concern_total"] += b["concern_total"]
 
-    page_titles = {
-        "global": "Global Reports",
-        "single_d2": "Single D2 Reports",
-        "harvesting": "Lead Harvesting",
-    }
+    elif cat_slice == "hazard_trees" and not validation_error:
+        zip_tokens = [p.strip() for p in search_q.split(",") if p.strip()]
+        for r in all_records:
+            if r["row_key"] in deleted_keys:
+                continue
+            if zip_tokens and r["zip"] not in zip_tokens:
+                continue
+            if r["hazard_flags"]:
+                hazard_rows.append(r)
+
+    elif cat_slice == "trees_of_concern" and not validation_error:
+        zip_tokens = [p.strip() for p in search_q.split(",") if p.strip()]
+        for r in all_records:
+            if r["row_key"] in deleted_keys:
+                continue
+            if zip_tokens and r["zip"] not in zip_tokens:
+                continue
+            if r["concern_flags"] or r["is_ad_hoc"]:
+                concern_rows.append(r)
+
+    active_validation_filters = r_state.get("validation_filters", [])
+    if cat_slice == "lead_validation_filters" and search_q and not validation_error:
+        active_validation_filters = [f for f in active_validation_filters if q_lower in f.lower()]
 
     return render_template(
         "d6_global_reports.html",
-        page_title=page_titles.get(report_view, "Global Reports"),
+        page_title=f"Reports • {active_cat['label']}",
         scoreboard=globals().get("SCOREBOARD") or {},
-        report_view=report_view,
-        zip_q=zip_q,
-        q=search_q,
+        categories=categories,
+        active_cat=active_cat,
+        cat_id=cat_id,
+        cat_slice=cat_slice,
         search_q=search_q,
+        validation_error=validation_error,
+        ai_confirm_prompt=ai_confirm_prompt,
+        status_banner=status_banner,
         selected_tenant=selected_tenant,
-        matched_tenants=matched_tenants,
         monthly_reports=monthly_reports,
         active_month_report=active_month_report,
         selected_month=selected_month,
-        lead_mode=lead_mode,
-        validity_filter=validity_filter,
-        item_search_q=item_search_q,
-        leads_total_count=leads_total_count,
-        leads_left_to_sell_count=leads_left_to_sell_count,
-        leads_sold_count=leads_sold_count,
-        hazard_flag_counts=hazard_flag_counts,
-        concern_flag_counts=concern_flag_counts,
-        custom_validity_rules=custom_flags_store.get("validity", []),
-        harvest_leads=filtered_harvest_leads,
-        ad_hoc_leads=filtered_ad_hoc_leads,
-        flash_msg=None,
+        sku_results=sku_results,
+        zip_inventory_rows=zip_inventory_rows,
+        zip_inventory_totals=zip_inventory_totals,
+        hazard_rows=hazard_rows,
+        concern_rows=concern_rows,
+        hazard_flags=r_state.get("hazard_flags", []),
+        concern_flags=r_state.get("concern_flags", []),
+        validation_filters=active_validation_filters,
+        added_overrides=added_overrides,
+        deleted_count=len(deleted_keys),
     )
+
 
 
 @app.route("/d6/publications", methods=["GET", "POST"])

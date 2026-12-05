@@ -1,19 +1,104 @@
 {% extends "d6_base.html" %}
 {% block d6_content %}
-  {% set v_mode = report_view if report_view is defined else 'global' %}
   {% set m_list = monthly_reports if monthly_reports is defined else [] %}
   {% set m_active = active_month_report if active_month_report is defined and active_month_report else (m_list[0] if m_list else {}) %}
   {% set sel_t = selected_tenant if selected_tenant is defined and selected_tenant else None %}
   {% set v_phone = (sel_t.phone or sel_t.dispatch_phone or (sel_t.phones[0] if sel_t.phones else '-')) if sel_t else '-' %}
 
   <div style="display:flex;flex-direction:column;gap:12px;">
-    {% if v_mode == 'single_d2' %}
-      <!-- Single D2: Months directly below scoreboard/hold queue, search bar to pick D2, no auto-loaded D2 -->
+    <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
+      <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
+        {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
+        <select name="cat" onchange="this.form.submit()" aria-label="Report Category"
+                style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:7px 10px;font-size:0.88rem;font-weight:700;min-width:255px;">
+          {% for c in categories %}
+            <option value="{{ c.id }}" {% if c.id == cat_id %}selected{% endif %}>{{ c.label }}</option>
+          {% endfor %}
+        </select>
+
+        <input type="text" name="q" value="{{ search_q or '' }}"
+               placeholder="{{ active_cat.placeholder }}"
+               {% if active_cat.input_type == 'none' %}disabled{% endif %}
+               style="flex:1;min-width:240px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:7px 10px;font-size:0.86rem;opacity:{{ '0.55' if active_cat.input_type == 'none' else '1' }};" />
+
+        <button type="submit" class="btn btn-sm"
+                style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:7px 16px;">
+          Apply
+        </button>
+
+        <button type="button" onclick="var p=document.getElementById('cat-mgr-panel');p.style.display=(p.style.display==='none'?'flex':'none');"
+                class="btn btn-sm"
+                style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;font-weight:600;padding:7px 12px;">
+          Manage Categories
+        </button>
+      </form>
+      <div style="font-size:0.78rem;color:#94a3b8;">
+        <strong style="color:#38bdf8;">Expected input:</strong> {{ active_cat.hint }}
+      </div>
+    </div>
+
+    {% if validation_error %}
+      <div role="alert" style="background:#450a0a;border:1px solid #f87171;color:#fecaca;border-radius:8px;padding:10px 14px;font-size:0.86rem;font-weight:600;">
+        Input Notice: {{ validation_error }}
+      </div>
+      <script>window.addEventListener('DOMContentLoaded',function(){ alert({{ validation_error | tojson }}); });</script>
+    {% endif %}
+
+    {% if status_banner %}
+      <div style="background:#052e16;border:1px solid #4ade80;color:#bbf7d0;border-radius:8px;padding:9px 14px;font-size:0.84rem;font-weight:600;">
+        {{ status_banner }}
+      </div>
+    {% endif %}
+
+    <div id="cat-mgr-panel" style="display:none;flex-direction:column;gap:10px;background:#0f172a;border:1px solid #475569;border-radius:10px;padding:12px 14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="color:#f8fafc;font-size:0.9rem;">Add or Delete Dropdown Categories</strong>
+        <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id) }}" style="margin:0;">
+          <input type="hidden" name="action" value="restore_default_categories" />
+          <button type="submit" class="btn btn-sm" style="background:#1e293b;color:#93c5fd;border:1px solid #38bdf8;font-size:0.75rem;padding:4px 10px;">Restore 7 Defaults</button>
+        </form>
+      </div>
+      <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id) }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
+        <input type="hidden" name="action" value="add_dropdown_category" />
+        <input type="text" name="new_cat_label" placeholder="New category title..." style="background:#131c2e;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:6px 9px;font-size:0.82rem;min-width:190px;" />
+        <select name="new_cat_slice" style="background:#131c2e;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:6px 9px;font-size:0.82rem;">
+          <option value="sold_zip_inventory">Data: Sold to D2s / ZIP Inventory</option>
+          <option value="sku_lookup">Data: SKU Lookup + Audit</option>
+          <option value="hazard_trees">Data: Hazard Trees</option>
+          <option value="trees_of_concern">Data: Trees of Concern</option>
+          <option value="lead_validation_filters">Data: Validation Filters</option>
+          <option value="single_contractor">Data: Single Contractor</option>
+          <option value="global_monthly">Data: Global Monthly</option>
+        </select>
+        <select name="new_cat_input" style="background:#131c2e;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:6px 9px;font-size:0.82rem;">
+          <option value="zip_optional">Input: Optional 5-digit ZIP(s)</option>
+          <option value="zip_or_d2">Input: ZIP(s) or D2 Name</option>
+          <option value="sku">Input: SKU / Range / List</option>
+          <option value="contractor">Input: Contractor Name</option>
+          <option value="keyword_optional">Input: Optional Keyword</option>
+          <option value="none">Input: None (Monthly)</option>
+        </select>
+        <input type="text" name="new_cat_placeholder" placeholder="Search bar hint text..." style="background:#131c2e;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:6px 9px;font-size:0.82rem;flex:1;min-width:180px;" />
+        <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;font-weight:700;padding:6px 12px;">Add Category</button>
+      </form>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        {% for c in categories %}
+          <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id) }}" style="display:inline-flex;align-items:center;gap:6px;background:#131c2e;border:1px solid #334155;border-radius:6px;padding:3px 8px;margin:0;">
+            <input type="hidden" name="action" value="delete_dropdown_category" />
+            <input type="hidden" name="del_cat_id" value="{{ c.id }}" />
+            <span style="font-size:0.78rem;color:#e2e8f0;">{{ c.label }}</span>
+            <button type="submit" title="Delete category" style="background:none;border:none;color:#f87171;font-weight:700;cursor:pointer;padding:0 2px;">&times;</button>
+          </form>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if cat_slice in ('global_monthly', 'single_contractor') %}
       <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
         <span style="font-size:0.76rem;color:#94a3b8;font-weight:700;margin-right:4px;">Months:</span>
         {% for m in m_list %}
           {% set is_cur_m = (m.ym == m_active.ym) %}
-          <a href="{{ url_for('d6_global_reports', view='single_d2', q=search_q, month=m.ym) }}"
+          <a href="{{ url_for('d6_global_reports', cat=cat_id, q=search_q, month=m.ym) }}"
              class="btn btn-sm"
              style="text-decoration:none;font-size:0.78rem;font-weight:700;padding:5px 10px;border-radius:6px;border:1px solid #38bdf8;background:{{ '#0284c7' if is_cur_m else '#0f172a' }};color:#ffffff;">
             {{ m.month }}
@@ -21,17 +106,7 @@
         {% endfor %}
       </div>
 
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
-        <strong style="color:#38bdf8;font-size:0.95rem;">Select D2 Tenant</strong>
-        <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;gap:8px;align-items:center;margin:0;">
-          <input type="hidden" name="view" value="single_d2" />
-          {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
-          <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Search D2 tenant..." style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:0.86rem;" />
-          <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:6px 14px;">Search</button>
-        </form>
-      </div>
-
-      {% if sel_t %}
+      {% if cat_slice == 'single_contractor' and sel_t %}
         <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:0.84rem;">
           <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Vitals • Name</span><strong>{{ sel_t.short_name or sel_t.company_legal_name or sel_t.username }}</strong></div>
           <div><span style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;display:block;">Company</span><strong>{{ sel_t.company_legal_name or '-' }}</strong></div>
@@ -42,308 +117,287 @@
         </div>
       {% endif %}
 
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263348;padding-bottom:8px;">
-          <strong style="color:#f8fafc;font-size:1rem;">{{ m_active.month }} Report</strong>
-          <span style="font-size:0.8rem;color:#94a3b8;">{{ m_active.ym }}</span>
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;font-size:0.85rem;">
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Monies Received</div>
-            <div style="font-weight:800;font-size:1rem;color:#4ade80;">${{ "%.2f"|format(m_active.total_monies_received or 0) }}</div>
+      {% if cat_slice == 'global_monthly' or sel_t %}
+        <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="color:#f8fafc;font-size:1rem;">{{ m_active.month }}</strong>
+            <span style="font-size:0.78rem;color:#94a3b8;">{{ active_cat.label }}</span>
           </div>
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Appointments Set</div>
-            <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_appointments_set or 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Sold</div>
-            <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_sold or 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Projected</div>
-            <div style="font-weight:800;font-size:1rem;color:#38bdf8;">${{ "%.2f"|format(m_active.total_projected or 0) }}</div>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:0.85rem;">
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-              <strong style="color:#38bdf8;">Total SMS</strong>
-              <strong>{{ m_active.total_sms or 0 }}</strong>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
+            <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+              <div style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;">Total Monies Received</div>
+              <div style="font-size:1.25rem;font-weight:800;color:#4ade80;margin-top:4px;">${{ "%.2f"|format(m_active.total_monies_received or 0) }}</div>
             </div>
-            <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
-              <div style="display:flex;justify-content:space-between;"><span>Resets</span><strong>{{ m_active.sms_resets or 0 }}</strong></div>
-              <div style="display:flex;justify-content:space-between;"><span>First Appointment Set</span><strong>{{ m_active.sms_first_appointment_set or 0 }}</strong></div>
-              <div style="display:flex;justify-content:space-between;"><span>Sorry We Missed You</span><strong>{{ m_active.sms_sorry_we_missed_you or 0 }}</strong></div>
+            <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+              <div style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;">Total Appointments Set</div>
+              <div style="font-size:1.25rem;font-weight:800;color:#f8fafc;margin-top:4px;">{{ m_active.total_appointments_set or 0 }}</div>
+            </div>
+            <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+              <div style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;">Total Sold</div>
+              <div style="font-size:1.25rem;font-weight:800;color:#38bdf8;margin-top:4px;">{{ m_active.total_sold or 0 }}</div>
+            </div>
+            <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
+              <div style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;">Total Projected</div>
+              <div style="font-size:1.25rem;font-weight:800;color:#fbbf24;margin-top:4px;">${{ "%.2f"|format(m_active.total_projected or 0) }}</div>
             </div>
           </div>
-
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-              <strong style="color:#38bdf8;">Copies</strong>
-              <strong>{{ m_active.total_copies or 0 }}</strong>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
+            <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;font-size:0.84rem;">
+              <div style="font-weight:700;color:#38bdf8;margin-bottom:6px;">Total SMS: {{ m_active.total_sms or 0 }}</div>
+              <div style="display:flex;justify-content:space-between;color:#cbd5e1;"><span>Resets:</span><strong>{{ m_active.sms_resets or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;color:#cbd5e1;"><span>First Appointment Set:</span><strong>{{ m_active.sms_first_appointment_set or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;color:#cbd5e1;"><span>Sorry We Missed You:</span><strong>{{ m_active.sms_sorry_we_missed_you or 0 }}</strong></div>
             </div>
-            <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
-              <div style="display:flex;justify-content:space-between;"><span>SMS Copies Sent</span><strong>{{ m_active.sms_copies_sent or 0 }}</strong></div>
-              <div style="display:flex;justify-content:space-between;"><span>Leads</span><strong>{{ m_active.leads or 0 }}</strong></div>
-              <div style="display:flex;justify-content:space-between;"><span>Adhocs</span><strong>{{ m_active.adhocs or 0 }}</strong></div>
+            <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;font-size:0.84rem;">
+              <div style="font-weight:700;color:#38bdf8;margin-bottom:6px;">Total Copies: {{ m_active.total_copies or 0 }}</div>
+              <div style="display:flex;justify-content:space-between;color:#cbd5e1;"><span>SMS Copies Sent:</span><strong>{{ m_active.sms_copies_sent or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;color:#cbd5e1;"><span>Leads:</span><strong>{{ m_active.leads or 0 }}</strong></div>
+              <div style="display:flex;justify-content:space-between;color:#cbd5e1;"><span>Adhocs:</span><strong>{{ m_active.adhocs or 0 }}</strong></div>
             </div>
           </div>
         </div>
+      {% endif %}
+
+    {% elif cat_slice == 'sku_lookup' %}
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;overflow-x:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="color:#f8fafc;">Defensible SKU Audit &amp; Validity Records ({{ sku_results|length }})</strong>
+          <span style="font-size:0.78rem;color:#94a3b8;">Species designated on sold SKUs for legal criteria</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:0.83rem;color:#e2e8f0;">
+          <thead>
+            <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
+              <th style="padding:7px;">SKU</th>
+              <th style="padding:7px;">Lead #</th>
+              <th style="padding:7px;">ZIP</th>
+              <th style="padding:7px;">Species (Legal)</th>
+              <th style="padding:7px;">Validity &amp; Audit</th>
+              <th style="padding:7px;">Sold to D2</th>
+              <th style="padding:7px;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in sku_results %}
+              <tr style="border-bottom:1px solid #1e293b;">
+                <td style="padding:7px;font-weight:700;color:#38bdf8;">{{ r.sku }}</td>
+                <td style="padding:7px;">{{ r.lead_number }}</td>
+                <td style="padding:7px;">{{ r.zip }}</td>
+                <td style="padding:7px;">{{ r.species }}</td>
+                <td style="padding:7px;">
+                  <span style="font-weight:700;color:{{ '#4ade80' if r.validity_verified else '#f87171' }};">
+                    {{ 'Verified' if r.validity_verified else 'Flagged' }}
+                  </span>
+                  <div style="font-size:0.76rem;color:#94a3b8;">{{ r.audit_note }} ({{ r.verified_ts }})</div>
+                </td>
+                <td style="padding:7px;">{{ r.sold_to_d2 or 'Unsold' }}</td>
+                <td style="padding:7px;">
+                  <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" style="margin:0;">
+                    <input type="hidden" name="action" value="delete_category_result" />
+                    <input type="hidden" name="target_key" value="{{ r.row_key }}" />
+                    <button type="submit" style="background:none;border:1px solid #ef4444;color:#fca5a5;border-radius:5px;padding:2px 7px;font-size:0.74rem;cursor:pointer;">Delete</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="7" style="padding:12px;color:#94a3b8;">No matching SKU audit records found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
 
-    {% elif v_mode == 'harvesting' %}
-      {% set l_mode = lead_mode if lead_mode is defined else 'total' %}
-      {% set v_filt = validity_filter if validity_filter is defined else 'all' %}
-      {% set h_list = harvest_leads if harvest_leads is defined else [] %}
-      {% set ah_list = ad_hoc_leads if ad_hoc_leads is defined else [] %}
-      {% set h_flags = hazard_flag_counts if hazard_flag_counts is defined else {} %}
-      {% set c_flags = concern_flag_counts if concern_flag_counts is defined else {} %}
-      {% set v_rules = custom_validity_rules if custom_validity_rules is defined else [] %}
+    {% elif cat_slice == 'sold_zip_inventory' %}
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;overflow-x:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="color:#f8fafc;">Territory ZIP Inventory &amp; Sold to D2s</strong>
+          <span style="font-size:0.78rem;color:#94a3b8;">Sold to D2s remains visible at 0 when unassigned</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:0.84rem;color:#e2e8f0;">
+          <thead>
+            <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
+              <th style="padding:7px;">ZIP</th>
+              <th style="padding:7px;">Leads Total</th>
+              <th style="padding:7px;">Sold to D2s</th>
+              <th style="padding:7px;">Leads Left to Sell</th>
+              <th style="padding:7px;">Total Hazard Trees</th>
+              <th style="padding:7px;">Total Trees of Concern</th>
+              <th style="padding:7px;">Assigned D2</th>
+              <th style="padding:7px;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in zip_inventory_rows %}
+              <tr style="border-bottom:1px solid #1e293b;">
+                <td style="padding:7px;font-weight:700;color:#38bdf8;">{{ row.zip }}</td>
+                <td style="padding:7px;">{{ row.leads_total }}</td>
+                <td style="padding:7px;font-weight:700;color:{{ '#4ade80' if row.sold_to_d2 > 0 else '#cbd5e1' }};">{{ row.sold_to_d2 }}</td>
+                <td style="padding:7px;font-weight:700;color:#fbbf24;">{{ row.left_to_sell }}</td>
+                <td style="padding:7px;">{{ row.hazard_total }}</td>
+                <td style="padding:7px;">{{ row.concern_total }}</td>
+                <td style="padding:7px;font-size:0.8rem;color:#cbd5e1;">{{ row.d2_summary }}</td>
+                <td style="padding:7px;">
+                  <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" style="margin:0;">
+                    <input type="hidden" name="action" value="delete_category_result" />
+                    <input type="hidden" name="target_key" value="{{ row.row_key }}" />
+                    <button type="submit" style="background:none;border:1px solid #ef4444;color:#fca5a5;border-radius:5px;padding:2px 7px;font-size:0.74rem;cursor:pointer;">Delete</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="8" style="padding:12px;color:#94a3b8;">No ZIP inventory records matched.</td></tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr style="background:#0f172a;border-top:2px solid #38bdf8;font-weight:800;color:#f8fafc;">
+              <td style="padding:8px;">Totals</td>
+              <td style="padding:8px;">{{ zip_inventory_totals.leads_total }}</td>
+              <td style="padding:8px;color:#4ade80;">{{ zip_inventory_totals.sold_to_d2 }}</td>
+              <td style="padding:8px;color:#fbbf24;">{{ zip_inventory_totals.left_to_sell }}</td>
+              <td style="padding:8px;">{{ zip_inventory_totals.hazard_total }}</td>
+              <td style="padding:8px;">{{ zip_inventory_totals.concern_total }}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
 
-      <!-- Box 1: ZIP search, SKU/Lead #/sold/flag search, validity filter, radio buttons -->
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
-        <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
-          <input type="hidden" name="view" value="harvesting" />
-          <input type="text" name="zip" value="{{ zip_q or '' }}" placeholder="ZIP code (e.g. 81101)..." style="width:155px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 9px;font-size:0.84rem;" />
-          <input type="text" name="item_q" value="{{ item_search_q or '' }}" placeholder="Search SKU, Lead #, sold, or pine..." style="min-width:225px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 9px;font-size:0.84rem;" />
-          <select name="validity" style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 9px;font-size:0.84rem;">
-            <option value="all" {% if v_filt == 'all' %}selected{% endif %}>Validity: All</option>
-            <option value="valid" {% if v_filt == 'valid' %}selected{% endif %}>Validity: Verified</option>
-            <option value="invalid" {% if v_filt == 'invalid' %}selected{% endif %}>Validity: Flagged/Invalid</option>
+    {% elif cat_slice in ('hazard_trees', 'trees_of_concern', 'lead_validation_filters') %}
+      {% set active_rule_list = hazard_flags if cat_slice == 'hazard_trees' else (concern_flags if cat_slice == 'trees_of_concern' else validation_filters) %}
+      {% set rule_heading = 'Database Hazard Flags (No Species)' if cat_slice == 'hazard_trees' else ('Forward 3-4 Year Concern & D5 Ad Hoc Flags (No Species)' if cat_slice == 'trees_of_concern' else 'Active Lead Validation Filters') %}
+
+      {% if ai_confirm_prompt %}
+        <div style="background:#172554;border:1px solid #60a5fa;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
+          <strong style="color:#93c5fd;font-size:0.9rem;">AI Accuracy &amp; Duplicate Verification</strong>
+          <div style="font-size:0.85rem;color:#e2e8f0;">
+            You requested to <strong>{{ ai_confirm_prompt.rule_op | upper }}</strong>:
+            <span style="background:#0f172a;padding:2px 8px;border-radius:5px;border:1px solid #38bdf8;color:#fff;">"{{ ai_confirm_prompt.plain_text }}"</span>
+          </div>
+          {% if ai_confirm_prompt.duplicates %}
+            <div style="font-size:0.82rem;color:#fde047;">
+              Similar / overlapping entry already in this list: {{ ai_confirm_prompt.duplicates | join(' | ') }}
+            </div>
+          {% else %}
+            <div style="font-size:0.82rem;color:#86efac;">No duplicate entry detected in this category.</div>
+          {% endif %}
+          <div style="display:flex;gap:8px;align-items:center;">
+            <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" style="margin:0;">
+              <input type="hidden" name="action" value="commit_plain_rule" />
+              <input type="hidden" name="rule_op" value="{{ ai_confirm_prompt.rule_op }}" />
+              <input type="hidden" name="plain_text" value="{{ ai_confirm_prompt.plain_text }}" />
+              <button type="submit" class="btn btn-sm" style="background:#16a34a;color:#fff;border:1px solid #4ade80;font-weight:700;padding:5px 12px;">
+                Confirm {{ ai_confirm_prompt.rule_op | capitalize }}
+              </button>
+            </form>
+            <a href="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" class="btn btn-sm" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;text-decoration:none;padding:5px 12px;">Cancel</a>
+          </div>
+        </div>
+      {% endif %}
+
+      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="color:#f8fafc;">{{ rule_heading }} ({{ active_rule_list|length }})</strong>
+        </div>
+
+        <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
+          <input type="hidden" name="action" value="stage_plain_rule" />
+          <select name="rule_op" style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 9px;font-size:0.83rem;">
+            <option value="add">Add Plain-English Entry</option>
+            <option value="delete">Delete Plain-English Entry</option>
           </select>
-          <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;color:#f8fafc;cursor:pointer;">
-            <input type="radio" name="lead_mode" value="total" {% if l_mode == 'total' %}checked{% endif %} />
-            Leads Total ({{ leads_total_count if leads_total_count is defined else 0 }})
-          </label>
-          <label style="display:flex;align-items:center;gap:4px;font-size:0.82rem;color:#f8fafc;cursor:pointer;">
-            <input type="radio" name="lead_mode" value="left_to_sell" {% if l_mode == 'left_to_sell' %}checked{% endif %} />
-            Leads Left to Sell ({{ leads_left_to_sell_count if leads_left_to_sell_count is defined else 0 }})
-          </label>
-          <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:1px solid #38bdf8;font-weight:700;padding:5px 14px;">Search</button>
+          <input type="text" name="plain_text" placeholder="Type plain-English flag or validation filter for AI verification..." style="flex:1;min-width:240px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:6px 10px;font-size:0.84rem;" />
+          <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#fff;border:1px solid #38bdf8;font-weight:700;padding:6px 12px;">Verify with AI</button>
         </form>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:0.84rem;">
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:8px 10px;">
-            <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Leads Total</div>
-            <div style="font-weight:800;font-size:1rem;">{{ leads_total_count if leads_total_count is defined else 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:8px 10px;">
-            <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Leads Left to Sell</div>
-            <div style="font-weight:800;font-size:1rem;color:#4ade80;">{{ leads_left_to_sell_count if leads_left_to_sell_count is defined else 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:8px 10px;">
-            <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Sold to D2s (in ZIP)</div>
-            <div style="font-weight:800;font-size:1rem;color:#38bdf8;">{{ leads_sold_count if leads_sold_count is defined else 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:8px 10px;">
-            <div style="color:#94a3b8;font-size:0.7rem;text-transform:uppercase;">Ad Hoc Count</div>
-            <div style="font-weight:800;font-size:1rem;">{{ ah_list|length }}</div>
-          </div>
-        </div>
-      </div>
+        <ul style="margin:0;padding-left:18px;color:#e2e8f0;font-size:0.84rem;display:flex;flex-direction:column;gap:5px;">
+          {% for item in active_rule_list %}
+            <li style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #1e293b;padding-bottom:4px;">
+              <span>{{ item }}</span>
+              <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" style="margin:0;">
+                <input type="hidden" name="action" value="stage_plain_rule" />
+                <input type="hidden" name="rule_op" value="delete" />
+                <input type="hidden" name="plain_text" value="{{ item }}" />
+                <button type="submit" style="background:none;border:1px solid #475569;color:#fca5a5;border-radius:5px;padding:1px 7px;font-size:0.73rem;cursor:pointer;">Remove</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
 
-      <!-- Box 2: Hazard Tree Flags, Tree of Concerns Flags, & Validity Filters + Plain-English Flag Inputs -->
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:0.84rem;">
-        <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
-          <strong style="color:#f59e0b;">Hazard Tree Flags</strong>
-          {% if h_flags %}
-            {% for fname, fcnt in h_flags.items() %}
-              <div style="display:flex;justify-content:space-between;font-size:0.82rem;padding:2px 0;"><span>{{ fname }}</span><strong>{{ fcnt }}</strong></div>
-            {% endfor %}
-          {% else %}
-            <div style="font-size:0.82rem;color:#cbd5e1;">0</div>
-          {% endif %}
-          <form method="post" action="{{ url_for('d6_global_reports', view='harvesting', zip=zip_q, item_q=item_search_q, validity=v_filt, lead_mode=l_mode) }}" style="display:flex;gap:6px;margin-top:auto;">
-            <input type="hidden" name="action" value="add_hazard_flag" />
-            <input type="text" name="plain_flag" placeholder="Plain-English hazard flag..." style="flex:1;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:0.8rem;" />
-            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:none;font-weight:700;padding:4px 10px;">Add</button>
-          </form>
-        </div>
-
-        <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
-          <strong style="color:#38bdf8;">Tree of Concerns Flags</strong>
-          {% if c_flags %}
-            {% for cname, ccnt in c_flags.items() %}
-              <div style="display:flex;justify-content:space-between;font-size:0.82rem;padding:2px 0;"><span>{{ cname }}</span><strong>{{ ccnt }}</strong></div>
-            {% endfor %}
-          {% else %}
-            <div style="font-size:0.82rem;color:#cbd5e1;">0</div>
-          {% endif %}
-          <form method="post" action="{{ url_for('d6_global_reports', view='harvesting', zip=zip_q, item_q=item_search_q, validity=v_filt, lead_mode=l_mode) }}" style="display:flex;gap:6px;margin-top:auto;">
-            <input type="hidden" name="action" value="add_concern_flag" />
-            <input type="text" name="plain_flag" placeholder="Plain-English concern flag..." style="flex:1;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:0.8rem;" />
-            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:none;font-weight:700;padding:4px 10px;">Add</button>
-          </form>
-        </div>
-
-        <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;">
-          <strong style="color:#4ade80;">Validity Rules</strong>
-          {% if v_rules %}
-            {% for r_txt in v_rules %}
-              <div style="font-size:0.82rem;color:#cbd5e1;">{{ r_txt }}</div>
-            {% endfor %}
-          {% else %}
-            <div style="font-size:0.82rem;color:#cbd5e1;">0 custom rules</div>
-          {% endif %}
-          <form method="post" action="{{ url_for('d6_global_reports', view='harvesting', zip=zip_q, item_q=item_search_q, validity=v_filt, lead_mode=l_mode) }}" style="display:flex;gap:6px;margin-top:auto;">
-            <input type="hidden" name="action" value="add_validity_rule" />
-            <input type="text" name="plain_flag" placeholder="Plain-English validity rule..." style="flex:1;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:4px 8px;font-size:0.8rem;" />
-            <button type="submit" class="btn btn-sm" style="background:#0284c7;color:#ffffff;border:none;font-weight:700;padding:4px 10px;">Add</button>
-          </form>
-        </div>
-      </div>
-
-      <!-- Harvested Leads Table -->
-      <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 12px;">
-        <strong style="color:#f8fafc;font-size:0.9rem;display:block;margin-bottom:6px;">Harvested Leads ({{ h_list|length }})</strong>
-        <div style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
-            <thead>
-              <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
-                <th style="padding:6px 8px;">Lead #</th>
-                <th style="padding:6px 8px;">SKU</th>
-                <th style="padding:6px 8px;">ZIP</th>
-                <th style="padding:6px 8px;">Hazard Tree Flags</th>
-                <th style="padding:6px 8px;">Tree of Concerns</th>
-                <th style="padding:6px 8px;">Validity</th>
-                <th style="padding:6px 8px;">Sold to D2</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for item in h_list %}
-                <tr style="border-bottom:1px solid #1e293b;">
-                  <td style="padding:6px 8px;font-weight:700;">{{ item.lead_number }}</td>
-                  <td style="padding:6px 8px;color:#38bdf8;font-weight:700;">{{ item.sku }}</td>
-                  <td style="padding:6px 8px;">{{ item.zip }}</td>
-                  <td style="padding:6px 8px;">{{ item.hazard_flags | join(', ') if item.hazard_flags else '0' }}</td>
-                  <td style="padding:6px 8px;">{{ item.concern_flags | join(', ') if item.concern_flags else '0' }}</td>
-                  <td style="padding:6px 8px;">{{ 'Verified' if item.validity_verified else 'Flagged' }}</td>
-                  <td style="padding:6px 8px;">{{ item.sold_to_d2 if item.is_sold else '0' }}</td>
-                </tr>
-              {% else %}
-                <tr>
-                  <td colspan="7" style="padding:8px;color:#94a3b8;">0 leads matched.</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Separately Listed Ad Hoc Section -->
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:10px 12px;">
-        <strong style="color:#38bdf8;font-size:0.9rem;display:block;margin-bottom:6px;">Ad Hoc ({{ ah_list|length }})</strong>
-        {% if ah_list %}
-          <div style="overflow-x:auto;">
-            <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+        {% if cat_slice in ('hazard_trees', 'trees_of_concern') %}
+          {% set rows_list = hazard_rows if cat_slice == 'hazard_trees' else concern_rows %}
+          <div style="margin-top:6px;overflow-x:auto;">
+            <strong style="color:#94a3b8;font-size:0.8rem;display:block;margin-bottom:6px;">
+              Matching Historical / Projected Records ({{ rows_list|length }}) — Species omitted
+            </strong>
+            <table style="width:100%;border-collapse:collapse;font-size:0.83rem;color:#e2e8f0;">
               <thead>
                 <tr style="border-bottom:1px solid #334155;color:#94a3b8;text-align:left;">
-                  <th style="padding:6px 8px;">Lead #</th>
-                  <th style="padding:6px 8px;">SKU</th>
-                  <th style="padding:6px 8px;">ZIP</th>
-                  <th style="padding:6px 8px;">Hazard Tree Flags</th>
-                  <th style="padding:6px 8px;">Tree of Concerns</th>
-                  <th style="padding:6px 8px;">Validity</th>
-                  <th style="padding:6px 8px;">Sold to D2</th>
+                  <th style="padding:6px;">Lead #</th>
+                  <th style="padding:6px;">SKU</th>
+                  <th style="padding:6px;">ZIP</th>
+                  <th style="padding:6px;">Flags</th>
+                  <th style="padding:6px;">Action</th>
                 </tr>
               </thead>
               <tbody>
-                {% for ah in ah_list %}
+                {% for r in rows_list %}
                   <tr style="border-bottom:1px solid #1e293b;">
-                    <td style="padding:6px 8px;font-weight:700;">{{ ah.lead_number }}</td>
-                    <td style="padding:6px 8px;color:#38bdf8;font-weight:700;">{{ ah.sku }}</td>
-                    <td style="padding:6px 8px;">{{ ah.zip }}</td>
-                    <td style="padding:6px 8px;">{{ ah.hazard_flags | join(', ') if ah.hazard_flags else '0' }}</td>
-                    <td style="padding:6px 8px;">{{ ah.concern_flags | join(', ') if ah.concern_flags else '0' }}</td>
-                    <td style="padding:6px 8px;">{{ 'Verified' if ah.validity_verified else 'Flagged' }}</td>
-                    <td style="padding:6px 8px;">{{ ah.sold_to_d2 if ah.is_sold else '0' }}</td>
+                    <td style="padding:6px;font-weight:700;">{{ r.lead_number }}</td>
+                    <td style="padding:6px;color:#38bdf8;">{{ r.sku }}</td>
+                    <td style="padding:6px;">{{ r.zip }}</td>
+                    <td style="padding:6px;">{{ (r.hazard_flags if cat_slice == 'hazard_trees' else r.concern_flags) | join(', ') or ('D5 Ad Hoc Item' if r.is_ad_hoc else '-') }}</td>
+                    <td style="padding:6px;">
+                      <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" style="margin:0;">
+                        <input type="hidden" name="action" value="delete_category_result" />
+                        <input type="hidden" name="target_key" value="{{ r.row_key }}" />
+                        <button type="submit" style="background:none;border:1px solid #ef4444;color:#fca5a5;border-radius:5px;padding:2px 7px;font-size:0.74rem;cursor:pointer;">Delete</button>
+                      </form>
+                    </td>
                   </tr>
+                {% else %}
+                  <tr><td colspan="5" style="padding:10px;color:#94a3b8;">No matching records for this filter.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
-        {% else %}
-          <div style="font-size:0.82rem;color:#cbd5e1;">0</div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    <div style="background:#0f172a;border:1px solid #263348;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+        <span style="font-size:0.82rem;color:#cbd5e1;">
+          <strong style="color:#38bdf8;">Persistent Overrides ({{ active_cat.label }} only):</strong>
+          {{ added_overrides|length }} added • {{ deleted_count }} hidden across searches
+        </span>
+        {% if added_overrides or deleted_count %}
+          <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" style="margin:0;">
+            <input type="hidden" name="action" value="clear_category_overrides" />
+            <button type="submit" class="btn btn-sm" style="background:#1e293b;color:#fca5a5;border:1px solid #ef4444;font-size:0.74rem;padding:3px 9px;">Reset Category Overrides</button>
+          </form>
         {% endif %}
       </div>
 
-      <!-- Bottom Totals Bar (no month tabs/report card on Lead Harvesting) -->
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-size:0.84rem;">
-        <div><strong>Totals:</strong></div>
-        <div>Leads Total: <strong>{{ leads_total_count if leads_total_count is defined else 0 }}</strong></div>
-        <div>Leads Left to Sell: <strong>{{ leads_left_to_sell_count if leads_left_to_sell_count is defined else 0 }}</strong></div>
-        <div>Sold to D2s: <strong>{{ leads_sold_count if leads_sold_count is defined else 0 }}</strong></div>
-        <div>Ad Hoc: <strong>{{ ah_list|length }}</strong></div>
-      </div>
+      <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
+        <input type="hidden" name="action" value="add_category_override" />
+        <input type="text" name="ov_label" placeholder="Add persistent result item to this category..." style="flex:1;min-width:210px;background:#131c2e;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:5px 9px;font-size:0.82rem;" />
+        <input type="text" name="ov_zip" placeholder="ZIP (optional)" style="width:110px;background:#131c2e;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:5px 9px;font-size:0.82rem;" />
+        <input type="text" name="ov_detail" placeholder="Note / value (optional)" style="flex:1;min-width:160px;background:#131c2e;color:#f8fafc;border:1px solid #334155;border-radius:6px;padding:5px 9px;font-size:0.82rem;" />
+        <button type="submit" class="btn btn-sm" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;font-weight:700;padding:5px 11px;">+ Add Persistent Result</button>
+      </form>
 
-    {% else %}
-      <!-- Global Reports: Months directly below scoreboard/hold queue, no tenant search/vitals box -->
-      <div style="background:#131c2e;border:1px solid #263348;border-radius:10px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-        <span style="font-size:0.76rem;color:#94a3b8;font-weight:700;margin-right:4px;">Months:</span>
-        {% for m in m_list %}
-          {% set is_cur_m = (m.ym == m_active.ym) %}
-          <a href="{{ url_for('d6_global_reports', view='global', month=m.ym) }}"
-             class="btn btn-sm"
-             style="text-decoration:none;font-size:0.78rem;font-weight:700;padding:5px 10px;border-radius:6px;border:1px solid #38bdf8;background:{{ '#0284c7' if is_cur_m else '#0f172a' }};color:#ffffff;">
-            {{ m.month }}
-          </a>
-        {% endfor %}
-      </div>
-
-      <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #263348;padding-bottom:8px;">
-          <strong style="color:#f8fafc;font-size:1rem;">{{ m_active.month }} Report</strong>
-          <span style="font-size:0.8rem;color:#94a3b8;">{{ m_active.ym }}</span>
+      {% if added_overrides %}
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          {% for ov in added_overrides %}
+            <div style="display:flex;justify-content:space-between;align-items:center;background:#131c2e;border:1px solid #1e293b;border-radius:6px;padding:5px 9px;font-size:0.81rem;color:#e2e8f0;">
+              <span><strong>{{ ov.label }}</strong> • ZIP: {{ ov.zip }} — {{ ov.detail }}</span>
+              <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, q=search_q) }}" style="margin:0;">
+                <input type="hidden" name="action" value="delete_category_result" />
+                <input type="hidden" name="target_key" value="{{ ov.id }}" />
+                <button type="submit" style="background:none;border:none;color:#f87171;font-weight:700;cursor:pointer;">Delete</button>
+              </form>
+            </div>
+          {% endfor %}
         </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;font-size:0.85rem;">
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Monies Received</div>
-            <div style="font-weight:800;font-size:1rem;color:#4ade80;">${{ "%.2f"|format(m_active.total_monies_received or 0) }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Appointments Set</div>
-            <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_appointments_set or 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Sold</div>
-            <div style="font-weight:800;font-size:1rem;color:#f8fafc;">{{ m_active.total_sold or 0 }}</div>
-          </div>
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:9px 11px;">
-            <div style="color:#94a3b8;font-size:0.72rem;text-transform:uppercase;">Total Projected</div>
-            <div style="font-weight:800;font-size:1rem;color:#38bdf8;">${{ "%.2f"|format(m_active.total_projected or 0) }}</div>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;font-size:0.85rem;">
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-              <strong style="color:#38bdf8;">Total SMS</strong>
-              <strong>{{ m_active.total_sms or 0 }}</strong>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
-              <div style="display:flex;justify-content:space-between;"><span>Resets</span><strong>{{ m_active.sms_resets or 0 }}</strong></div>
-              <div style="display:flex;justify-content:space-between;"><span>First Appointment Set</span><strong>{{ m_active.sms_first_appointment_set or 0 }}</strong></div>
-              <div style="display:flex;justify-content:space-between;"><span>Sorry We Missed You</span><strong>{{ m_active.sms_sorry_we_missed_you or 0 }}</strong></div>
-            </div>
-          </div>
-
-          <div style="background:#0f172a;border:1px solid #263348;border-radius:8px;padding:10px 12px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-              <strong style="color:#38bdf8;">Copies</strong>
-              <strong>{{ m_active.total_copies or 0 }}</strong>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem;color:#cbd5e1;">
-              <div style="display:flex;justify-content:space-between;"><span>SMS Copies Sent</span><strong>{{ m_active.sms_copies_sent or 0 }}</strong></div>
-              <div style="display:flex;justify-content:space-between;"><span>Leads</span><strong>{{ m_active.leads or 0 }}</strong></div>
-              <div style="display:flex;justify-content:space-between;"><span>Adhocs</span><strong>{{ m_active.adhocs or 0 }}</strong></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    {% endif %}
+      {% endif %}
+    </div>
   </div>
 {% endblock %}
