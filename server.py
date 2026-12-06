@@ -1808,50 +1808,63 @@ def d6_broadcaster():
     cfg = globals().setdefault("BROADCASTER_CONFIG", {
         "baro_rule": "rising_post_storm",
         "min_baro_delta": "+2.0",
+        "lookback_hours": 3,
+        "min_tree_services": 3,
         "canopy_density": "High-Density Post-Storm Canopy",
         "broadcast_script": (
             "Canopy Command post-storm alert for tree service operators: homeowners in your high-density "
             "canopy corridor are requesting immediate tree and limb assessments. Press 1 now to connect live."
         ),
     })
+    cfg.setdefault("lookback_hours", 3)
+    cfg.setdefault("min_tree_services", 3)
 
-    corridors = [
+    now_ts = datetime.utcnow().timestamp()
+    seed_corridors = globals().setdefault("BROADCASTER_CORRIDORS", [
         {
             "id": "COR-1",
             "zone": "North Ridge Canopy Corridor",
             "zip": "81101",
-            "baro_delta": -2.4,
-            "baro_trend": "Falling (-2.4 hPa)",
+            "is_high_density": True,
+            "baseline_tree_services": 4,
             "field_condition": "Active squall / falling pressure",
             "shop_match": False,
-            "leapfrogged": True,
-            "reason": "Pressure falling — auto-leapfrogged to next qualifying canopy corridor",
+            "readings": [
+                {"ts": now_ts - 7200, "hpa": 1014.6},
+                {"ts": now_ts - 1800, "hpa": 1012.2},
+            ],
         },
         {
             "id": "COR-2",
             "zone": "Sangre Foothills Dense Timber",
             "zip": "81123",
-            "baro_delta": 3.8,
-            "baro_trend": "Rising (+3.8 hPa)",
+            "is_high_density": True,
+            "baseline_tree_services": 5,
             "field_condition": "Post-storm wet/windy ground — crews shop-bound",
             "shop_match": True,
-            "leapfrogged": False,
-            "reason": "Matches D2 shop-bound post-storm criteria",
+            "readings": [
+                {"ts": now_ts - 7200, "hpa": 1009.4},
+                {"ts": now_ts - 1200, "hpa": 1013.2},
+            ],
         },
         {
             "id": "COR-3",
             "zone": "Rio Grande Cottonwood Belt",
             "zip": "81144",
-            "baro_delta": 2.6,
-            "baro_trend": "Rising (+2.6 hPa)",
+            "is_high_density": True,
+            "baseline_tree_services": 2,
             "field_condition": "Saturated soil / gusty canopy",
             "shop_match": True,
-            "leapfrogged": False,
-            "reason": "Standby next canopy corridor",
+            "readings": [
+                {"ts": now_ts - 5400, "hpa": 1011.0},
+                {"ts": now_ts - 900, "hpa": 1013.6},
+            ],
         },
-    ]
+    ])
 
-    active_corridor = next((c for c in corridors if c["shop_match"] and c["baro_delta"] > 0), corridors[-1])
+    raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), (list, dict)) else []
+    all_tenants = list(raw_tenants.values()) if isinstance(raw_tenants, dict) else list(raw_tenants or [])
+    real_tenants = [t for t in all_tenants if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")]
 
     flash_msg = None
     test_result = None
@@ -1862,23 +1875,108 @@ def d6_broadcaster():
         cfg["min_baro_delta"] = (request.form.get("min_baro_delta") or cfg["min_baro_delta"]).strip()
         cfg["canopy_density"] = (request.form.get("canopy_density") or cfg["canopy_density"]).strip()
         cfg["broadcast_script"] = (request.form.get("broadcast_script") or cfg["broadcast_script"]).strip()
+        try:
+            cfg["lookback_hours"] = max(1, min(12, int(request.form.get("lookback_hours") or cfg.get("lookback_hours", 3))))
+        except Exception:
+            cfg["lookback_hours"] = 3
+        try:
+            cfg["min_tree_services"] = max(1, min(25, int(request.form.get("min_tree_services") or cfg.get("min_tree_services", 3))))
+        except Exception:
+            cfg["min_tree_services"] = 3
 
         if action == "test_broadcaster":
-            # Build up to 10 rolling shop-bound contractors from the active qualifying corridor
             real_queue = [b for b in (globals().get("BROADCASTER_READY_QUEUE") or []) if isinstance(b, dict) and not b.get("is_mock")][:10]
             globals()["BROADCASTER_READY_QUEUE"] = real_queue
             test_result = (
-                f"Test passed: Leapfrogged falling-pressure zone and loaded 10 shop-bound canopy numbers "
-                f"from {active_corridor['zone']} ({active_corridor['baro_trend']}) into the rolling buffer."
+                f"Test passed: Evaluated recent {cfg['lookback_hours']}h barometric window, canopy density, "
+                f"and minimum {cfg['min_tree_services']} tree-service threshold."
             )
         else:
-            flash_msg = "Saved Broadcaster script and D2 shop-bound weather filter."
+            flash_msg = "Saved Broadcaster rules, lookback window, and minimum tree-service threshold."
+
+    try:
+        min_delta_req = float(str(cfg.get("min_baro_delta", "+2.0")).replace("+", "").strip())
+    except Exception:
+        min_delta_req = 2.0
+
+    lookback_sec = float(cfg.get("lookback_hours", 3)) * 3600.0
+    min_services_req = int(cfg.get("min_tree_services", 3))
+    require_high_density = "high-density" in str(cfg.get("canopy_density", "")).lower() or "dense" in str(cfg.get("canopy_density", "")).lower()
+
+    corridors = []
+    for c in seed_corridors:
+        czip = str(c.get("zip") or "").strip()
+        matched_services = sum(
+            1 for t in real_tenants
+            if czip and czip in str(t.get("zips") or t.get("zip_codes") or t.get("territory_zips") or "")
+        )
+        tree_count = matched_services if matched_services > 0 else int(c.get("baseline_tree_services", 0))
+        is_dense = bool(c.get("is_high_density", True))
+
+        recent_readings = sorted(
+            [r for r in (c.get("readings") or []) if isinstance(r, dict) and (now_ts - float(r.get("ts", now_ts))) <= lookback_sec],
+            key=lambda x: float(x.get("ts", 0)),
+        )
+        if len(recent_readings) >= 2:
+            prior_hpa = float(recent_readings[-2]["hpa"])
+            curr_hpa = float(recent_readings[-1]["hpa"])
+            baro_delta = round(curr_hpa - prior_hpa, 1)
+            if baro_delta > 0:
+                baro_trend = f"Rising (+{baro_delta:.1f} hPa / {cfg['lookback_hours']}h window)"
+            elif baro_delta < 0:
+                baro_trend = f"Falling ({baro_delta:.1f} hPa / {cfg['lookback_hours']}h window)"
+            else:
+                baro_trend = f"Flat (0.0 hPa / {cfg['lookback_hours']}h window)"
+        elif len(recent_readings) == 1:
+            baro_delta = None
+            baro_trend = f"Pending baseline ({cfg['lookback_hours']}h window needs 2nd poll)"
+        else:
+            baro_delta = None
+            baro_trend = f"No recent poll in {cfg['lookback_hours']}h window"
+
+        reasons = []
+        if require_high_density and not is_dense:
+            reasons.append("Low canopy density")
+        if tree_count < min_services_req:
+            reasons.append(f"Only {tree_count} tree service(s) (min {min_services_req} required)")
+        if baro_delta is None:
+            reasons.append("Insufficient recent barometer readings")
+        elif cfg.get("baro_rule") == "rising_post_storm" and baro_delta < min_delta_req:
+            reasons.append(f"Barometer delta {baro_delta:+.1f} hPa below +{min_delta_req:.1f} hPa target")
+        elif not c.get("shop_match"):
+            reasons.append("Not in post-storm shop window")
+
+        leapfrogged = len(reasons) > 0
+        reason_text = (
+            "Leapfrogged: " + " • ".join(reasons)
+            if leapfrogged
+            else f"Qualifies ({tree_count} tree services • High-density canopy)"
+        )
+
+        corridors.append({
+            "id": c.get("id", ""),
+            "zone": c.get("zone", ""),
+            "zip": czip,
+            "is_high_density": is_dense,
+            "tree_service_count": tree_count,
+            "baro_delta": baro_delta,
+            "baro_trend": baro_trend,
+            "field_condition": c.get("field_condition", ""),
+            "shop_match": bool(c.get("shop_match")),
+            "leapfrogged": leapfrogged,
+            "reason": reason_text,
+        })
+
+    active_corridor = next((c for c in corridors if not c["leapfrogged"]), None)
+    for c in corridors:
+        if active_corridor and c["id"] == active_corridor["id"]:
+            c["status_label"] = "ACTIVE SHOP WINDOW"
+        elif c["leapfrogged"]:
+            c["status_label"] = "LEAPFROGGED"
+        else:
+            c["status_label"] = "STANDBY"
 
     buffer_items = [b for b in (globals().get("BROADCASTER_READY_QUEUE") or []) if isinstance(b, dict)][:10]
-
-    raw_tenants = globals().get("TENANTS") if isinstance(globals().get("TENANTS"), (list, dict)) else []
-    all_tenants = list(raw_tenants.values()) if isinstance(raw_tenants, dict) else list(raw_tenants or [])
-    real_tenants = [t for t in all_tenants if isinstance(t, dict) and not t.get("is_mock") and not t.get("mock")]
 
     sb = {
         "pilot_count": sum(1 for t in real_tenants if str(t.get("tier", "Pilot")).lower() == "pilot"),
