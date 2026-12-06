@@ -288,6 +288,24 @@
       font-weight: 700;
       line-height: 1.2;
     }
+      .top-wx-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      border: 1px solid #38bdf8;
+      color: #f8fafc;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.16);
+    }
+    .top-wx-glyph {
+      font-size: 0.95rem;
+      line-height: 1;
+    }
   </style>
 </head>
 <body>
@@ -356,7 +374,28 @@
       </div>
     </div>
     <div class="brand-title">Canopy Command</div>
-    <a href="{{ url_for('logout') }}" class="logout-btn">Log Out</a>
+    {% set _wx_sum = (d2_weather.summary_line if d2_weather and d2_weather.summary_line else '') %}
+    {% set _wx_low = _wx_sum|lower %}
+    {% if 'storm' in _wx_low %}
+      {% set _wx_icon = '&#9928;' %}
+    {% elif 'snow' in _wx_low %}
+      {% set _wx_icon = '&#10052;' %}
+    {% elif 'rain' in _wx_low or 'drizzle' in _wx_low %}
+      {% set _wx_icon = '&#127783;' %}
+    {% elif 'fog' in _wx_low %}
+      {% set _wx_icon = '&#127787;' %}
+    {% elif 'cloudy' in _wx_low %}
+      {% set _wx_icon = '&#9729;' %}
+    {% else %}
+      {% set _wx_icon = '&#9728;' %}
+    {% endif %}
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="top-wx-badge" title="{{ _wx_sum or 'Today's live weather' }}">
+        <span class="top-wx-glyph" aria-hidden="true">{{ _wx_icon|safe }}</span>
+        <span>{{ _wx_sum if _wx_sum else ((assigned_zips[0] if assigned_zips else 'Live') ~ ' Weather') }}</span>
+      </span>
+      <a href="{{ url_for('logout') }}" class="logout-btn">Log Out</a>
+    </div>
   </header>
 
   <main class="container">
