@@ -658,7 +658,6 @@ def logout():
 # D2 ROUTES: HOME, BUY LEADS, D3 LIVE VIEW, D5 LIVE VIEW, REPORTS, ACCOUNT, STORM
 # ---------------------------------------------------------------------------
 
-@app.route("/d2/home", methods=["GET"])
 _ZIP_WEATHER_CACHE = {}
 
 def _fetch_zip_weather_summary(zips):
@@ -744,6 +743,9 @@ def _fetch_zip_weather_summary(zips):
     }
     _ZIP_WEATHER_CACHE[primary_zip] = {"ts": now_ts, "data": summary}
     return summary
+
+
+@app.route("/d2/home", methods=["GET"])
 
 def d2_home():
     t = current_tenant() if "current_tenant" in globals() else None
