@@ -839,7 +839,7 @@ def _live_zip_weather(zips, td=None):
                 rain_ct = max(1, int(round(rain_in * 20.0)) or 1)
 
             temp_str = f"{round(float(temp_f))}°F" if temp_f is not None else ""
-            cond_parts = [p for p in [temp_str, f"Wind/Gust {round(gust_mph)} mph" if gust_mph > 0 else "", f"Rain {rain_in:.2f}"" if rain_in > 0 else "", f"Snow {snow_in:.2f}"" if snow_in > 0 else ""] if p]
+            cond_parts = [p for p in [temp_str, f"Wind/Gust {round(gust_mph)} mph" if gust_mph > 0 else "", f"Rain {rain_in:.2f} in" if rain_in > 0 else "", f"Snow {snow_in:.2f} in" if snow_in > 0 else ""] if p]
             summary_line = f"{place_label} • " + (", ".join(cond_parts) if cond_parts else "Live Feed")
 
             if wcode >= 95 or gust_mph >= 35.0 or (rain_in >= 0.25 and gust_mph >= 20.0):
