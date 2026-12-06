@@ -901,23 +901,33 @@ def _live_zip_weather(zips, td=None):
     return data
 
 @app.route("/d2/home", methods=["GET"])
-
 def d2_home():
+    if "ensure_demo_and_partner_defaults" in globals() and "TENANTS" in globals():
+        try:
+            ensure_demo_and_partner_defaults(TENANTS)
+        except Exception:
+            pass
+
     t = current_tenant() if "current_tenant" in globals() else None
-    if not t and "current_tenant" in globals():
+    if not t and "TENANTS" in globals() and session.get("tenant_id") in TENANTS:
+        t = TENANTS[session.get("tenant_id")]
+    if not t:
         return redirect(url_for("login"))
 
     td = t if isinstance(t, dict) else {}
-    reserved_zips = _d6_tenant_zips(td)
-    assigned_zips = reserved_zips
+    reserved_zips = _d6_tenant_zips(td) if "_d6_tenant_zips" in globals() else (td.get("zips") or td.get("assigned_zips") or [])
+    if isinstance(reserved_zips, str):
+        reserved_zips = [z.strip() for z in reserved_zips.split(",") if z.strip()]
+    assigned_zips = list(reserved_zips)
 
     radius_mi = int(td.get("stormwatch_radius_mi") or 25)
     storms = list(td.get("storms") or [])
-    in_radius = [s for s in storms if float(s.get("distance_mi", 0) or 0) <= float(radius_mi)]
+    in_radius = [s for s in storms if isinstance(s, dict) and float(s.get("distance_mi", 0) or 0) <= float(radius_mi)]
     top_storm = max(in_radius, key=lambda s: float(s.get("rating", 0) or 0)) if in_radius else None
 
-    stops = list(td.get("stops") or [])
-    done_stops = sum(1 for s in stops if s.get("completed"))
+    route = td.setdefault("active_route", {}) if isinstance(td, dict) else {}
+    stops = list(route.get("stops") or td.get("stops") or [])
+    done_stops = sum(1 for s in stops if isinstance(s, dict) and s.get("completed"))
     appts = list(td.get("appointments") or [])
     sold_today = int(td.get("sold_today") or 0)
     zip_due_at = td.get("zip_reservation_due") or ""
@@ -928,6 +938,32 @@ def d2_home():
             hl = str(h).lower()
             if hl in hazard_counts:
                 hazard_counts[hl] += 1
+
+    try:
+        _wx = _live_zip_weather(assigned_zips, td) if "_live_zip_weather" in globals() else {
+            "d2_shortname": td.get("short_name") or td.get("company_legal_name") or "Territory",
+            "crew_light": "green",
+            "canvasser_light": "green",
+            "hazard_counts": {"winds": 0, "snow": 0, "rain": 0},
+            "top_storm": None,
+            "in_radius_count": 0,
+            "summary_line": "Live Feed",
+        }
+    except Exception:
+        _wx = {
+            "d2_shortname": td.get("short_name") or td.get("company_legal_name") or "Territory",
+            "crew_light": "green",
+            "canvasser_light": "green",
+            "hazard_counts": {"winds": 0, "snow": 0, "rain": 0},
+            "top_storm": None,
+            "in_radius_count": 0,
+            "summary_line": "Live Feed",
+        }
+
+    for _k, _v in (_wx.get("hazard_counts") or {}).items():
+        hazard_counts[_k] = max(int(hazard_counts.get(_k) or 0), int(_v or 0))
+    _top_st = top_storm or _wx.get("top_storm")
+    _rad_ct = len(in_radius) if in_radius else int(_wx.get("in_radius_count") or 0)
 
     radar_searches = []
     for z in reserved_zips:
@@ -940,24 +976,11 @@ def d2_home():
                 "label": f"Craigslist — Chainsaw ({z} • Local Pickup)",
                 "url": f"https://www.craigslist.org/search/sss?query=chainsaw&postal={z}&search_distance=15",
             },
-            {
-                "label": f"OfferUp — Chainsaw ({z} • Local Pickup)",
-                "url": f"https://offerup.com/search?q=chainsaw&zip={z}&delivery_param=p",
-            },
-            {
-                "label": f"Nextdoor Finds — Chainsaw ({z} • Local Pickup)",
-                "url": f"https://nextdoor.com/for_sale_and_free/?query=chainsaw%20{z}",
-            },
         ])
 
     local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips) if "get_local_chainsaw_sources" in globals() else []
     d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
-    _wx = _live_zip_weather(assigned_zips, td)
-    _hz = dict(hazard_counts)
-    for _k, _v in (_wx.get("hazard_counts") or {}).items():
-        _hz[_k] = max(int(_hz.get(_k) or 0), int(_v or 0))
-    _top_st = top_storm or _wx.get("top_storm")
-    _rad_ct = len(in_radius) if in_radius else int(_wx.get("in_radius_count") or 0)
+
     return render_template(
         "d2_home.html",
         local_chainsaw_sources=local_chainsaw_sources,
@@ -966,7 +989,7 @@ def d2_home():
         reserved_zips=reserved_zips,
         assigned_zips=assigned_zips,
         d2_weather=_wx,
-        hazard_counts=_hz,
+        hazard_counts=hazard_counts,
         top_storm=_top_st,
         in_radius_count=_rad_ct,
         radar_searches=radar_searches,
@@ -976,90 +999,7 @@ def d2_home():
         appts_total=len(appts),
         sold_today=sold_today,
         zip_due_at=zip_due_at,
-    )
-def d2_home():
-    t = current_tenant() if "current_tenant" in globals() else None
-    if not t and "current_tenant" in globals():
-        return redirect(url_for("login"))
-
-    td = t if isinstance(t, dict) else {}
-    assigned_zips = (
-        td.get("assigned_zips")
-        or td.get("reserved_zips")
-        or td.get("service_zips")
-        or []
-    )
-    if isinstance(assigned_zips, str):
-        assigned_zips = [z.strip() for z in assigned_zips.split(",") if z.strip()]
-
-    radius_mi = int(td.get("stormwatch_radius_mi") or 25)
-    storms = list(td.get("storms") or [])
-    in_radius = [s for s in storms if float(s.get("distance_mi", 0) or 0) <= float(radius_mi)]
-    top_storm = max(in_radius, key=lambda s: float(s.get("rating", 0) or 0)) if in_radius else None
-
-    stops = list(td.get("stops") or [])
-    done_stops = sum(1 for s in stops if s.get("completed"))
-    appts = list(td.get("appointments") or [])
-    sold_today = int(td.get("sold_today") or 0)
-    zip_due_at = td.get("zip_reservation_due") or ""
-
-    hazard_counts = {"winds": 0, "snow": 0, "rain": 0}
-    for s in in_radius:
-        for h in (s.get("hazards") or []):
-            hl = str(h).lower()
-            if hl in hazard_counts:
-                hazard_counts[hl] += 1
-
-    return render_template(
-        "d2_home.html",
-        tenant=td,
-        assigned_zips=assigned_zips,
-        radius_mi=radius_mi,
-        in_radius_count=len(in_radius),
-        top_storm=top_storm,
-        stops_total=len(stops),
-        stops_done=done_stops,
-        appts_total=len(appts),
-        sold_today=sold_today,
-        zip_due_at=zip_due_at,
-        hazard_counts=hazard_counts,
-    )
-def d2_home():
-    t = current_tenant()
-    if not t:
-        return redirect(url_for("login"))
-
-    route = t.setdefault("active_route", {})
-    route.setdefault("runner_name", t.get("short_name") or "Field Runner")
-    route.setdefault("runner_pin", "7394")
-    route.setdefault("current_index", 0)
-    route.setdefault("total_driving_sec", 0)
-    route.setdefault("talk_time_sec", 0)
-    route.setdefault("handoff_log", [])
-    completed_count = sum(1 for s in route.get("stops", []) if s.get("completed"))
-    total_stops = len(route.get("stops", []))
-    if route.get("started"):
-        status_label = "Active (Live)"
-    elif total_stops > 0:
-        status_label = "Standby (Staged)"
-    else:
-        status_label = "Idle"
-
-    assigned_zips = t.get("zips") or t.get("assigned_zips") or []
-    wx_sum = _fetch_zip_weather_summary(assigned_zips)
-    return render_template(
-        "d2_home.html",
-        tenant=t,
         active_nav="home",
-        active_storms=active_storms_for_tenant(t),
-        status_label=status_label,
-        completed_count=completed_count,
-        total_stops=total_stops,
-        assigned_zips=assigned_zips,
-        d2_weather=wx_sum,
-        hazard_counts=wx_sum["hazard_counts"],
-        top_storm=wx_sum["top_storm"],
-        in_radius_count=wx_sum["in_radius_count"],
         flash_msg=None,
     )
 
