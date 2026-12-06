@@ -588,8 +588,8 @@
     </div>
   </header>
   <div class="tri-status-bar" aria-label="Operations and Stormwatch Status">
-    <a href="/d2/crew" class="status-pill">CREW</a>
-    <a href="/d2/canvasser" class="status-pill">CANVASSER</a>
+    {% set _crew_st = (crew_status if crew_status is defined and crew_status else (tenant.crew_status if tenant and tenant.crew_status else 'green'))|lower %}
+    {% set _canv_st = (canvasser_status if canvasser_status is defined and canvasser_status else (tenant.canvasser_status if tenant and tenant.canvasser_status else 'green'))|lower %}
     {% set _sw_ct = (in_radius_count or 0) %}
     {% set _top_r = (top_storm.rating|float if top_storm and top_storm.rating is not none else 0) %}
     {% if _sw_ct > 0 and _top_r >= 3.5 %}
@@ -599,6 +599,25 @@
     {% else %}
       {% set _sw_state = 'green' %}
     {% endif %}
+
+    <a href="/d2/crew" class="sw-three-pill" title="Crew Status">
+      <span>CREW</span>
+      <span class="sw-lights" aria-hidden="true">
+        <span class="sw-l-red {{ 'on' if _crew_st == 'red' else '' }}"></span>
+        <span class="sw-l-yel {{ 'on' if _crew_st in ('yellow', 'caution', 'amber') else '' }}"></span>
+        <span class="sw-l-grn {{ 'on' if _crew_st not in ('red', 'yellow', 'caution', 'amber') else '' }}"></span>
+      </span>
+    </a>
+
+    <a href="/d2/canvasser" class="sw-three-pill" title="Canvasser Status">
+      <span>CANVASSER</span>
+      <span class="sw-lights" aria-hidden="true">
+        <span class="sw-l-red {{ 'on' if _canv_st == 'red' else '' }}"></span>
+        <span class="sw-l-yel {{ 'on' if _canv_st in ('yellow', 'caution', 'amber') else '' }}"></span>
+        <span class="sw-l-grn {{ 'on' if _canv_st not in ('red', 'yellow', 'caution', 'amber') else '' }}"></span>
+      </span>
+    </a>
+
     <a href="/d2/stormwatcher" class="sw-three-pill" title="Stormwatcher">
       <span>STORMWATCH</span>
       <span class="sw-lights" aria-hidden="true">
@@ -689,17 +708,20 @@
           {% endfor %}
         {% endif %}
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         {% set _cs_links = chainsaw_sources if chainsaw_sources is defined and chainsaw_sources else [
           {"name": "Facebook Marketplace - Chainsaws", "url": "https://www.facebook.com/marketplace/category/chainsaws"},
           {"name": "Craigslist - Tools & Chainsaws", "url": "https://craigslist.org/search/tla?query=chainsaw"},
           {"name": "OfferUp - Chainsaws", "url": "https://offerup.com/search/?q=chainsaw"}
         ] %}
-        {% for src_item in _cs_links %}
-          <a href="{{ src_item.url }}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;padding:5px 10px;border-radius:8px;background:#1e293b;border:1px solid #38bdf8;color:#e0f2fe;font-size:0.78rem;font-weight:700;text-decoration:none;">
-            {{ src_item.name }}
-          </a>
-        {% endfor %}
+        <select id="d2_chainsaw_select" aria-label="Select chainsaw marketplace" style="flex:1;min-width:220px;max-width:420px;padding:6px 10px;border-radius:8px;background:#0f172a;border:1px solid #475569;color:#f8fafc;font-size:0.82rem;font-weight:700;">
+          {% for src_item in _cs_links %}
+            <option value="{{ src_item.url }}">{{ src_item.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" onclick="(function(){var s=document.getElementById('d2_chainsaw_select');if(s&&s.value){window.open(s.value,'_blank','noopener');}})();" style="padding:6px 12px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:0.8rem;font-weight:800;cursor:pointer;">
+          Open Listing
+        </button>
       </div>
     </section>
   </main>
