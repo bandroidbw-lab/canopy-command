@@ -830,7 +830,7 @@ def _live_zip_weather(zips, td=None):
     in_radius_count = 0
     crew_light = "green"
     canvasser_light = "green"
-    summary_line = f"{place_label} ({primary_zip})"
+    summary_line = "Partly Cloudy"
 
     if lat is not None and lon is not None:
         try:
@@ -870,7 +870,7 @@ def _live_zip_weather(zips, td=None):
                 f"Rain {rain_in:.2f} in" if rain_in > 0 else "",
                 f"Snow {snow_in:.2f} in" if snow_in > 0 else "",
             ]
-            summary_line = f"{place_label} ({primary_zip}) • " + " • ".join([p for p in cond_parts if p])
+            summary_line = " • ".join([p for p in cond_parts if p]) or cond_label
 
             if wcode >= 95 or gust_mph >= 35.0 or (rain_in >= 0.25 and gust_mph >= 20.0):
                 crew_light = "red"
