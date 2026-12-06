@@ -665,8 +665,8 @@ def _fetch_zip_weather_summary(zips):
     if not clean_zips:
         return {
             "d2_shortname": "Territory",
-            "crew_light": "yellow",
-            "canvasser_light": "yellow",
+            "crew_light": "green",
+            "canvasser_light": "green",
             "hazard_counts": {"winds": 0, "snow": 0, "rain": 0},
             "top_storm": None,
             "in_radius_count": 0,

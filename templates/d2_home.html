@@ -322,7 +322,7 @@
       <button type="button" id="ham-open" class="ham-btn" aria-label="Open menu">&#9776;</button>
       <div class="d2-status-strip">
         <span class="d2-shortname">{{ (tenant.short_name if tenant and tenant.short_name else (d2_weather.d2_shortname if d2_weather and d2_weather.d2_shortname else 'Baileys')) }}</span>
-        {% set crew_state = (d2_weather.crew_light if d2_weather and d2_weather.crew_light else 'red') %}
+        {% set crew_state = (d2_weather.crew_light if d2_weather and d2_weather.crew_light else 'green') %}
         <span class="light-group">
           <span class="light-label">Crew</span>
           <span class="stoplight-pill" title="Crew: {{ crew_state|upper }}">
@@ -331,7 +331,7 @@
             <span class="bulb" style="background:{{ '#ef4444' if crew_state == 'red' else '#7f1d1d' }};box-shadow:{{ '0 0 6px #ef4444' if crew_state == 'red' else 'none' }};"></span>
           </span>
         </span>
-        {% set canv_state = (d2_weather.canvasser_light if d2_weather and d2_weather.canvasser_light else 'red') %}
+        {% set canv_state = (d2_weather.canvasser_light if d2_weather and d2_weather.canvasser_light else 'green') %}
         <span class="light-group">
           <span class="light-label">Canvasser</span>
           <span class="stoplight-pill" title="Canvasser: {{ canv_state|upper }}">
