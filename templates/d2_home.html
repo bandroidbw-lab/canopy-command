@@ -359,9 +359,7 @@
       color: #fef08a;
       background: rgba(113, 63, 18, 0.35);
     }
-      @keyframes swFlashPulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.985); }
+50% { opacity: 0.45; transform: scale(0.985); }
     }
     .sw-nav-pill {
       display: inline-flex;
@@ -404,6 +402,51 @@
     .sw-red .sw-dot { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
     .sw-yellow .sw-dot { background: #facc15; box-shadow: 0 0 8px #facc15; }
     .sw-green .sw-dot { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+      .sw-subrow {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      margin-top: 5px;
+    }
+    .sw-three-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-decoration: none;
+    }
+    .sw-three-pill:hover {
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .sw-lights {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .sw-l-red, .sw-l-yel, .sw-l-grn {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .sw-l-red { background: #450a0a; }
+    .sw-l-yel { background: #422006; }
+    .sw-l-grn { background: #052e16; }
+    @keyframes swBrightFlash {
+      0%, 100% { opacity: 1; filter: brightness(1.25); }
+      50% { opacity: 0.28; filter: brightness(0.8); }
+    }
+    .sw-l-red.on { background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: swBrightFlash 0.9s infinite; }
+    .sw-l-yel.on { background: #facc15; box-shadow: 0 0 8px #facc15; animation: swBrightFlash 0.9s infinite; }
+    .sw-l-grn.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; animation: swBrightFlash 1.2s infinite; }
   </style>
 </head>
 <body>
@@ -470,6 +513,25 @@
           </span>
         </span>
       </div>
+      {% set _sw_ct = (in_radius_count or 0) %}
+      {% set _top_r = (top_storm.rating|float if top_storm and top_storm.rating is not none else 0) %}
+      {% if _sw_ct > 0 and _top_r >= 3.5 %}
+        {% set _sw_state = 'red' %}
+      {% elif _sw_ct > 0 %}
+        {% set _sw_state = 'yellow' %}
+      {% else %}
+        {% set _sw_state = 'green' %}
+      {% endif %}
+      <div class="sw-subrow">
+        <a href="/d2/stormwatcher" class="sw-three-pill" title="Stormwatcher">
+          <span>Stormwatch</span>
+          <span class="sw-lights" aria-hidden="true">
+            <span class="sw-l-red {{ 'on' if _sw_state == 'red' else '' }}"></span>
+            <span class="sw-l-yel {{ 'on' if _sw_state == 'yellow' else '' }}"></span>
+            <span class="sw-l-grn {{ 'on' if _sw_state == 'green' else '' }}"></span>
+          </span>
+        </a>
+      </div>
     </div>
       {% set _sw_ct = (in_radius_count or 0) %}
       {% set _top_r = (top_storm.rating|float if top_storm and top_storm.rating is not none else 0) %}
@@ -480,13 +542,7 @@
       {% else %}
         {% set _sw_cls = 'sw-green' %}
       {% endif %}
-      <div>
-        <a href="/d2/stormwatcher" class="sw-nav-pill {{ _sw_cls }}" title="Stormwatch Buffer: {{ radius_mi or 25 }} mi around assigned ZIPs">
-          <span class="sw-dot" aria-hidden="true"></span>
-          <span>Stormwatch ({{ _sw_ct }} in {{ radius_mi or 25 }} mi)</span>
-        </a>
-      </div>
-    <div class="brand-title">Canopy Command</div>
+<div class="brand-title">Canopy Command</div>
     {% set _raw_wx = (d2_weather.summary_line if d2_weather and d2_weather.summary_line else '') %}
     {% set _clean_wx = _raw_wx|replace('28150', '')|replace('28151', '')|replace('28152', '')|replace('()', '')|trim(' •-') %}
     {% set _wx_low = _clean_wx|lower %}
@@ -612,6 +668,32 @@
     })();
   </script>
 
+  
+    <section class="panel-card" style="margin-top:10px;">
+      <div class="panel-head">
+        <h2>Local Chainsaw Radar &amp; Links</h2>
+        <span style="font-size:0.76rem;color:#94a3b8;">{{ (assigned_zips or [])|length }} ZIP(s)</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        {% if assigned_zips %}
+          {% for z in assigned_zips %}
+            <span style="padding:2px 8px;border-radius:999px;background:#1e293b;border:1px solid #334155;font-size:0.75rem;font-weight:700;color:#bae6fd;">{{ z }}</span>
+          {% endfor %}
+        {% endif %}
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        {% set _cs_links = chainsaw_sources if chainsaw_sources is defined and chainsaw_sources else [
+          {"name": "Facebook Marketplace - Chainsaws", "url": "https://www.facebook.com/marketplace/category/chainsaws"},
+          {"name": "Craigslist - Tools & Chainsaws", "url": "https://craigslist.org/search/tla?query=chainsaw"},
+          {"name": "OfferUp - Chainsaws", "url": "https://offerup.com/search/?q=chainsaw"}
+        ] %}
+        {% for src_item in _cs_links %}
+          <a href="{{ src_item.url }}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;padding:5px 10px;border-radius:8px;background:#1e293b;border:1px solid #38bdf8;color:#e0f2fe;font-size:0.78rem;font-weight:700;text-decoration:none;">
+            {{ src_item.name }}
+          </a>
+        {% endfor %}
+      </div>
+    </section>
   </main>
 
   <script>
