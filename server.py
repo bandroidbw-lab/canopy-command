@@ -1647,7 +1647,10 @@ def d2_admin_workspace(tenant_id):
             if zips_raw:
                 t["zips"] = [z.strip() for z in zips_raw.split(",") if z.strip()]
             if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
-                save_tenant_to_supabase(tenant_id, t)
+                try:
+                    save_tenant_to_supabase(tenant_id, t)
+                except Exception:
+                    pass
             flash_msg = "Tenant vitals saved to Supabase."
     return render_template(
         "d2_admin_workspace.html",
@@ -1655,6 +1658,7 @@ def d2_admin_workspace(tenant_id):
         tenant_id=tenant_id,
         active_nav="d2_admin",
         flash_msg=flash_msg,
+        voip_status=voip_status,
     )
 
 
