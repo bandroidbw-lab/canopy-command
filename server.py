@@ -3453,7 +3453,7 @@ def d6_phone_pay(tenant_key):
         error_msg = "Enter a valid dollar amount (e.g., 99.00 or 250.00)."
 
     if amount_val is not None and amount_val > 0 and (request.method == "POST" or request.args.get("create") == "1"):
-        secret_key = (os.environ.get("STRIPE_SECRET_KEY") or "").strip()
+        secret_key = ((_os.environ.get("STRIPE_SECRET_KEY") if "_os" in globals() else os.environ.get("STRIPE_SECRET_KEY")) or "").strip()
         if not secret_key:
             error_msg = "STRIPE_SECRET_KEY is not configured in the environment."
         else:

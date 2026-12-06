@@ -282,13 +282,15 @@
       <!-- D2 Unique Reports Scoreboard Across Bottom -->
       <div id="d2-unique-reports-scoreboard" style="background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:8px 14px;display:grid;grid-template-columns:repeat(6,minmax(95px,1fr));gap:8px;align-items:center;font-size:0.82rem;">
         <div><strong style="color:#38bdf8;">D2 Unique Reports</strong></div>
-<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid #2b3a55;"><a href="/d2/board/{{ t.username or t.tenant_id }}" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 10px;font-size:0.8rem;font-weight:700;text-decoration:none;">D2 Board</a><a href="/d2/d3-live?tenant={{ t.username or t.tenant_id }}" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 10px;font-size:0.8rem;font-weight:700;text-decoration:none;">D3 Live</a><a href="/d2/d5-live?tenant={{ t.username or t.tenant_id }}" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 10px;font-size:0.8rem;font-weight:700;text-decoration:none;">D5 Live</a><a href="/d6/phone-pay/{{ t.username or t.tenant_id }}" style="background:#16a34a;color:#ffffff;border:1px solid #4ade80;border-radius:6px;padding:5px 10px;font-size:0.8rem;font-weight:700;text-decoration:none;">Stripe Phone Pay</a></div>
+
         <div>Leads Run: <strong>{{ latest_u.get('leads_run', active_single.get('leads_run', 0)) if active_single else 0 }}</strong></div>
         <div>Ad Hocs: <strong>{{ latest_u.get('ad_hocs', active_single.get('ad_hocs', 0)) if active_single else 0 }}</strong></div>
         <div>Appts Set: <strong>{{ latest_u.get('appointments_set', active_single.get('appointments_set', 0)) if active_single else 0 }}</strong></div>
         <div>Callbacks: <strong>{{ latest_u.get('callbacks', active_single.get('callbacks', 0)) if active_single else 0 }}</strong></div>
         <div>Value: <strong>${{ active_single.get('value_delivered', 0) if active_single else 0 }}</strong></div>
       </div>
+</div>
+      <div id="d2-tenant-quick-links" style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px;background:#131c2e;border:1px solid #2b3a55;border-radius:8px;align-items:center;"><a href="/d2/board/{{ s_slug }}" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 11px;font-size:0.8rem;font-weight:700;text-decoration:none;">D2 Board</a><a href="/d2/d3-live?tenant={{ s_slug }}" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 11px;font-size:0.8rem;font-weight:700;text-decoration:none;">D3 Live</a><a href="/d2/d5-live?tenant={{ s_slug }}" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:5px 11px;font-size:0.8rem;font-weight:700;text-decoration:none;">D5 Live</a><a href="/d6/phone-pay/{{ s_slug }}" style="background:#16a34a;color:#ffffff;border:1px solid #4ade80;border-radius:6px;padding:5px 11px;font-size:0.8rem;font-weight:700;text-decoration:none;">Stripe Phone Pay</a></div>
     </div>
   {% endif %}
 
