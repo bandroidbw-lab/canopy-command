@@ -978,7 +978,66 @@ def d2_home():
             },
         ])
 
-    local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips) if "get_local_chainsaw_sources" in globals() else []
+    def _cl_subdomain_for_zip(z):
+    zs = str(z or "").strip()
+    if zs.startswith("28"):
+        return "charlotte"
+    if zs.startswith("811"):
+        return "pueblo"
+    if zs.startswith("80"):
+        return "denver"
+    return "charlotte"
+
+
+def get_local_chainsaw_sources(zips, tenant=None):
+    z_list = [str(z).strip() for z in (zips or []) if str(z).strip()]
+    if not z_list:
+        z_list = ["28150"]
+    items = []
+    seen = set()
+    for z in z_list:
+        cl_sub = _cl_subdomain_for_zip(z)
+        candidates = [
+            (
+                f"Facebook Marketplace — Used Chainsaw ({z})",
+                f"https://www.facebook.com/marketplace/search/?query=chainsaw%20{z}&deliveryMethod=local_pickup&exact=false",
+            ),
+            (
+                f"Craigslist ({cl_sub}) — Chainsaw ({z})",
+                f"https://{cl_sub}.craigslist.org/search/sss?query=chainsaw&postal={z}&search_distance=25",
+            ),
+            (
+                f"OfferUp — Used Chainsaw ({z})",
+                f"https://offerup.com/search/?q=chainsaw%20{z}",
+            ),
+            (
+                f"eBay Local — Chainsaw ({z})",
+                f"https://www.ebay.com/sch/i.html?_nkw=chainsaw&_sacat=0&LH_LocalPickup=1&_stpos={z}&_sadis=25",
+            ),
+            (
+                f"Mercari — Used Chainsaw ({z})",
+                f"https://www.mercari.com/search/?keyword=chainsaw%20{z}",
+            ),
+            (
+                f"Local Pawn & Used Saws — ({z})",
+                f"https://www.google.com/search?q=used+chainsaw+pawn+shop+near+{z}",
+            ),
+        ]
+        for lbl, url in candidates:
+            if url not in seen:
+                seen.add(url)
+                items.append({"label": lbl, "url": url})
+
+    if isinstance(tenant, dict):
+        for extra in (tenant.get("custom_chainsaw_sources") or tenant.get("local_chainsaw_links") or []):
+            if isinstance(extra, dict) and extra.get("url"):
+                u = str(extra["url"]).strip()
+                if u not in seen:
+                    seen.add(u)
+                    items.append({"label": str(extra.get("label") or extra.get("name") or u).strip(), "url": u})
+    return items
+
+local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips, td) if "get_local_chainsaw_sources" in globals() else []
     d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
 
     return render_template(
