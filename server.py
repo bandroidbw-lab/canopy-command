@@ -1757,7 +1757,7 @@ def d6_switchboard():
             bcast_cfg["force_when_callbacks_high"] = bool(request.form.get("force_when_callbacks_high"))
         elif bcast_action == "prune_stale_bcast":
             raw_q = [b for b in (globals().get("BROADCASTER_READY_QUEUE") or []) if isinstance(b, dict)]
-            now_epoch = time.time()
+            now_epoch = datetime.utcnow().timestamp()
             max_sec = float(bcast_cfg.get("max_age_hours", 6)) * 3600.0
             fresh_only = []
             for item in raw_q:
@@ -1779,7 +1779,7 @@ def d6_switchboard():
     )
 
     bcast_queue = globals().get("BROADCASTER_READY_QUEUE") or []
-    now_epoch = time.time()
+    now_epoch = datetime.utcnow().timestamp()
     max_sec = float(bcast_cfg.get("max_age_hours", 6)) * 3600.0
     fresh_candidates = []
     stale_dropped_count = 0
