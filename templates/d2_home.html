@@ -390,7 +390,7 @@
       {% set _wx_icon = '&#9728;' %}
     {% endif %}
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      <span class="top-wx-badge" title="{{ _wx_sum or 'Today's live weather' }}">
+      <span class="top-wx-badge" title="{{ _wx_sum or 'Today live weather' }}">
         <span class="top-wx-glyph" aria-hidden="true">{{ _wx_icon|safe }}</span>
         <span>{{ _wx_sum if _wx_sum else ((assigned_zips[0] if assigned_zips else 'Live') ~ ' Weather') }}</span>
       </span>
