@@ -447,6 +447,37 @@
     .sw-l-red.on { background: #ef4444; box-shadow: 0 0 8px #ef4444; animation: swBrightFlash 0.9s infinite; }
     .sw-l-yel.on { background: #facc15; box-shadow: 0 0 8px #facc15; animation: swBrightFlash 0.9s infinite; }
     .sw-l-grn.on { background: #22c55e; box-shadow: 0 0 8px #22c55e; animation: swBrightFlash 1.2s infinite; }
+      .tri-status-bar {
+      max-width: 1180px;
+      margin: 10px auto 0;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tri-status-bar .status-pill,
+    .tri-status-bar .sw-three-pill {
+      margin: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-decoration: none;
+    }
+    .tri-status-bar .status-pill:hover,
+    .tri-status-bar .sw-three-pill:hover {
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
   </style>
 </head>
 <body>
@@ -492,47 +523,7 @@
   <header class="top-bar">
     <div class="top-left">
       <button type="button" id="ham-open" class="ham-btn" aria-label="Open menu">&#9776;</button>
-      <div class="d2-status-strip">
-        <span class="d2-shortname">{{ (tenant.short_name if tenant and tenant.short_name else (d2_weather.d2_shortname if d2_weather and d2_weather.d2_shortname else 'Baileys')) }}</span>
-        {% set crew_state = (d2_weather.crew_light if d2_weather and d2_weather.crew_light else 'green') %}
-        <span class="light-group">
-          <span class="light-label">Crew</span>
-          <span class="stoplight-pill" title="Crew: {{ crew_state|upper }}">
-            <span class="bulb" style="background:{{ '#22c55e' if crew_state == 'green' else '#14532d' }};box-shadow:{{ '0 0 6px #22c55e' if crew_state == 'green' else 'none' }};"></span>
-            <span class="bulb" style="background:{{ '#facc15' if crew_state == 'yellow' else '#713f12' }};box-shadow:{{ '0 0 6px #facc15' if crew_state == 'yellow' else 'none' }};"></span>
-            <span class="bulb" style="background:{{ '#ef4444' if crew_state == 'red' else '#7f1d1d' }};box-shadow:{{ '0 0 6px #ef4444' if crew_state == 'red' else 'none' }};"></span>
-          </span>
-        </span>
-        {% set canv_state = (d2_weather.canvasser_light if d2_weather and d2_weather.canvasser_light else 'green') %}
-        <span class="light-group">
-          <span class="light-label">Canvasser</span>
-          <span class="stoplight-pill" title="Canvasser: {{ canv_state|upper }}">
-            <span class="bulb" style="background:{{ '#22c55e' if canv_state == 'green' else '#14532d' }};box-shadow:{{ '0 0 6px #22c55e' if canv_state == 'green' else 'none' }};"></span>
-            <span class="bulb" style="background:{{ '#facc15' if canv_state == 'yellow' else '#713f12' }};box-shadow:{{ '0 0 6px #facc15' if canv_state == 'yellow' else 'none' }};"></span>
-            <span class="bulb" style="background:{{ '#ef4444' if canv_state == 'red' else '#7f1d1d' }};box-shadow:{{ '0 0 6px #ef4444' if canv_state == 'red' else 'none' }};"></span>
-          </span>
-        </span>
-      </div>
-      {% set _sw_ct = (in_radius_count or 0) %}
-      {% set _top_r = (top_storm.rating|float if top_storm and top_storm.rating is not none else 0) %}
-      {% if _sw_ct > 0 and _top_r >= 3.5 %}
-        {% set _sw_state = 'red' %}
-      {% elif _sw_ct > 0 %}
-        {% set _sw_state = 'yellow' %}
-      {% else %}
-        {% set _sw_state = 'green' %}
-      {% endif %}
-      <div class="sw-subrow">
-        <a href="/d2/stormwatcher" class="sw-three-pill" title="Stormwatcher">
-          <span>Stormwatch</span>
-          <span class="sw-lights" aria-hidden="true">
-            <span class="sw-l-red {{ 'on' if _sw_state == 'red' else '' }}"></span>
-            <span class="sw-l-yel {{ 'on' if _sw_state == 'yellow' else '' }}"></span>
-            <span class="sw-l-grn {{ 'on' if _sw_state == 'green' else '' }}"></span>
-          </span>
-        </a>
-      </div>
-    </div>
+</div>
       {% set _sw_ct = (in_radius_count or 0) %}
       {% set _top_r = (top_storm.rating|float if top_storm and top_storm.rating is not none else 0) %}
       {% if _sw_ct > 0 and _top_r >= 3.5 %}
@@ -596,6 +587,27 @@
       <a href="{{ url_for('logout') }}" class="logout-btn">Log Out</a>
     </div>
   </header>
+  <div class="tri-status-bar" aria-label="Operations and Stormwatch Status">
+    <a href="/d2/crew" class="status-pill">CREW</a>
+    <a href="/d2/canvasser" class="status-pill">CANVASSER</a>
+    {% set _sw_ct = (in_radius_count or 0) %}
+    {% set _top_r = (top_storm.rating|float if top_storm and top_storm.rating is not none else 0) %}
+    {% if _sw_ct > 0 and _top_r >= 3.5 %}
+      {% set _sw_state = 'red' %}
+    {% elif _sw_ct > 0 %}
+      {% set _sw_state = 'yellow' %}
+    {% else %}
+      {% set _sw_state = 'green' %}
+    {% endif %}
+    <a href="/d2/stormwatcher" class="sw-three-pill" title="Stormwatcher">
+      <span>STORMWATCH</span>
+      <span class="sw-lights" aria-hidden="true">
+        <span class="sw-l-red {{ 'on' if _sw_state == 'red' else '' }}"></span>
+        <span class="sw-l-yel {{ 'on' if _sw_state == 'yellow' else '' }}"></span>
+        <span class="sw-l-grn {{ 'on' if _sw_state == 'green' else '' }}"></span>
+      </span>
+    </a>
+  </div>
 
   <main class="container">
     <section class="panel-card">
@@ -619,10 +631,6 @@
       </div>
         <div class="pulse-compact-strip">
           <div class="pulse-compact-group">
-            <a href="/d2/stormwatcher" class="sw-compact-badge" style="text-decoration:none;" title="Open Stormwatch ({{ radius_mi or 25 }} mi)">
-              <strong>SW</strong>
-              <span>{{ (in_radius_count or 0) }} storm{{ '' if (in_radius_count or 0) == 1 else 's' }} ({{ radius_mi or 25 }} mi)</span>
-            </a>
             {% set _w_ct = (hazard_counts.winds if hazard_counts and hazard_counts.winds is not none else 0) %}
             {% set _s_ct = (hazard_counts.snow if hazard_counts and hazard_counts.snow is not none else 0) %}
             {% set _r_ct = (hazard_counts.rain if hazard_counts and hazard_counts.rain is not none else 0) %}
