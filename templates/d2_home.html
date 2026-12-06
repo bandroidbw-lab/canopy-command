@@ -281,10 +281,12 @@
 
 <!-- CANOPY_D2_TIER_BANNER -->
 {% set _t = tenant if tenant is defined else {} %}
-{% set _tier = _t.get('tier', 'Pilot') %}
-{% if _tier == 'Pre-Release Partner' %}
-<div style="background:#0f172a;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:10px 0;color:#f8fafc;font-size:13px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-  <span><strong style="color:#f59e0b;">Founding Pre-Release Partner</strong> &bull; Complimentary Territory Access</span>
+{% set _tier_raw = (_t.get('tier') or 'Pilot')|string %}
+{% set _is_founding = _t.get('is_founding_partner') or (_tier_raw|lower == 'pre-release partner') %}
+{% set _tier = 'Pre-Release Partner' if _is_founding else _tier_raw %}
+{% if _is_founding %}
+<div style="background:#0f172a;border:1px solid #22c55e;border-left:4px solid #22c55e;border-radius:8px;padding:10px 14px;margin:10px 0;color:#f8fafc;font-size:13px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+  <span><strong style="color:#4ade80;">Founding Pre-Release Partner</strong> &bull; Complimentary Territory Access ($0 Due)</span>
   <span style="color:#34d399;font-weight:700;">Value Delivered to Date: ${{ _t.get('value_delivered', 0) }} ({{ _t.get('leads_delivered', 0) }} Appts &bull; $0 Due)</span>
 </div>
 {% elif _tier == 'Pilot' %}
