@@ -1844,6 +1844,11 @@ def d6_switchboard():
         bcast_policy=bcast_cfg,
         bcast_held_for_callbacks=bcast_held_for_callbacks,
         stale_dropped_count=stale_dropped_count,
+        active_tenant_key=(
+            (selected_tenant.get("username") or selected_tenant.get("tenant_id"))
+            if selected_tenant
+            else ((matched_tenants[0].get("username") or matched_tenants[0].get("tenant_id")) if matched_tenants else "")
+        ),
         broadcaster_buffer_count=len(broadcaster_items),
         auto_vitals=auto_vitals,
         sb=sb,
@@ -3404,6 +3409,126 @@ def get_species_quick_ref(appt):
     return ("Visual Check on Site", "Confirm species on arrival; focus on structure clearance & storm exposure")
 
 
+
+
+@app.route("/d6/phone-pay/<tenant_key>", methods=["GET", "POST"])
+def d6_phone_pay(tenant_key):
+    if not require_admin():
+        return redirect(url_for("login"))
+
+    t_map = TENANTS if isinstance(globals().get("TENANTS"), dict) else {}
+    tenant = None
+    for k, v in t_map.items():
+        if str(k).startswith("__") and str(k).endswith("__"):
+            continue
+        if not isinstance(v, dict):
+            continue
+        if tenant_key.lower() in (
+            str(k).lower(),
+            str(v.get("tenant_id") or "").lower(),
+            str(v.get("username") or "").lower(),
+        ):
+            tenant = v
+            break
+
+    if not tenant:
+        flash("Tenant not found for phone payment link.")
+        return redirect(url_for("d6_switchboard"))
+
+    company = tenant.get("company_name") or tenant.get("short_name") or tenant_key
+    is_founding = bool(tenant.get("is_founding_partner")) or str(tenant.get("tier") or "").lower() == "pre-release partner"
+    default_amt = "0.00" if is_founding else "99.00"
+    amount_str = (request.form.get("amount_usd") or request.args.get("amount") or default_amt).strip()
+    description = (request.form.get("description") or f"Canopy Command Phone Collection — {company}").strip()
+
+    checkout_url = None
+    error_msg = None
+
+    try:
+        amount_val = float(amount_str)
+        if amount_val < 0:
+            raise ValueError("Negative amount")
+    except Exception:
+        amount_val = None
+        error_msg = "Enter a valid dollar amount (e.g., 99.00 or 250.00)."
+
+    if amount_val is not None and amount_val > 0 and (request.method == "POST" or request.args.get("create") == "1"):
+        secret_key = (os.environ.get("STRIPE_SECRET_KEY") or "").strip()
+        if not secret_key:
+            error_msg = "STRIPE_SECRET_KEY is not configured in the environment."
+        else:
+            try:
+                import stripe
+                stripe.api_key = secret_key
+                cents = int(round(amount_val * 100))
+                base_url = request.host_url.rstrip("/")
+                session = stripe.checkout.Session.create(
+                    mode="payment",
+                    line_items=[{
+                        "price_data": {
+                            "currency": "usd",
+                            "product_data": {
+                                "name": description[:120],
+                                "metadata": {
+                                    "tenant_id": str(tenant.get("tenant_id") or tenant_key),
+                                    "username": str(tenant.get("username") or tenant_key),
+                                },
+                            },
+                            "unit_amount": cents,
+                        },
+                        "quantity": 1,
+                    }],
+                    success_url=f"{base_url}/d6/switchboard?q={tenant.get('username') or tenant_key}&paid=1",
+                    cancel_url=f"{base_url}/d6/switchboard?q={tenant.get('username') or tenant_key}&paid=0",
+                )
+                checkout_url = getattr(session, "url", None) or (session.get("url") if isinstance(session, dict) else None)
+            except Exception as exc:
+                error_msg = f"Stripe error: {exc}"
+
+    safe_company = company.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    safe_desc = description.replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;")
+    safe_amt = f"{amount_val:.2f}" if amount_val is not None else amount_str
+    partner_badge = "Founding Pre-Release Partner ($0 Due)" if is_founding else (tenant.get("tier") or "Tenant")
+
+    link_html = ""
+    if checkout_url:
+        link_html = (
+            f'<div style="margin-top:16px;padding:14px;border-radius:8px;background:#052e16;border:1px solid #22c55e;">'
+            f'<div style="font-weight:700;color:#bbf7d0;margin-bottom:6px;">Stripe Checkout Link Ready</div>'
+            f'<div style="word-break:break-all;font-size:0.9rem;color:#f8fafc;margin-bottom:10px;">{checkout_url}</div>'
+            f'<a href="{checkout_url}" target="_blank" rel="noopener" style="display:inline-block;background:#16a34a;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-weight:700;">Open Stripe Checkout</a>'
+            f'</div>'
+        )
+    elif error_msg:
+        link_html = (
+            f'<div style="margin-top:16px;padding:12px;border-radius:8px;background:#450a0a;border:1px solid #ef4444;color:#fecaca;">{error_msg}</div>'
+        )
+
+    return f"""<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Phone Pay Link — {safe_company}</title></head>
+<body style="background:#0b1120;color:#f8fafc;font-family:system-ui,sans-serif;padding:24px;">
+  <div style="max-width:620px;margin:0 auto;background:#131c2e;border:1px solid #2b3a55;border-radius:12px;padding:22px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h1 style="margin:0;font-size:1.3rem;">Phone Payment Link</h1>
+      <a href="/d6/switchboard?q={tenant.get('username') or tenant_key}" style="color:#38bdf8;text-decoration:none;font-weight:700;">Back to Switchboard</a>
+    </div>
+    <div style="color:#cbd5e1;margin-bottom:16px;">
+      <strong>{safe_company}</strong> ({tenant.get('tenant_id') or tenant_key}) &bull; {partner_badge}
+    </div>
+    <form method="POST" style="display:flex;flex-direction:column;gap:12px;">
+      <label style="font-size:0.88rem;color:#cbd5e1;">Amount (USD)
+        <input type="text" name="amount_usd" value="{safe_amt}" style="display:block;width:100%;margin-top:4px;padding:9px 11px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
+      </label>
+      <label style="font-size:0.88rem;color:#cbd5e1;">Line Item Description
+        <input type="text" name="description" value="{safe_desc}" style="display:block;width:100%;margin-top:4px;padding:9px 11px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;">
+      </label>
+      <button type="submit" style="background:#0284c7;color:#fff;border:none;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer;">Generate Stripe Checkout Link</button>
+    </form>
+    {link_html}
+  </div>
+</body>
+</html>"""
 
 # --- CANOPY_STRIPE_PILOT_ROUTES ---
 @app.route("/api/d6/pilot-calc", methods=["GET"])

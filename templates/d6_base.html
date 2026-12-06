@@ -187,12 +187,12 @@
       <button type="button" id="d6-ham-close" style="background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;">&times;</button>
     </div>
 
-    <a href="/d6/switchboard" class="d6-ham-link">Live Dialer</a>
+    <a href="/d6/switchboard{% if active_tenant_key %}?tenant={{ active_tenant_key }}{% endif %}" class="d6-ham-link">Live Dialer</a>
     <div class="d6-ham-sub">
       <a href="/d6/switchboard?mode=auto" class="d6-ham-link" style="font-size:0.9rem;color:#bae6fd;">Auto Dialer</a>
-      <a href="/d6/broadcaster" class="d6-ham-link" style="font-size:0.88rem;color:#7dd3fc;">Broadcaster</a>
+      <a href="/d6/broadcaster{% if active_tenant_key %}?tenant={{ active_tenant_key }}{% endif %}" class="d6-ham-link" style="font-size:0.88rem;color:#7dd3fc;">Broadcaster</a>
     </div>
-    <a href="/d6/global-reports" class="d6-ham-link">Reports</a>
+    <a href="/d6/global-reports{% if active_tenant_key %}?tenant={{ active_tenant_key }}{% endif %}" class="d6-ham-link">Reports</a>
     <a href="/d6/publications" class="d6-ham-link">Publications</a>
 
     {% if show_tenant_extras and active_t %}
