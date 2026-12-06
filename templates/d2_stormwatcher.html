@@ -148,7 +148,14 @@
       background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px;
       text-align: center; color: #cbd5e1; font-size: 0.9rem;
     }
-  </style>
+  
+@media (max-width: 640px) {
+  body { overflow-x: hidden; }
+  .container, main, section { max-width: 100% !important; box-sizing: border-box; }
+  table { display: block; overflow-x: auto; max-width: 100%; }
+  input, select, button { max-width: 100%; min-height: 40px; }
+}
+</style>
 </head>
 <body>
   <div class="ham-backdrop" id="ham-backdrop"></div>

@@ -94,7 +94,14 @@
       display: flex; flex-wrap: wrap; gap: 12px 20px; margin-top: 8px;
       font-size: 0.9rem; font-weight: 600; color: #f8fafc;
     }
-  </style>
+  
+@media (max-width: 640px) {
+  body { overflow-x: hidden; }
+  .container, main, section { max-width: 100% !important; box-sizing: border-box; }
+  table { display: block; overflow-x: auto; max-width: 100%; }
+  input, select, button { max-width: 100%; min-height: 40px; }
+}
+</style>
 </head>
 <body>
   {% set cur_month = selected_month or "2026-10" %}

@@ -1,3 +1,4 @@
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 {% extends "base.html" %}
 {% block body %}
 <style>
@@ -47,6 +48,13 @@
     letter-spacing: 0.04em;
     min-width: 90px;
   }
+
+@media (max-width: 640px) {
+  body { overflow-x: hidden; }
+  .container, main, section { max-width: 100% !important; box-sizing: border-box; }
+  table { display: block; overflow-x: auto; max-width: 100%; }
+  input, select, button { max-width: 100%; min-height: 40px; }
+}
 </style>
 
 <div class="d6-pinned-sb" style="background:#0f172a;border-bottom-color:#334155;">

@@ -127,7 +127,14 @@
     .gps-title { font-weight: 700; color: #38bdf8; white-space: nowrap; }
     .gps-stops { color: #cbd5e1; font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #route-map { width: 100%; flex: 1; min-height: 0; }
-  </style>
+  
+@media (max-width: 640px) {
+  body { overflow-x: hidden; }
+  .container, main, section { max-width: 100% !important; box-sizing: border-box; }
+  table { display: block; overflow-x: auto; max-width: 100%; }
+  input, select, button { max-width: 100%; min-height: 40px; }
+}
+</style>
 </head>
 <body>
   {% set total_stops = stops|length if stops else 0 %}
