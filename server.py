@@ -1738,9 +1738,67 @@ def d6_switchboard():
         uc["total_pilots_monthly_usd"] = round(total_pilots_monthly_usd, 2)
     next_usage_callback = usage_callbacks[0] if usage_callbacks else None
 
+    bcast_cfg = globals().setdefault("AUTODIALER_BCAST_POLICY", {
+        "callback_skip_threshold": 5,
+        "max_age_hours": 6,
+        "force_when_callbacks_high": False,
+    })
+    if request.method == "POST":
+        bcast_action = (request.form.get("bcast_policy_action") or "").strip()
+        if bcast_action == "save_bcast_policy":
+            try:
+                bcast_cfg["callback_skip_threshold"] = max(0, min(50, int(request.form.get("callback_skip_threshold") or 5)))
+            except Exception:
+                bcast_cfg["callback_skip_threshold"] = 5
+            try:
+                bcast_cfg["max_age_hours"] = max(1, min(72, int(request.form.get("max_age_hours") or 6)))
+            except Exception:
+                bcast_cfg["max_age_hours"] = 6
+            bcast_cfg["force_when_callbacks_high"] = bool(request.form.get("force_when_callbacks_high"))
+        elif bcast_action == "prune_stale_bcast":
+            raw_q = [b for b in (globals().get("BROADCASTER_READY_QUEUE") or []) if isinstance(b, dict)]
+            now_epoch = time.time()
+            max_sec = float(bcast_cfg.get("max_age_hours", 6)) * 3600.0
+            fresh_only = []
+            for item in raw_q:
+                item_ts = item.get("created_ts") or item.get("ts")
+                if item_ts is None:
+                    fresh_only.append(item)
+                else:
+                    try:
+                        if (now_epoch - float(item_ts)) <= max_sec:
+                            fresh_only.append(item)
+                    except Exception:
+                        pass
+            globals()["BROADCASTER_READY_QUEUE"] = fresh_only[:10]
+
+    total_callbacks_count = len(scheduled_callbacks) + len(usage_callbacks)
+    bcast_held_for_callbacks = (
+        total_callbacks_count >= int(bcast_cfg.get("callback_skip_threshold", 5))
+        and not bool(bcast_cfg.get("force_when_callbacks_high", False))
+    )
+
     bcast_queue = globals().get("BROADCASTER_READY_QUEUE") or []
-    broadcaster_items = [b for b in bcast_queue if isinstance(b, dict)][:10]
-    next_broadcaster_ready = broadcaster_items[0] if broadcaster_items else None
+    now_epoch = time.time()
+    max_sec = float(bcast_cfg.get("max_age_hours", 6)) * 3600.0
+    fresh_candidates = []
+    stale_dropped_count = 0
+    for b in bcast_queue:
+        if not isinstance(b, dict) or b.get("is_mock"):
+            continue
+        b_ts = b.get("created_ts") or b.get("ts")
+        if b_ts is not None:
+            try:
+                if (now_epoch - float(b_ts)) > max_sec:
+                    stale_dropped_count += 1
+                    continue
+            except Exception:
+                stale_dropped_count += 1
+                continue
+        fresh_candidates.append(b)
+
+    broadcaster_items = fresh_candidates[:10]
+    next_broadcaster_ready = None if bcast_held_for_callbacks else (broadcaster_items[0] if broadcaster_items else None)
 
     auto_vitals = None
     if dial_mode == "auto":
@@ -1783,6 +1841,9 @@ def d6_switchboard():
         usage_callbacks=usage_callbacks,
         next_usage_callback=next_usage_callback,
         next_broadcaster_ready=next_broadcaster_ready,
+        bcast_policy=bcast_cfg,
+        bcast_held_for_callbacks=bcast_held_for_callbacks,
+        stale_dropped_count=stale_dropped_count,
         broadcaster_buffer_count=len(broadcaster_items),
         auto_vitals=auto_vitals,
         sb=sb,

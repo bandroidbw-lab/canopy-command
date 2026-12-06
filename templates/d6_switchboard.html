@@ -154,7 +154,41 @@
         <div id="slot-scheduled-callbacks" class="d6-slot-card"><strong style="font-size:0.86rem;">1. Scheduled Callbacks</strong><div class="d6-empty-line"></div></div>
         <div id="slot-usage-callback" class="d6-slot-card"><strong style="font-size:0.86rem;">2. Usage Callbacks</strong><div class="d6-empty-line"></div></div>
         <div id="slot-stalled-pilot-d2" class="d6-slot-card"><strong style="font-size:0.86rem;">3. Pilot &ge; 7 Days Zero Usage</strong><div class="d6-empty-line"></div></div>
-        <div id="slot-broadcaster-ready" class="d6-slot-card"><strong style="font-size:0.86rem;">4. Broadcaster Feed</strong><div class="d6-empty-line"></div></div>
+        <div id="slot-broadcaster-ready" class="d6-slot-card" style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:10px;color:#f8fafc;">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+    <strong style="font-size:0.88rem;color:#f8fafc;">4. Broadcaster Feed (Fresh Buffer: {{ broadcaster_buffer_count|default(0) }}/10)</strong>
+    {% if bcast_held_for_callbacks %}
+      <span style="font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#451a03;color:#fde68a;border:1px solid #f59e0b;">Paused: Callbacks Ready ({{ sb.callbacks|default(0) }})</span>
+    {% elif next_broadcaster_ready %}
+      <span style="font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#14532d;color:#bbf7d0;border:1px solid #22c55e;">Fresh Lead Ready</span>
+    {% else %}
+      <span style="font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:999px;background:#1e293b;color:#cbd5e1;border:1px solid #475569;">No Fresh Leads</span>
+    {% endif %}
+  </div>
+  <div style="font-size:0.8rem;color:#cbd5e1;margin-bottom:8px;">
+    {% if bcast_held_for_callbacks %}
+      Skipped broadcast buffer because {{ sb.callbacks|default(0) }} callback(s) are already queued.
+    {% elif next_broadcaster_ready %}
+      Next fresh item: {{ next_broadcaster_ready.name or next_broadcaster_ready.company_name or next_broadcaster_ready.id }}
+    {% else %}
+      Buffer stands by until fresh leads arrive (stale items pruned: {{ stale_dropped_count|default(0) }}).
+    {% endif %}
+  </div>
+  <form method="POST" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:0.78rem;">
+    <label style="color:#cbd5e1;">Skip at Callbacks:
+      <input type="number" name="callback_skip_threshold" min="0" max="50" value="{{ bcast_policy.callback_skip_threshold|default(5) }}" style="width:54px;background:#131c2e;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:2px 5px;">
+    </label>
+    <label style="color:#cbd5e1;">Fresh Max Hrs:
+      <input type="number" name="max_age_hours" min="1" max="72" value="{{ bcast_policy.max_age_hours|default(6) }}" style="width:54px;background:#131c2e;color:#f8fafc;border:1px solid #334155;border-radius:4px;padding:2px 5px;">
+    </label>
+    <label style="color:#cbd5e1;display:inline-flex;align-items:center;gap:4px;">
+      <input type="checkbox" name="force_when_callbacks_high" {% if bcast_policy.force_when_callbacks_high %}checked{% endif %}>
+      Allow even when callbacks high
+    </label>
+    <button type="submit" name="bcast_policy_action" value="save_bcast_policy" style="background:#0284c7;color:#fff;border:none;border-radius:5px;padding:4px 9px;font-weight:700;cursor:pointer;">Apply</button>
+    <button type="submit" name="bcast_policy_action" value="prune_stale_bcast" style="background:#334155;color:#f8fafc;border:none;border-radius:5px;padding:4px 9px;font-weight:700;cursor:pointer;">Prune Stale</button>
+  </form>
+</div>
       </div>
     </div>
   {% else %}
