@@ -1510,8 +1510,7 @@ def d2_reports_callbacks_pdf():
     ).encode("latin-1")
 
     pdf_doc = b"".join(pdf_parts + xref + [trailer])
-    resp = make_response(pdf_doc)
-    resp.headers["Content-Type"] = "application/pdf"
+    resp = Response(pdf_doc, mimetype="application/pdf")
     resp.headers["Content-Disposition"] = 'attachment; filename="d2_callbacks.pdf"'
     return resp
 
