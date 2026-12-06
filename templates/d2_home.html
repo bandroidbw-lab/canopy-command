@@ -445,22 +445,11 @@
 {% set _tier_raw = (_t.get('tier') or 'Pilot')|string %}
 {% set _is_founding = _t.get('is_founding_partner') or (_tier_raw|lower == 'pre-release partner') %}
 {% set _tier = 'Pre-Release Partner' if _is_founding else _tier_raw %}
-{% if _is_founding %}
-<div style="background:#0f172a;border:1px solid #22c55e;border-left:4px solid #22c55e;border-radius:8px;padding:10px 14px;margin:10px 0;color:#f8fafc;font-size:13px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-  <span><strong style="color:#4ade80;">Founding Pre-Release Partner</strong> &bull; Complimentary Territory Access ($0 Due)</span>
-  <span style="color:#34d399;font-weight:700;">Value Delivered to Date: ${{ _t.get('value_delivered', 0) }} ({{ _t.get('leads_delivered', 0) }} Appts &bull; $0 Due)</span>
-</div>
-{% elif _tier == 'Pilot' %}
-<div style="background:#0f172a;border:1px solid #334155;border-left:4px solid #f59e0b;border-radius:8px;padding:10px 14px;margin:10px 0;color:#f8fafc;font-size:13px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-  <span><strong style="color:#f59e0b;">30-Day Pilot Trial</strong> &bull; 20% Monthly ZIP Lead Allocation</span>
-  <span style="color:#fbbf24;font-weight:700;">Trial Leads Used: {{ _t.get('leads_delivered', 0) }} / {{ _t.get('trial_lead_cap', 5) }}</span>
-</div>
-{% elif _tier == 'Member' %}
-<div style="background:#0f172a;border:1px solid #1e293b;border-left:4px solid #38bdf8;border-radius:8px;padding:10px 14px;margin:10px 0;color:#f8fafc;font-size:13px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-  <span><strong style="color:#38bdf8;">Active Member</strong> &bull; Full Territory Access</span>
-  <span style="color:#93c5fd;font-weight:700;">Leads Delivered: {{ _t.get('leads_delivered', 0) }}</span>
-</div>
-{% endif %}
+{% if tenant and (tenant.is_founding_partner or (tenant.tier or '')|lower == 'pre-release partner') %}
+  <div style="background:#064e3b;border-bottom:1px solid #10b981;color:#ecfdf5;padding:6px 14px;text-align:center;font-size:0.82rem;font-weight:800;letter-spacing:0.02em;">
+    Founding Pre-Release Partner
+  </div>
+  {% endif %}
 <!-- END_CANOPY_D2_TIER_BANNER -->
 
   <div id="ham-backdrop" class="ham-backdrop"></div>
@@ -605,6 +594,34 @@
           <div class="stat-lbl">SOLD TODAY</div>
           <div class="stat-val">{{ sold_today or 0 }}</div>
         </div>
+      </div>
+    </section>
+  
+    <section class="panel-card" style="margin-top:10px;">
+      <div class="panel-head" style="margin-bottom:8px;">
+        <h2>Local Chainsaws</h2>
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+          {% if assigned_zips %}
+            {% for z in assigned_zips %}
+              <span style="padding:2px 8px;border-radius:999px;background:#1e293b;border:1px solid #334155;font-size:0.74rem;font-weight:700;color:#bae6fd;">{{ z }}</span>
+            {% endfor %}
+          {% endif %}
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        {% set _cs_links = chainsaw_sources if chainsaw_sources is defined and chainsaw_sources else [
+          {"name": "Facebook Marketplace - Chainsaws", "url": "https://www.facebook.com/marketplace/category/chainsaws"},
+          {"name": "Craigslist - Tools & Chainsaws", "url": "https://craigslist.org/search/tla?query=chainsaw"},
+          {"name": "OfferUp - Chainsaws", "url": "https://offerup.com/search/?q=chainsaw"}
+        ] %}
+        <select id="d2_chainsaw_select" aria-label="Local Chainsaws" style="flex:1;min-width:220px;max-width:440px;padding:7px 10px;border-radius:8px;background:#0f172a;border:1px solid #475569;color:#f8fafc;font-size:0.82rem;font-weight:700;">
+          {% for src_item in _cs_links %}
+            <option value="{{ src_item.url }}">{{ src_item.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" onclick="(function(){var s=document.getElementById('d2_chainsaw_select');if(s&&s.value){window.open(s.value,'_blank','noopener');}})();" style="padding:7px 13px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:0.8rem;font-weight:800;cursor:pointer;">
+          Open Listing
+        </button>
       </div>
     </section>
   </main>
