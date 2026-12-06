@@ -748,6 +748,27 @@ def _fetch_zip_weather_summary(zips):
 
 _LIVE_D2_WX_CACHE = {}
 
+
+def _wx_code_label(code):
+    c = int(code or 0)
+    if c == 0:
+        return "Clear"
+    if c in (1, 2):
+        return "Partly Cloudy"
+    if c == 3:
+        return "Cloudy"
+    if c in (45, 48):
+        return "Fog"
+    if c in (51, 53, 55, 56, 57):
+        return "Drizzle"
+    if c in (61, 63, 65, 66, 67, 80, 81, 82):
+        return "Rain"
+    if c in (71, 73, 75, 77, 85, 86):
+        return "Snow"
+    if c >= 95:
+        return "Storms"
+    return "Variable"
+
 def _live_zip_weather(zips, td=None):
     clean_zips = [str(z).strip()[:5] for z in (zips or []) if str(z).strip()]
     td = td if isinstance(td, dict) else {}
@@ -826,10 +847,12 @@ def _live_zip_weather(zips, td=None):
                 w_data = json.loads(w_resp.read().decode("utf-8"))
             cur = w_data.get("current") or {}
             temp_f = cur.get("temperature_2m")
-            gust_mph = float(cur.get("wind_gusts_10m") if cur.get("wind_gusts_10m") is not None else (cur.get("wind_speed_10m") or 0.0))
+            wind_mph = float(cur.get("wind_speed_10m") or 0.0)
+            gust_mph = float(cur.get("wind_gusts_10m") if cur.get("wind_gusts_10m") is not None else wind_mph)
             rain_in = float(cur.get("rain") if cur.get("rain") is not None else (cur.get("precipitation") or 0.0))
             snow_in = float(cur.get("snowfall") or 0.0)
             wcode = int(cur.get("weather_code") or 0)
+            cond_label = _wx_code_label(wcode)
 
             if gust_mph >= 20.0:
                 winds_ct = max(1, int(round(gust_mph / 10.0)))
@@ -838,9 +861,16 @@ def _live_zip_weather(zips, td=None):
             if rain_in >= 0.01 or wcode in (51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99):
                 rain_ct = max(1, int(round(rain_in * 20.0)) or 1)
 
-            temp_str = f"{round(float(temp_f))}°F" if temp_f is not None else ""
-            cond_parts = [p for p in [temp_str, f"Wind/Gust {round(gust_mph)} mph" if gust_mph > 0 else "", f"Rain {rain_in:.2f} in" if rain_in > 0 else "", f"Snow {snow_in:.2f} in" if snow_in > 0 else ""] if p]
-            summary_line = f"{place_label} • " + (", ".join(cond_parts) if cond_parts else "Live Feed")
+            temp_str = f"{round(float(temp_f))}°F" if temp_f is not None else "--°F"
+            disp_wind = max(wind_mph, gust_mph)
+            cond_parts = [
+                cond_label,
+                temp_str,
+                f"Wind {round(disp_wind)} mph" if disp_wind >= 1 else "Calm",
+                f"Rain {rain_in:.2f} in" if rain_in > 0 else "",
+                f"Snow {snow_in:.2f} in" if snow_in > 0 else "",
+            ]
+            summary_line = f"{place_label} ({primary_zip}) • " + " • ".join([p for p in cond_parts if p])
 
             if wcode >= 95 or gust_mph >= 35.0 or (rain_in >= 0.25 and gust_mph >= 20.0):
                 crew_light = "red"

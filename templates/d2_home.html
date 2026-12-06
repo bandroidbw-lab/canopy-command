@@ -275,6 +275,19 @@
       font-weight: 600;
     }
     .ham-drawer a:hover { background: #334155; }
+      .wx-live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      color: #e0f2fe;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
   </style>
 </head>
 <body>
@@ -350,7 +363,13 @@
     <section class="panel-card">
       <div class="panel-head">
         <h2>MORNING PULSE</h2>
-        <span style="font-size:0.78rem;color:#94a3b8;">{{ radius_mi or 25 }} mi radius</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="wx-live-pill" title="Live territory weather from assigned ZIP">
+            <span>Today&rsquo;s Weather:</span>
+            <span>{{ (d2_weather.summary_line if d2_weather and d2_weather.summary_line else ((assigned_zips[0] if assigned_zips else 'Territory') ~ ' • Live Feed')) }}</span>
+          </span>
+          <span style="font-size:0.78rem;color:#94a3b8;">{{ radius_mi or 25 }} mi radius</span>
+        </div>
       </div>
       <div class="pulse-grid">
         <div class="stat-box">
