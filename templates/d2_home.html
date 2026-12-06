@@ -621,8 +621,17 @@
           {"name": "OfferUp - Chainsaws", "url": "https://offerup.com/search/?q=chainsaw"}
         ] %}
         <select id="d2_chainsaw_select" aria-label="Local Chainsaws" style="flex:1;min-width:220px;max-width:440px;padding:7px 10px;border-radius:8px;background:#0f172a;border:1px solid #475569;color:#f8fafc;font-size:0.82rem;font-weight:700;">
-          {% for src_item in _cs_links %}
-            <option value="{{ src_item.url }}">{{ src_item.name }}</option>
+          {% set _z0 = (assigned_zips[0] if assigned_zips else '28150') %}
+          {% set _cl_sub = 'charlotte' if (_z0|string).startswith('28') else ('pueblo' if (_z0|string).startswith('811') else ('denver' if (_z0|string).startswith('80') else 'charlotte')) %}
+          {% set _cs_list = local_chainsaw_sources if local_chainsaw_sources is defined and local_chainsaw_sources else [
+            {"label": "Facebook Marketplace — Used Chainsaw (" ~ _z0 ~ ")", "url": "https://www.facebook.com/marketplace/search/?query=chainsaw%20" ~ _z0 ~ "&deliveryMethod=local_pickup&exact=false"},
+            {"label": "Craigslist (" ~ _cl_sub ~ ") — Chainsaw (" ~ _z0 ~ ")", "url": "https://" ~ _cl_sub ~ ".craigslist.org/search/sss?query=chainsaw&postal=" ~ _z0 ~ "&search_distance=25"},
+            {"label": "OfferUp — Used Chainsaw (" ~ _z0 ~ ")", "url": "https://offerup.com/search/?q=chainsaw%20" ~ _z0},
+            {"label": "eBay Local — Chainsaw (" ~ _z0 ~ ")", "url": "https://www.ebay.com/sch/i.html?_nkw=chainsaw&_sacat=0&LH_LocalPickup=1&_stpos=" ~ _z0 ~ "&_sadis=25"},
+            {"label": "Mercari — Used Chainsaw (" ~ _z0 ~ ")", "url": "https://www.mercari.com/search/?keyword=chainsaw%20" ~ _z0}
+          ] %}
+          {% for src_item in _cs_list %}
+            <option value="{{ src_item.url }}">{{ src_item.label or src_item.name or src_item.url }}</option>
           {% endfor %}
         </select>
         <button type="button" onclick="(function(){var s=document.getElementById('d2_chainsaw_select');if(s&&s.value){window.open(s.value,'_blank','noopener');}})();" style="padding:7px 13px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:0.8rem;font-weight:800;cursor:pointer;">

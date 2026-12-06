@@ -1026,19 +1026,7 @@ def d2_home():
     _rad_ct = len(in_radius) if in_radius else int(_wx.get("in_radius_count") or 0)
 
     radar_searches = []
-    for z in reserved_zips:
-        radar_searches.extend([
-            {
-                "label": f"Facebook Marketplace — Chainsaw ({z} • Local Pickup)",
-                "url": f"https://www.facebook.com/marketplace/search/?query=chainsaw%20{z}&deliveryMethod=local_pickup&exact=false",
-            },
-            {
-                "label": f"Craigslist — Chainsaw ({z} • Local Pickup)",
-                "url": f"https://www.craigslist.org/search/sss?query=chainsaw&postal={z}&search_distance=15",
-            },
-        ])
-
-    local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips, td) if "get_local_chainsaw_sources" in globals() else []
+    local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips, td) else []
     d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
 
     return render_template(
