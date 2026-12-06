@@ -483,6 +483,23 @@
             {% if top_storm and top_storm.name %}{{ top_storm.name }}{% else %}Clear / Normal{% endif %}
           </span>
         </div>
+            <div class="pulse-compact-strip">
+          <div class="pulse-compact-group">
+            <span class="sw-compact-badge" title="Stormwatch within {{ radius_mi or 25 }} mi">
+              <strong>SW</strong>
+              <span>{{ (in_radius_count or 0) }} storm{{ '' if (in_radius_count or 0) == 1 else 's' }} ({{ radius_mi or 25 }} mi)</span>
+            </span>
+            {% set _w_ct = (hazard_counts.winds if hazard_counts and hazard_counts.winds is not none else 0) %}
+            {% set _s_ct = (hazard_counts.snow if hazard_counts and hazard_counts.snow is not none else 0) %}
+            {% set _r_ct = (hazard_counts.rain if hazard_counts and hazard_counts.rain is not none else 0) %}
+            <span class="hz-mini-badge {{ 'is-active' if _w_ct > 0 else '' }}">Wind {{ _w_ct }}</span>
+            <span class="hz-mini-badge {{ 'is-active' if _s_ct > 0 else '' }}">Snow {{ _s_ct }}</span>
+            <span class="hz-mini-badge {{ 'is-active' if _r_ct > 0 else '' }}">Rain {{ _r_ct }}</span>
+          </div>
+          <span style="color:#94a3b8;font-size:0.74rem;">
+            {% if top_storm and top_storm.name %}{{ top_storm.name }}{% else %}Clear / Normal{% endif %}
+          </span>
+        </div>
     </section>
 
     <a href="/d2/stormwatcher" class="storm-pill-link">
