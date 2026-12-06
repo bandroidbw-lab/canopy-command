@@ -359,6 +359,51 @@
       color: #fef08a;
       background: rgba(113, 63, 18, 0.35);
     }
+      @keyframes swFlashPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.985); }
+    }
+    .sw-nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-decoration: none;
+      border: 1px solid transparent;
+      animation: swFlashPulse 1.15s ease-in-out infinite;
+    }
+    .sw-nav-pill.sw-red {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: #ef4444;
+      color: #fecaca;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.65);
+    }
+    .sw-nav-pill.sw-yellow {
+      background: rgba(250, 204, 21, 0.2);
+      border-color: #facc15;
+      color: #fef08a;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.55);
+    }
+    .sw-nav-pill.sw-green {
+      background: rgba(34, 197, 94, 0.18);
+      border-color: #22c55e;
+      color: #bbf7d0;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.45);
+    }
+    .sw-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .sw-red .sw-dot { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+    .sw-yellow .sw-dot { background: #facc15; box-shadow: 0 0 8px #facc15; }
+    .sw-green .sw-dot { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
   </style>
 </head>
 <body>
@@ -426,6 +471,21 @@
         </span>
       </div>
     </div>
+      {% set _sw_ct = (in_radius_count or 0) %}
+      {% set _top_r = (top_storm.rating|float if top_storm and top_storm.rating is not none else 0) %}
+      {% if _sw_ct > 0 and _top_r >= 3.5 %}
+        {% set _sw_cls = 'sw-red' %}
+      {% elif _sw_ct > 0 %}
+        {% set _sw_cls = 'sw-yellow' %}
+      {% else %}
+        {% set _sw_cls = 'sw-green' %}
+      {% endif %}
+      <div>
+        <a href="/d2/stormwatcher" class="sw-nav-pill {{ _sw_cls }}" title="Stormwatch Buffer: {{ radius_mi or 25 }} mi around assigned ZIPs">
+          <span class="sw-dot" aria-hidden="true"></span>
+          <span>Stormwatch ({{ _sw_ct }} in {{ radius_mi or 25 }} mi)</span>
+        </a>
+      </div>
     <div class="brand-title">Canopy Command</div>
     {% set _raw_wx = (d2_weather.summary_line if d2_weather and d2_weather.summary_line else '') %}
     {% set _clean_wx = _raw_wx|replace('28150', '')|replace('28151', '')|replace('28152', '')|replace('()', '')|trim(' •-') %}
@@ -521,43 +581,7 @@
 
 
     <div style="border:1px solid #263348;border-radius:12px;padding:14px;background:#162032;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
-        <strong style="color:#38bdf8;">D2 Callback List (Work From Your Phone)</strong>
-        <button type="button" class="btn-top" id="d2_download_callbacks_btn">Download CSV</button>
-      </div>
-      <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:8px;">
-        Includes Inspector-scheduled callbacks &amp; Inspector No-Show ("Sorry I Missed You") leads. Check off and log a short result line.
-      </div>
-      <div style="overflow-x:auto;">
-        <table id="d2_callback_table" style="width:100%;border-collapse:collapse;font-size:0.82rem;">
-          <thead>
-            <tr style="background:#0f172a;text-align:left;">
-              <th style="padding:5px;border-bottom:1px solid #334155;">Done</th>
-              <th style="padding:5px;border-bottom:1px solid #334155;">Source</th>
-              <th style="padding:5px;border-bottom:1px solid #334155;">Homeowner &amp; Phone</th>
-              <th style="padding:5px;border-bottom:1px solid #334155;">Short Result</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% set cb_list = d2_callbacks if d2_callbacks is defined and d2_callbacks else [] %}
-            {% if cb_list %}
-              {% for cb in cb_list %}
-                <tr>
-                  <td style="padding:5px;border-bottom:1px solid #263348;"><input type="checkbox" {% if cb.called %}checked{% endif %} /></td>
-                  <td style="padding:5px;border-bottom:1px solid #263348;">{{ cb.source }}</td>
-                  <td style="padding:5px;border-bottom:1px solid #263348;"><strong>{{ cb.homeowner }}</strong> ({{ cb.phone }})<br /><span style="color:#94a3b8;">{{ cb.address }}</span></td>
-                  <td style="padding:5px;border-bottom:1px solid #263348;"><input type="text" maxlength="80" value="{{ cb.result }}" placeholder="Short result..." style="width:100%;min-width:120px;padding:4px 6px;border:1px solid #334155;border-radius:4px;background:#0f172a;color:#f8fafc;" /></td>
-                </tr>
-              {% endfor %}
-            {% else %}
-              <tr>
-                <td colspan="4" style="padding:8px;color:#94a3b8;">No inspector-scheduled or "Sorry I Missed You" callbacks queued yet.</td>
-              </tr>
-            {% endif %}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      
   </div>
 
   <script>
@@ -578,22 +602,6 @@
           document.getElementById("d2_custom_market_url").value = "";
         });
       }
-
-      const dlBtn = document.getElementById("d2_download_callbacks_btn");
-      if (dlBtn) {
-        dlBtn.addEventListener("click", () => {
-          const tbl = document.getElementById("d2_callback_table");
-          if (!tbl) return;
-          const csv = ["Done,Source,Homeowner & Phone,Short Result"];
-          tbl.querySelectorAll("tbody tr").forEach(tr => {
-            const tds = tr.querySelectorAll("td");
-            if (tds.length < 4) return;
-            const done = tds[0].querySelector("input[type=checkbox]")?.checked ? "Yes" : "No";
-            const src = tds[1].innerText.trim();
-            const who = tds[2].innerText.replace(/\s+/g, " ").trim();
-            const res = (tds[3].querySelector("input")?.value || "").trim();
-            csv.push([done, src, who, res].map(v => '"' + v.replace(/"/g, '""') + '"').join(","));
-          });
           const blob = new Blob([csv.join("\n")], { type: "text/csv;charset=utf-8;" });
           const a = document.createElement("a");
           a.href = URL.createObjectURL(blob);

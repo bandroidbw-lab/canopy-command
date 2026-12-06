@@ -1386,305 +1386,196 @@ def d2_d5_live():
     )
 
 
-@app.route("/d2/reports", methods=["GET"])
+@app.route("/d2/reports", methods=["GET", "POST"])
 def d2_reports():
+    if "ensure_demo_and_partner_defaults" in globals() and "TENANTS" in globals():
+        try:
+            ensure_demo_and_partner_defaults(TENANTS)
+        except Exception:
+            pass
+
     t = current_tenant() if "current_tenant" in globals() else None
-    if not t and "current_tenant" in globals():
-        return redirect(url_for("login"))
-
-    selected_month = request.args.get("month") or datetime.now().strftime("%Y-%m")
-    months = [
-        ("2026-11", "Nov 2026"), ("2026-10", "Oct 2026"), ("2026-09", "Sep 2026"),
-        ("2026-08", "Aug 2026"), ("2026-07", "Jul 2026"), ("2026-06", "Jun 2026"),
-        ("2026-05", "May 2026"), ("2026-04", "Apr 2026"), ("2026-03", "Mar 2026"),
-        ("2026-02", "Feb 2026"), ("2026-01", "Jan 2026"), ("2025-12", "Dec 2025"),
-    ]
-
-    all_reports = (t.get("daily_reports") if isinstance(t, dict) else None) or []
-    daily_rows = [r for r in all_reports if str(r.get("date", "")).startswith(selected_month)]
-
-    leads_bought = sum(int(r.get("leads_bought", 0) or 0) for r in daily_rows)
-    spend = sum(float(r.get("spend", 0.0) or 0.0) for r in daily_rows)
-    sold_count = sum(int(r.get("sold", 0) or 0) for r in daily_rows)
-    cost_per_lead = (spend / leads_bought) if leads_bought > 0 else 0.0
-    cost_per_sold = (spend / sold_count) if sold_count > 0 else 0.0
-
-    return render_template(
-        "d2_reports.html",
-        tenant=t,
-        selected_month=selected_month,
-        months=months,
-        daily_rows=daily_rows,
-        leads_bought=leads_bought,
-        spend=spend,
-        sold_count=sold_count,
-        cost_per_lead=cost_per_lead,
-        cost_per_sold=cost_per_sold,
-    )
-
-def d2_reports():
-    t = current_tenant() if "current_tenant" in globals() else None
-    if not t and "current_tenant" in globals():
-        return redirect(url_for("login"))
-
-    selected_month = request.args.get("month") or datetime.now().strftime("%Y-%m")
-    months = [
-        ("2026-11", "Nov 2026"), ("2026-10", "Oct 2026"), ("2026-09", "Sep 2026"),
-        ("2026-08", "Aug 2026"), ("2026-07", "Jul 2026"), ("2026-06", "Jun 2026"),
-        ("2026-05", "May 2026"), ("2026-04", "Apr 2026"), ("2026-03", "Mar 2026"),
-        ("2026-02", "Feb 2026"), ("2026-01", "Jan 2026"), ("2025-12", "Dec 2025"),
-    ]
-
-    all_reports = (t.get("daily_reports") if isinstance(t, dict) else None) or []
-    daily_rows = [r for r in all_reports if str(r.get("date", "")).startswith(selected_month)]
-
-    leads_bought = sum(int(r.get("leads_bought", 0) or 0) for r in daily_rows)
-    spend = sum(float(r.get("spend", 0.0) or 0.0) for r in daily_rows)
-    sold_count = sum(int(r.get("sold", 0) or 0) for r in daily_rows)
-    cost_per_lead = (spend / leads_bought) if leads_bought > 0 else 0.0
-    cost_per_sold = (spend / sold_count) if sold_count > 0 else 0.0
-
-    return render_template(
-        "d2_reports.html",
-        tenant=t,
-        selected_month=selected_month,
-        months=months,
-        daily_rows=daily_rows,
-        leads_bought=leads_bought,
-        spend=spend,
-        sold_count=sold_count,
-        cost_per_lead=cost_per_lead,
-        cost_per_sold=cost_per_sold,
-    )
-
-def d2_reports():
-    t = current_tenant()
+    if not t and "TENANTS" in globals() and session.get("tenant_id") in TENANTS:
+        t = TENANTS[session.get("tenant_id")]
     if not t:
         return redirect(url_for("login"))
 
-    _, rows = compute_tenant_usage_totals(t)
-    return render_template(
-        "d2_reports.html",
-        tenant=t,
-        active_nav="reports",
-        active_storms=active_storms_for_tenant(t),
-        rows=rows,
-        flash_msg=None,
-    )
-
-
-@app.route("/d2/reports/download")
-def d2_report_csv():
-    t = current_tenant()
-    if not t:
-        return redirect(url_for("login"))
-    stream = (request.args.get("stream") or "d3").lower()
-    day = request.args.get("day") or datetime.now().strftime("%Y-%m-%d")
-    match = next((x for x in t.get("usage_history", []) if x["date"] == day), {"date": day, "leads_run": 0, "ad_hocs": 0, "appointments_set": 0, "callbacks": 0, "missed_texts": 0})
-    csv_text = (
-        "tenant,stream,date,leads_run,ad_hocs,appointments_set,callbacks,missed_texts\n"
-        f"{t['short_name']},{stream.upper()},{match['date']},{match['leads_run']},{match['ad_hocs']},{match['appointments_set']},{match['callbacks']},{match['missed_texts']}\n"
-    )
-    buf = io.BytesIO(csv_text.encode("utf-8"))
-    return send_file(buf, mimetype="text/csv", as_attachment=True, download_name=f"{t['username']}_{stream}_{day}.csv")
-
-
-@app.route("/d2/account", methods=["GET", "POST"])
-def d2_account():
-    t = current_tenant()
-    if not t:
-        return redirect(url_for("login"))
+    td = t if isinstance(t, dict) else {}
+    reserved_zips = _d6_tenant_zips(td) if "_d6_tenant_zips" in globals() else (td.get("zips") or td.get("assigned_zips") or [])
+    if isinstance(reserved_zips, str):
+        reserved_zips = [z.strip() for z in reserved_zips.split(",") if z.strip()]
 
     flash_msg = None
     if request.method == "POST":
-        act = request.form.get("action")
-        if act == "change_password":
-            pw = (request.form.get("new_password") or "").strip()
-            pw_confirm = (request.form.get("confirm_password") or "").strip()
-            if len(pw) < 4:
-                flash_msg = "Password must be at least 4 characters."
-            elif pw != pw_confirm:
-                flash_msg = "Passwords do not match. Please try again."
-            else:
-                t["password"] = pw
-                save_tenant_to_supabase(t.get("username") or session.get("tenant_id"), t)
-                for _saver in ("save_tenants", "persist_tenants", "_save_tenants"):
-                    if _saver in globals() and callable(globals()[_saver]):
-                        try:
-                            globals()[_saver](TENANTS)
-                        except TypeError:
-                            globals()[_saver]()
-                        break
-                flash_msg = "D2 login password updated. Account vitals remain managed by Admin."
-        elif act == "save_contacts_prefs":
-            new_email = (request.form.get("new_email") or "").strip()
-            new_phone = (request.form.get("new_phone") or "").strip()
-            card4 = (request.form.get("stripe_last4") or "").strip()
-            pw = (request.form.get("new_password") or "").strip()
-            spread = float(request.form.get("appt_spread_hours") or t["appt_spread_hours"])
-            radius = float(request.form.get("storm_watch_radius_miles") or t["storm_watch_radius_miles"])
+        act = (request.form.get("act") or "").strip()
+        if act == "toggle_cb_done":
+            idx = int(request.form.get("idx", -1))
+            cbs = td.setdefault("callbacks", [])
+            if 0 <= idx < len(cbs):
+                cbs[idx]["done"] = not bool(cbs[idx].get("done"))
+                flash_msg = "Updated callback status."
+        elif act == "save_cb_note":
+            idx = int(request.form.get("idx", -1))
+            cbs = td.setdefault("callbacks", [])
+            if 0 <= idx < len(cbs):
+                cbs[idx]["note"] = (request.form.get("note") or "").strip()
+                flash_msg = "Saved callback note."
 
-            if new_email and new_email not in t["emails"]:
-                t["emails"].append(new_email)
-            if new_phone and new_phone not in t["phones"]:
-                t["phones"].append(new_phone)
-            if len(card4) == 4 and card4.isdigit():
-                t["stripe_card_last4"] = card4
-            if pw:
-                t["password"] = pw
-            t["appt_spread_hours"] = max(0.5, min(spread, 6.0))
-            t["storm_watch_radius_miles"] = max(5.0, min(radius, 500.0))
-            flash_msg = "Account preferences, contacts, appointment spread, and Storm Watch Radius saved."
-        elif act == "Member_prepay":
-            amt = float(request.form.get("prepay_amount") or 0)
-            if amt > 0 and t.get("Member_accounting"):
-                t["Member_balance"] = round(t["Member_balance"] + amt, 2)
-                t["Member_ledger"].append({
-                    "date": datetime.now().strftime("%Y-%m-%d"),
-                    "desc": "D2 Pre-Pay Top-Up",
-                    "amount": amt,
-                })
-                flash_msg = f"Added ${amt:.2f} to Member pre-pay balance."
+    d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
+    history = list(td.get("usage_history") or [])
+    totals = {
+        "leads_run": sum(int(x.get("leads_run") or 0) for x in history),
+        "appointments_set": sum(int(x.get("appointments_set") or 0) for x in history),
+        "callbacks": max(len(d2_callbacks), sum(int(x.get("callbacks") or 0) for x in history)),
+        "revenue": sum(float(x.get("revenue") or 0) for x in history),
+    }
 
     return render_template(
-        "d2_account.html",
-        tenant=t,
-        active_nav="account",
-        active_storms=active_storms_for_tenant(t),
+        "d2_reports.html",
+        tenant=td,
+        reserved_zips=reserved_zips,
+        assigned_zips=reserved_zips,
+        d2_callbacks=d2_callbacks,
+        usage_history=history,
+        totals=totals,
+        active_nav="reports",
         flash_msg=flash_msg,
     )
 
 
-@app.route("/d2/stormwatcher", methods=["GET", "POST"])
-def d2_stormwatcher():
+@app.route("/d2/reports/callbacks.pdf", methods=["GET"])
+def d2_reports_callbacks_pdf():
     t = current_tenant() if "current_tenant" in globals() else None
-    if not t and "current_tenant" in globals():
-        return redirect(url_for("login"))
-
-    t_dict = t if isinstance(t, dict) else {}
-    assigned_zips = _d6_tenant_zips(t_dict)
-
-    default_radius = int(t_dict.get("stormwatch_radius_mi") or 25)
-    if request.method == "POST":
-        try:
-            default_radius = max(5, min(250, int(request.form.get("radius_mi", default_radius))))
-            if isinstance(t, dict):
-                t["stormwatch_radius_mi"] = default_radius
-        except (TypeError, ValueError):
-            pass
-    elif request.args.get("radius"):
-        try:
-            default_radius = max(5, min(250, int(request.args.get("radius"))))
-        except (TypeError, ValueError):
-            pass
-
-    hazard_filter = (request.args.get("hazard") or "all").lower().strip()
-    if hazard_filter not in ("all", "winds", "snow", "rain"):
-        hazard_filter = "all"
-
-    center_lat = float(t_dict.get("center_lat") or 37.4694)
-    center_lng = float(t_dict.get("center_lng") or -105.8700)
-
-    storms = list(t_dict.get("storms") or [])
-    if hazard_filter != "all":
-        storms = [s for s in storms if hazard_filter in [str(h).lower() for h in (s.get("hazards") or [])]]
-
-    storms = [s for s in storms if float(s.get("distance_mi", 0) or 0) <= float(default_radius)]
-    storms.sort(key=lambda s: float(s.get("rating", 0) or 0), reverse=True)
-
-    return render_template(
-        "d2_stormwatcher.html",
-        tenant=t_dict,
-        assigned_zips=assigned_zips,
-        radius_mi=default_radius,
-        hazard_filter=hazard_filter,
-        storms=storms,
-        center_lat=center_lat,
-        center_lng=center_lng,
-    )
-def d2_stormwatcher():
-    t = current_tenant() if "current_tenant" in globals() else None
-    if not t and "current_tenant" in globals():
-        return redirect(url_for("login"))
-
-    t_dict = t if isinstance(t, dict) else {}
-    assigned_zips = (
-        t_dict.get("assigned_zips")
-        or t_dict.get("reserved_zips")
-        or t_dict.get("service_zips")
-        or ["81101", "81136"]
-    )
-    if isinstance(assigned_zips, str):
-        assigned_zips = [z.strip() for z in assigned_zips.split(",") if z.strip()] or ["81101"]
-
-    default_radius = int(t_dict.get("stormwatch_radius_mi") or 25)
-    if request.method == "POST":
-        try:
-            default_radius = max(5, min(250, int(request.form.get("radius_mi", default_radius))))
-            if isinstance(t, dict):
-                t["stormwatch_radius_mi"] = default_radius
-        except (TypeError, ValueError):
-            pass
-    elif request.args.get("radius"):
-        try:
-            default_radius = max(5, min(250, int(request.args.get("radius"))))
-        except (TypeError, ValueError):
-            pass
-
-    hazard_filter = (request.args.get("hazard") or "all").lower().strip()
-    if hazard_filter not in ("all", "winds", "snow", "rain"):
-        hazard_filter = "all"
-
-    center_lat = float(t_dict.get("center_lat") or 37.4694)
-    center_lng = float(t_dict.get("center_lng") or -105.8700)
-
-    storms = list(t_dict.get("storms") or [])
-    if hazard_filter != "all":
-        storms = [s for s in storms if hazard_filter in [str(h).lower() for h in (s.get("hazards") or [])]]
-
-    storms = [s for s in storms if float(s.get("distance_mi", 0) or 0) <= float(default_radius)]
-    storms.sort(key=lambda s: float(s.get("rating", 0) or 0), reverse=True)
-
-    return render_template(
-        "d2_stormwatcher.html",
-        tenant=t_dict,
-        assigned_zips=assigned_zips,
-        radius_mi=default_radius,
-        hazard_filter=hazard_filter,
-        storms=storms,
-        center_lat=center_lat,
-        center_lng=center_lng,
-    )
-def d2_stormwatcher():
-    t = current_tenant()
+    if not t and "TENANTS" in globals() and session.get("tenant_id") in TENANTS:
+        t = TENANTS[session.get("tenant_id")]
     if not t:
         return redirect(url_for("login"))
 
+    td = t if isinstance(t, dict) else {}
+    cbs = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
+    brand = td.get("short_name") or td.get("company_legal_name") or "Canopy Command"
+
+    def _pdf_esc(s):
+        return str(s or "").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    lines = [f"{brand} - D2 Callback List Report", ""]
+    if not cbs:
+        lines.append("No callbacks queued.")
+    else:
+        for i, r in enumerate(cbs, 1):
+            done_lbl = "[DONE]" if r.get("done") else "[OPEN]"
+            src_lbl = r.get("source") or "Callback"
+            hp_lbl = r.get("homeowner_phone") or r.get("name") or "Lead"
+            note_lbl = r.get("note") or r.get("result") or ""
+            lines.append(f"{i}. {done_lbl} {src_lbl} | {hp_lbl} | {note_lbl}")
+
+    # Build a clean, valid minimal single-page PDF byte stream
+    text_ops = ["BT", "/F1 11 Tf", "50 740 Td", "15 TL"]
+    for idx, ln in enumerate(lines[:42]):
+        safe_ln = _pdf_esc(ln[:95])
+        if idx == 0:
+            text_ops.append(f"({safe_ln}) Tj")
+        else:
+            text_ops.append(f"T* ({safe_ln}) Tj")
+    text_ops.append("ET")
+    stream_bytes = ("\n".join(text_ops)).encode("latin-1", errors="replace")
+
+    obj1 = b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+    obj2 = b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+    obj3 = (
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
+    )
+    obj4 = b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+    obj5 = (
+        f"5 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("latin-1")
+        + stream_bytes
+        + b"\nendstream\nendobj\n"
+    )
+
+    pdf_parts = [b"%PDF-1.4\n", obj1, obj2, obj3, obj4, obj5]
+    offsets = []
+    pos = 0
+    for p in pdf_parts:
+        offsets.append(pos)
+        pos += len(p)
+
+    xref_start = pos
+    xref = [f"xref\n0 {len(pdf_parts)}\n".encode("latin-1")]
+    xref.append(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        xref.append(f"{off:010d} 00000 n \n".encode("latin-1"))
+    trailer = (
+        f"trailer\n<< /Size {len(pdf_parts)} /Root 1 0 R >>\nstartxref\n{xref_start}\n%%EOF\n"
+    ).encode("latin-1")
+
+    pdf_doc = b"".join(pdf_parts + xref + [trailer])
+    resp = make_response(pdf_doc)
+    resp.headers["Content-Type"] = "application/pdf"
+    resp.headers["Content-Disposition"] = 'attachment; filename="d2_callbacks.pdf"'
+    return resp
+
+
+@app.route("/d2/stormwatcher", methods=["GET", "POST"])
+def d2_stormwatcher():
+    if "ensure_demo_and_partner_defaults" in globals() and "TENANTS" in globals():
+        try:
+            ensure_demo_and_partner_defaults(TENANTS)
+        except Exception:
+            pass
+
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "TENANTS" in globals() and session.get("tenant_id") in TENANTS:
+        t = TENANTS[session.get("tenant_id")]
+    if not t:
+        return redirect(url_for("login"))
+
+    td = t if isinstance(t, dict) else {}
+    reserved_zips = _d6_tenant_zips(td) if "_d6_tenant_zips" in globals() else (td.get("zips") or td.get("assigned_zips") or [])
+    if isinstance(reserved_zips, str):
+        reserved_zips = [z.strip() for z in reserved_zips.split(",") if z.strip()]
+
     flash_msg = None
+    radius_mi = int(td.get("stormwatch_radius_mi") or 25)
     if request.method == "POST":
-        act = request.form.get("action")
-        if act == "agree_liability":
-            if request.form.get("accept_box") == "yes":
-                t["liability_agreed"] = True
-                flash_msg = "Liability acknowledgment recorded. Storm tracking metrics are now displayed."
-            else:
-                flash_msg = "Please check the agreement box first."
-        elif act == "remove_storm":
-            sid = request.form.get("storm_id")
-            if request.form.get("confirm_are_you_sure") == "yes":
-                for s in STORMS:
-                    if s["id"] == sid:
-                        s["dismissed"] = True
-                flash_msg = f"Storm notice {sid} removed after confirmation."
-            else:
-                flash_msg = "Please confirm 'Are you sure?' before removing a watched or during-storm notice."
+        raw_r = (request.form.get("radius_mi") or request.form.get("buffer_radius_mi") or "").strip()
+        try:
+            parsed_r = int(float(raw_r))
+            radius_mi = max(5, min(250, parsed_r))
+            td["stormwatch_radius_mi"] = radius_mi
+            flash_msg = f"Stormwatch buffer zone updated to {radius_mi} miles around assigned ZIPs."
+        except Exception:
+            flash_msg = "Please enter a valid buffer radius between 5 and 250 miles."
+
+    hazard_filter = (request.args.get("hazard") or "all").strip().lower()
+    storms = list(td.get("storms") or [])
+    in_radius = [
+        s for s in storms
+        if isinstance(s, dict) and float(s.get("distance_mi", 0) or 0) <= float(radius_mi)
+    ]
+    if hazard_filter in ("winds", "snow", "rain"):
+        filtered_storms = [
+            s for s in in_radius
+            if hazard_filter in [str(h).lower() for h in (s.get("hazards") or [])]
+        ]
+    else:
+        filtered_storms = in_radius
+
+    top_storm = max(in_radius, key=lambda s: float(s.get("rating", 0) or 0)) if in_radius else None
+    wx = _live_zip_weather(reserved_zips, td) if "_live_zip_weather" in globals() else {}
 
     return render_template(
         "d2_stormwatcher.html",
-        tenant=t,
+        tenant=td,
+        reserved_zips=reserved_zips,
+        assigned_zips=reserved_zips,
+        radius_mi=radius_mi,
+        hazard_filter=hazard_filter,
+        storms=filtered_storms,
+        in_radius_count=len(in_radius),
+        top_storm=top_storm,
+        d2_weather=wx,
         active_nav="stormwatcher",
-        active_storms=active_storms_for_tenant(t),
-        visible_storms=active_storms_for_tenant(t),
         flash_msg=flash_msg,
     )
 
