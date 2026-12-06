@@ -745,6 +745,131 @@ def _fetch_zip_weather_summary(zips):
     return summary
 
 
+
+_LIVE_D2_WX_CACHE = {}
+
+def _live_zip_weather(zips, td=None):
+    clean_zips = [str(z).strip()[:5] for z in (zips or []) if str(z).strip()]
+    td = td if isinstance(td, dict) else {}
+    short_name = td.get("short_name") or td.get("company_legal_name") or "Territory"
+    if not clean_zips:
+        return {
+            "d2_shortname": short_name,
+            "crew_light": "green",
+            "canvasser_light": "green",
+            "hazard_counts": {"winds": 0, "snow": 0, "rain": 0},
+            "top_storm": None,
+            "in_radius_count": 0,
+            "summary_line": "No assigned ZIPs",
+        }
+
+    primary_zip = clean_zips[0]
+    now_ts = datetime.utcnow().timestamp()
+    cached = _LIVE_D2_WX_CACHE.get(primary_zip)
+    if cached and (now_ts - cached.get("ts", 0)) < 600:
+        out = dict(cached["data"])
+        out["d2_shortname"] = short_name
+        return out
+
+    lat, lon, place_label = None, None, primary_zip
+    try:
+        # Zippopotam.us resolves US 5-digit ZIP codes directly to lat/lon & city/state
+        z_url = f"https://api.zippopotam.us/us/{urllib.parse.quote(primary_zip)}"
+        z_req = urllib.request.Request(z_url, headers={"User-Agent": "CanopyCommand/1.0"})
+        with urllib.request.urlopen(z_req, timeout=3) as z_resp:
+            z_data = json.loads(z_resp.read().decode("utf-8"))
+        places = z_data.get("places") or []
+        if places:
+            lat = float(places[0]["latitude"])
+            lon = float(places[0]["longitude"])
+            place_label = f"{places[0].get('place name', primary_zip)}, {places[0].get('state abbreviation', '')}".strip(", ")
+    except Exception:
+        lat, lon = None, None
+
+    if lat is None or lon is None:
+        try:
+            g_url = "https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode({
+                "name": primary_zip, "count": 1, "language": "en", "format": "json"
+            })
+            g_req = urllib.request.Request(g_url, headers={"User-Agent": "CanopyCommand/1.0"})
+            with urllib.request.urlopen(g_req, timeout=3) as g_resp:
+                g_data = json.loads(g_resp.read().decode("utf-8"))
+            res = g_data.get("results") or []
+            if res:
+                lat = float(res[0]["latitude"])
+                lon = float(res[0]["longitude"])
+                place_label = res[0].get("name") or primary_zip
+        except Exception:
+            pass
+
+    winds_ct = 0
+    snow_ct = 0
+    rain_ct = 0
+    top_storm = None
+    in_radius_count = 0
+    crew_light = "green"
+    canvasser_light = "green"
+    summary_line = f"{place_label} ({primary_zip})"
+
+    if lat is not None and lon is not None:
+        try:
+            wx_url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
+                "latitude": lat,
+                "longitude": lon,
+                "current": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_gusts_10m,weather_code",
+                "wind_speed_unit": "mph",
+                "precipitation_unit": "inch",
+                "timezone": "auto",
+            })
+            w_req = urllib.request.Request(wx_url, headers={"User-Agent": "CanopyCommand/1.0"})
+            with urllib.request.urlopen(w_req, timeout=4) as w_resp:
+                w_data = json.loads(w_resp.read().decode("utf-8"))
+            cur = w_data.get("current") or {}
+            temp_f = cur.get("temperature_2m")
+            gust_mph = float(cur.get("wind_gusts_10m") if cur.get("wind_gusts_10m") is not None else (cur.get("wind_speed_10m") or 0.0))
+            rain_in = float(cur.get("rain") if cur.get("rain") is not None else (cur.get("precipitation") or 0.0))
+            snow_in = float(cur.get("snowfall") or 0.0)
+            wcode = int(cur.get("weather_code") or 0)
+
+            if gust_mph >= 20.0:
+                winds_ct = max(1, int(round(gust_mph / 10.0)))
+            if snow_in > 0.0 or wcode in (71, 73, 75, 77, 85, 86):
+                snow_ct = max(1, int(round(snow_in * 2.0)) or 1)
+            if rain_in >= 0.01 or wcode in (51, 53, 55, 61, 63, 65, 80, 81, 82, 95, 96, 99):
+                rain_ct = max(1, int(round(rain_in * 20.0)) or 1)
+
+            temp_str = f"{round(float(temp_f))}°F" if temp_f is not None else ""
+            cond_parts = [p for p in [temp_str, f"Wind/Gust {round(gust_mph)} mph" if gust_mph > 0 else "", f"Rain {rain_in:.2f}"" if rain_in > 0 else "", f"Snow {snow_in:.2f}"" if snow_in > 0 else ""] if p]
+            summary_line = f"{place_label} • " + (", ".join(cond_parts) if cond_parts else "Live Feed")
+
+            if wcode >= 95 or gust_mph >= 35.0 or (rain_in >= 0.25 and gust_mph >= 20.0):
+                crew_light = "red"
+                canvasser_light = "yellow"
+                top_storm = {"name": summary_line, "distance_mi": 5, "rating": 4}
+                in_radius_count = 1
+            elif rain_ct > 0 or snow_ct > 0 or winds_ct > 0 or wcode >= 51:
+                crew_light = "yellow"
+                canvasser_light = "yellow"
+                top_storm = {"name": summary_line, "distance_mi": 8, "rating": 3}
+                in_radius_count = 1
+            else:
+                crew_light = "green"
+                canvasser_light = "green"
+        except Exception:
+            pass
+
+    data = {
+        "d2_shortname": short_name,
+        "crew_light": crew_light,
+        "canvasser_light": canvasser_light,
+        "hazard_counts": {"winds": winds_ct, "snow": snow_ct, "rain": rain_ct},
+        "top_storm": top_storm,
+        "in_radius_count": in_radius_count,
+        "summary_line": summary_line,
+    }
+    _LIVE_D2_WX_CACHE[primary_zip] = {"ts": now_ts, "data": data}
+    return data
+
 @app.route("/d2/home", methods=["GET"])
 
 def d2_home():
@@ -797,6 +922,12 @@ def d2_home():
 
     local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips) if "get_local_chainsaw_sources" in globals() else []
     d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
+    _wx = _live_zip_weather(assigned_zips, td)
+    _hz = dict(hazard_counts)
+    for _k, _v in (_wx.get("hazard_counts") or {}).items():
+        _hz[_k] = max(int(_hz.get(_k) or 0), int(_v or 0))
+    _top_st = top_storm or _wx.get("top_storm")
+    _rad_ct = len(in_radius) if in_radius else int(_wx.get("in_radius_count") or 0)
     return render_template(
         "d2_home.html",
         local_chainsaw_sources=local_chainsaw_sources,
@@ -804,6 +935,10 @@ def d2_home():
         tenant=td,
         reserved_zips=reserved_zips,
         assigned_zips=assigned_zips,
+        d2_weather=_wx,
+        hazard_counts=_hz,
+        top_storm=_top_st,
+        in_radius_count=_rad_ct,
         radar_searches=radar_searches,
         radius_mi=radius_mi,
         in_radius_count=len(in_radius),
