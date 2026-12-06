@@ -61,8 +61,10 @@ def load_tenants_from_supabase(tenants_dict):
                     if not isinstance(row, dict):
                         continue
                     rid = str(row.get("id") or "").strip().lower()
+                    if not rid or rid.startswith("__"):
+                        continue
                     rdata = row.get("data")
-                    if rid and isinstance(rdata, dict):
+                    if isinstance(rdata, dict):
                         tenants_dict[rid] = rdata
                         loaded_ids.add(rid)
         except Exception:
@@ -2090,22 +2092,35 @@ def d6_global_reports():
             ],
             "category_overrides": {},
         }
-        if os.path.exists(state_path):
+        loaded = None
+        endpoint, headers = _supabase_tenant_headers() if "_supabase_tenant_headers" in globals() else (None, None)
+        if endpoint:
+            try:
+                read_headers = dict(headers)
+                read_headers.pop("Prefer", None)
+                resp = _requests.get(f"{endpoint}?id=eq.__global_reports_state__&select=data", headers=read_headers, timeout=6)
+                if resp.status_code == 200:
+                    rows = resp.json() or []
+                    if rows and isinstance(rows[0], dict) and isinstance(rows[0].get("data"), dict):
+                        loaded = rows[0]["data"]
+            except Exception:
+                loaded = None
+        if not isinstance(loaded, dict) and os.path.exists(state_path):
             try:
                 loaded = json.loads(open(state_path, encoding="utf-8").read())
-                if isinstance(loaded, dict):
-                    if isinstance(loaded.get("categories"), list) and loaded["categories"]:
-                        base["categories"] = loaded["categories"]
-                    if isinstance(loaded.get("hazard_flags"), list):
-                        base["hazard_flags"] = loaded["hazard_flags"]
-                    if isinstance(loaded.get("concern_flags"), list):
-                        base["concern_flags"] = loaded["concern_flags"]
-                    if isinstance(loaded.get("validation_filters"), list):
-                        base["validation_filters"] = loaded["validation_filters"]
-                    if isinstance(loaded.get("category_overrides"), dict):
-                        base["category_overrides"] = loaded["category_overrides"]
             except Exception:
-                pass
+                loaded = None
+        if isinstance(loaded, dict):
+            if isinstance(loaded.get("categories"), list) and loaded["categories"]:
+                base["categories"] = loaded["categories"]
+            if isinstance(loaded.get("hazard_flags"), list):
+                base["hazard_flags"] = loaded["hazard_flags"]
+            if isinstance(loaded.get("concern_flags"), list):
+                base["concern_flags"] = loaded["concern_flags"]
+            if isinstance(loaded.get("validation_filters"), list):
+                base["validation_filters"] = loaded["validation_filters"]
+            if isinstance(loaded.get("category_overrides"), dict):
+                base["category_overrides"] = loaded["category_overrides"]
         return base
 
     def _save_report_state(st):
@@ -2114,6 +2129,13 @@ def d6_global_reports():
                 json.dump(st, fh, indent=2)
         except Exception:
             pass
+        endpoint, headers = _supabase_tenant_headers() if "_supabase_tenant_headers" in globals() else (None, None)
+        if endpoint:
+            try:
+                payload = [{"id": "__global_reports_state__", "data": st}]
+                _requests.post(endpoint, headers=headers, data=json.dumps(payload), timeout=6)
+            except Exception:
+                pass
 
     r_state = _load_report_state()
     categories = r_state["categories"]
@@ -2445,19 +2467,28 @@ def d6_global_reports():
                     row.setdefault("_source_bucket", src_name)
                     lead_pool.append(row)
 
-    if not lead_pool:
-        lead_pool.append({
-            "lead_number": "LEAD-0001",
-            "sku": "SKU-81101-0001-PINE",
-            "zip": "81101",
-            "address": "Seed Parcel • 81101",
-            "species": "Ponderosa Pine",
-            "hazard_flags": ["Limbs over driveway or egress"],
-            "tree_of_concerns_flags": ["3-4 year lean trajectory projected to cross hazard degree threshold"],
-            "is_valid": True,
-            "age_days": 14,
-            "sold_to_d2": "",
-        })
+    endpoint_l, headers_l = _supabase_tenant_headers() if "_supabase_tenant_headers" in globals() else (None, None)
+    if endpoint_l:
+        try:
+            read_h = dict(headers_l)
+            read_h.pop("Prefer", None)
+            resp_l = _requests.get(f"{endpoint_l}?id=eq.__harvested_leads__&select=data", headers=read_h, timeout=6)
+            if resp_l.status_code == 200:
+                rows_l = resp_l.json() or []
+                if rows_l and isinstance(rows_l[0], dict):
+                    raw_sb_leads = rows_l[0].get("data")
+                    items_iter = raw_sb_leads.values() if isinstance(raw_sb_leads, dict) else (raw_sb_leads if isinstance(raw_sb_leads, list) else [])
+                    for idx_sb, item in enumerate(items_iter):
+                        if isinstance(item, dict) and not item.get("is_mock") and not item.get("mock"):
+                            row = dict(item)
+                            row.setdefault("_src_key", f"sb_{idx_sb}")
+                            row.setdefault("_source_bucket", "SUPABASE_LEADS")
+                            lead_pool.append(row)
+        except Exception:
+            pass
+
+    # Exclude any mock-flagged lead rows; never inject fake seed leads
+    lead_pool = [r for r in lead_pool if not r.get("is_mock") and not r.get("mock")]
 
     validity_rules = globals().get("VALIDITY_RULES") if isinstance(globals().get("VALIDITY_RULES"), dict) else {}
     require_valid_flag = bool(validity_rules.get("require_valid", True))
