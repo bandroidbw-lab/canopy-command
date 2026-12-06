@@ -177,6 +177,70 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         t.setdefault("active_route", "home")
         t.setdefault("d5", {})
         t.setdefault("d5_state", {"queue": "Scheduled"})
+
+    johnny_zips = ["28086", "28087", "28090"]
+    johnny = tenants_dict.setdefault("johnny", {
+        "tenant_id": "T-JOHNNY",
+        "username": "johnny",
+        "password": "d2pass",
+        "short_name": "Johnny",
+        "company_name": "Johnny's Canopy & Storm Service",
+        "company_legal_name": "Johnny's Canopy & Storm Service",
+        "vitals_address": "Kings Mountain, NC 28086",
+        "city": "Kings Mountain",
+        "state": "NC",
+        "service_area": "Kings Mountain, NC (28086, 28087, 28090)",
+        "zips": list(johnny_zips),
+        "assigned_zips": list(johnny_zips),
+        "reserved_zips": list(johnny_zips),
+        "tier": "Pre-Release Partner",
+        "is_founding_partner": True,
+        "amount_due": 0,
+        "status": "Active",
+        "email": "",
+        "emails": [],
+        "phones": [],
+        "leads_delivered": 0,
+        "value_delivered": 0,
+        "appt_spread_hours": 1.5,
+        "storm_watch_radius_miles": 75.0,
+        "active_route": {
+            "started": False,
+            "zip": johnny_zips[0],
+            "canvasser_routes": [],
+            "inspector_routes": [],
+            "current_index": 0,
+        },
+        "d5": {},
+        "d5_state": {"queue": "Scheduled"},
+    })
+    johnny.setdefault("short_name", "Johnny")
+    johnny.setdefault("company_name", "Johnny's Canopy & Storm Service")
+    johnny.setdefault("company_legal_name", "Johnny's Canopy & Storm Service")
+    johnny.setdefault("city", "Kings Mountain")
+    johnny.setdefault("state", "NC")
+    johnny.setdefault("zips", list(johnny_zips))
+    johnny.setdefault("assigned_zips", list(johnny_zips))
+    johnny.setdefault("reserved_zips", list(johnny_zips))
+    johnny.setdefault("tier", "Pre-Release Partner")
+    johnny.setdefault("is_founding_partner", True)
+    johnny.setdefault("amount_due", 0)
+    johnny.setdefault("status", "Active")
+    johnny.setdefault("active_route", {
+        "started": False,
+        "zip": johnny_zips[0],
+        "canvasser_routes": [],
+        "inspector_routes": [],
+        "current_index": 0,
+    })
+    johnny.setdefault("d5", {})
+    johnny.setdefault("d5_state", {"queue": "Scheduled"})
+    if "save_tenant_to_supabase" in globals():
+        try:
+            save_tenant_to_supabase("johnny", johnny)
+        except Exception:
+            pass
+
     return tenants_dict
 # --- END_CANOPY_PILOT_DEMO_PARTNER_BLOCK ---
 
