@@ -659,6 +659,92 @@ def logout():
 # ---------------------------------------------------------------------------
 
 @app.route("/d2/home", methods=["GET"])
+_ZIP_WEATHER_CACHE = {}
+
+def _fetch_zip_weather_summary(zips):
+    clean_zips = [str(z).strip()[:5] for z in (zips or []) if str(z).strip()]
+    if not clean_zips:
+        return {
+            "d2_shortname": "Territory",
+            "crew_light": "yellow",
+            "canvasser_light": "yellow",
+            "hazard_counts": {"winds": 0, "snow": 0, "rain": 0},
+            "top_storm": None,
+            "in_radius_count": 0,
+        }
+    primary_zip = clean_zips[0]
+    now_ts = datetime.utcnow().timestamp()
+    cached = _ZIP_WEATHER_CACHE.get(primary_zip)
+    if cached and (now_ts - cached.get("ts", 0)) < 900:
+        return cached["data"]
+
+    winds_ct = 0
+    snow_ct = 0
+    rain_ct = 0
+    top_storm = None
+    crew_light = "green"
+    canvasser_light = "green"
+
+    try:
+        geo_url = "https://geocoding-api.open-meteo.com/v1/search?" + urllib.parse.urlencode({
+            "name": primary_zip,
+            "count": 1,
+            "language": "en",
+            "format": "json",
+        })
+        req = urllib.request.Request(geo_url, headers={"User-Agent": "CanopyCommand/1.0"})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            gdata = json.loads(resp.read().decode("utf-8"))
+        results = gdata.get("results") or []
+        if results:
+            lat = results[0].get("latitude")
+            lon = results[0].get("longitude")
+            place = results[0].get("name") or primary_zip
+            wx_url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
+                "latitude": lat,
+                "longitude": lon,
+                "current": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_gusts_10m,weather_code",
+                "wind_speed_unit": "mph",
+                "precipitation_unit": "inch",
+            })
+            wreq = urllib.request.Request(wx_url, headers={"User-Agent": "CanopyCommand/1.0"})
+            with urllib.request.urlopen(wreq, timeout=3) as wresp:
+                wdata = json.loads(wresp.read().decode("utf-8"))
+            cur = wdata.get("current") or {}
+            gust = float(cur.get("wind_gusts_10m") or cur.get("wind_speed_10m") or 0.0)
+            snow = float(cur.get("snowfall") or 0.0)
+            rain = float(cur.get("rain") or cur.get("precipitation") or 0.0)
+
+            if gust >= 25.0:
+                winds_ct = max(1, int(gust // 15))
+            if snow > 0.0:
+                snow_ct = max(1, int(round(snow * 2)) or 1)
+            if rain >= 0.05:
+                rain_ct = max(1, int(round(rain * 10)) or 1)
+
+            total_haz = winds_ct + snow_ct + rain_ct
+            if total_haz >= 3 or gust >= 40.0:
+                crew_light = "red"
+                canvasser_light = "yellow"
+                top_storm = {"name": f"{place} ({primary_zip}) Gusts {gust:.0f} mph", "distance_mi": 4, "rating": 4}
+            elif total_haz >= 1 or gust >= 20.0:
+                crew_light = "green"
+                canvasser_light = "green"
+                top_storm = {"name": f"{place} ({primary_zip}) Wind {gust:.0f} mph", "distance_mi": 8, "rating": 2}
+    except Exception:
+        crew_light = "green"
+        canvasser_light = "green"
+
+    summary = {
+        "crew_light": crew_light,
+        "canvasser_light": canvasser_light,
+        "hazard_counts": {"winds": winds_ct, "snow": snow_ct, "rain": rain_ct},
+        "top_storm": top_storm,
+        "in_radius_count": 1 if top_storm else 0,
+    }
+    _ZIP_WEATHER_CACHE[primary_zip] = {"ts": now_ts, "data": summary}
+    return summary
+
 def d2_home():
     t = current_tenant() if "current_tenant" in globals() else None
     if not t and "current_tenant" in globals():
@@ -795,6 +881,8 @@ def d2_home():
     else:
         status_label = "Idle"
 
+    assigned_zips = t.get("zips") or t.get("assigned_zips") or []
+    wx_sum = _fetch_zip_weather_summary(assigned_zips)
     return render_template(
         "d2_home.html",
         tenant=t,
@@ -803,6 +891,11 @@ def d2_home():
         status_label=status_label,
         completed_count=completed_count,
         total_stops=total_stops,
+        assigned_zips=assigned_zips,
+        d2_weather=wx_sum,
+        hazard_counts=wx_sum["hazard_counts"],
+        top_storm=wx_sum["top_storm"],
+        in_radius_count=wx_sum["in_radius_count"],
         flash_msg=None,
     )
 
