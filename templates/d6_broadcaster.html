@@ -2,39 +2,31 @@
 {% block title %}Broadcaster — Post-Storm Canopy Engine{% endblock %}
 {% block d6_content %}
 <style>
-  .bc-wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  .bc-wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
   .bc-card { background: #131c2e; border: 1px solid #2b3a55; border-radius: 12px; padding: 18px; color: #f8fafc; }
-  .bc-muted { color: #cbd5e1; font-size: 0.92rem; }
+  .bc-muted { color: #cbd5e1; font-size: 0.9rem; }
   .bc-pill { display: inline-block; padding: 5px 11px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; background: #0f172a; border: 1px solid #38bdf8; color: #e0f2fe; }
-  .bc-grid-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .bc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
   .bc-field label { display: block; font-size: 0.8rem; font-weight: 700; color: #cbd5e1; margin-bottom: 5px; }
   .bc-field input, .bc-field select, .bc-field textarea {
     width: 100%; background: #0f172a; color: #f8fafc; border: 1px solid #334155;
     border-radius: 8px; padding: 9px 11px; font-size: 0.92rem;
   }
-  .bc-corridors { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-  .bc-c-card { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 15px; color: #f8fafc; }
-  .bc-c-card.active { border-color: #22c55e; box-shadow: inset 0 0 0 1px rgba(34,197,94,0.35); }
-  .bc-c-card.leap { border-color: #f59e0b; opacity: 0.95; }
-  .bc-badge { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.03em; }
-  .bc-badge.active { background: #14532d; color: #bbf7d0; border: 1px solid #22c55e; }
-  .bc-badge.leap { background: #451a03; color: #fde68a; border: 1px solid #f59e0b; }
-  .bc-badge.standby { background: #1e293b; color: #bae6fd; border: 1px solid #38bdf8; }
 </style>
 
 <div class="bc-wrap">
   <div class="bc-card">
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
       <div>
-        <h1 style="margin:0;font-size:1.45rem;color:#f8fafc;">Broadcaster — Post-Storm Canopy Engine</h1>
-        <div class="bc-muted">Short-window barometer trend • High-density corridor filter • Minimum tree-service leapfrog</div>
+        <h1 style="margin:0;font-size:1.4rem;color:#f8fafc;">Broadcaster</h1>
+        <div class="bc-muted">Runs automatically in the background • Leapfrogs low-density or under-staffed corridors</div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        <span class="bc-pill">Rolling Buffer: {{ buffer_items|length }} / 10</span>
+        <span class="bc-pill">Buffer: {{ buffer_items|length }} / 10</span>
         {% if current_corridor %}
-          <span class="bc-pill">Active Corridor: {{ current_corridor.zone }} ({{ current_corridor.baro_trend }})</span>
+          <span class="bc-pill">Target Corridor: {{ current_corridor.zone }} ({{ current_corridor.zip }})</span>
         {% else %}
-          <span class="bc-pill" style="border-color:#f59e0b;color:#fde68a;">Active Corridor: None Qualifying (All Leapfrogged)</span>
+          <span class="bc-pill" style="border-color:#f59e0b;color:#fde68a;">Target Corridor: Standing By</span>
         {% endif %}
       </div>
     </div>
@@ -47,12 +39,12 @@
     {% endif %}
 
     <form method="POST">
-      <div class="bc-grid-controls">
+      <div class="bc-grid">
         <div class="bc-field">
           <label for="baro_rule">Barometric Rule</label>
           <select id="baro_rule" name="baro_rule">
-            <option value="rising_post_storm" {% if broadcaster_cfg.baro_rule == "rising_post_storm" %}selected{% endif %}>Rising Pressure + Wet/Windy Field</option>
-            <option value="any_rising" {% if broadcaster_cfg.baro_rule == "any_rising" %}selected{% endif %}>Any Rising Pressure in Window</option>
+            <option value="rising_post_storm" {% if broadcaster_cfg.baro_rule == "rising_post_storm" %}selected{% endif %}>Rising Pressure + Wet/Windy</option>
+            <option value="any_rising" {% if broadcaster_cfg.baro_rule == "any_rising" %}selected{% endif %}>Any Rising Pressure</option>
           </select>
         </div>
         <div class="bc-field">
@@ -86,29 +78,9 @@
   </div>
 
   <div class="bc-card">
-    <h2 style="margin:0 0 12px 0;font-size:1.15rem;color:#f8fafc;">Canopy Corridor Weather, Density &amp; Tree-Service Leapfrog</h2>
-    <div class="bc-corridors">
-      {% for c in canopy_corridors %}
-        <div class="bc-c-card {% if c.status_label == 'ACTIVE SHOP WINDOW' %}active{% elif c.leapfrogged %}leap{% endif %}">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px;">
-            <div>
-              <div style="font-weight:800;font-size:1.02rem;color:#f8fafc;">{{ c.zone }}</div>
-              <div style="font-size:0.84rem;color:#94a3b8;">ZIP {{ c.zip }} • {{ "High-Density Canopy" if c.is_high_density else "Low-Density Canopy" }} • {{ c.tree_service_count }} Tree Services</div>
-            </div>
-            <span class="bc-badge {% if c.status_label == 'ACTIVE SHOP WINDOW' %}active{% elif c.leapfrogged %}leap{% else %}standby{% endif %}">{{ c.status_label }}</span>
-          </div>
-          <div style="font-size:0.9rem;color:#e2e8f0;margin-bottom:4px;"><strong>Barometer:</strong> {{ c.baro_trend }}</div>
-          <div style="font-size:0.88rem;color:#cbd5e1;margin-bottom:8px;"><strong>Field:</strong> {{ c.field_condition }}</div>
-          <div style="font-size:0.86rem;color:#f8fafc;background:#131c2e;border:1px solid #2b3a55;border-radius:6px;padding:8px 10px;">{{ c.reason }}</div>
-        </div>
-      {% endfor %}
-    </div>
-  </div>
-
-  <div class="bc-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
-      <h2 style="margin:0;font-size:1.1rem;color:#f8fafc;">Rolling 10-Item Buffer (Feeds Auto Dialer Slot 3 One at a Time)</h2>
-      <span class="bc-muted">Next Ready item surfaces in Slot 3</span>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <span style="font-weight:700;color:#f8fafc;">Auto Dialer Buffer (Slot 3)</span>
+      <span class="bc-muted">{{ buffer_items|length }} / 10 queued</span>
     </div>
     {% if buffer_items %}
       <ul style="margin:8px 0 0 18px;color:#e2e8f0;">
@@ -116,8 +88,6 @@
           <li>{{ item }}</li>
         {% endfor %}
       </ul>
-    {% else %}
-      <div class="bc-muted">Buffer stands by until Live Dialer opens, then keeps 10 shop-bound canopy contractors queued ahead.</div>
     {% endif %}
   </div>
 </div>
