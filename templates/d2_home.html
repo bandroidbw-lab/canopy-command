@@ -275,36 +275,51 @@
       font-weight: 600;
     }
     .ham-drawer a:hover { background: #334155; }
-      .wx-live-pill {
+    .top-wx-badge {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      background: #0f172a;
-      border: 1px solid #38bdf8;
+      gap: 8px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 41, 59, 0.88) 100%);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+      border-radius: 999px;
+      padding: 5px 13px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .top-wx-icon-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #38bdf8;
+      flex-shrink: 0;
+    }
+    .top-wx-icon-wrap svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+    .wx-live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(30, 41, 59, 0.85) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.35);
       color: #e0f2fe;
       border-radius: 999px;
-      padding: 4px 11px;
+      padding: 4px 12px;
       font-size: 0.78rem;
       font-weight: 700;
       line-height: 1.2;
-    }
-      .top-wx-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-      border: 1px solid #38bdf8;
-      color: #f8fafc;
-      border-radius: 999px;
-      padding: 4px 11px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      white-space: nowrap;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.16);
-    }
-    .top-wx-glyph {
-      font-size: 0.95rem;
-      line-height: 1;
+      box-shadow: 0 2px 10px rgba(2, 6, 23, 0.35);
     }
   </style>
 </head>
@@ -389,9 +404,25 @@
     {% else %}
       {% set _wx_icon = '&#9728;' %}
     {% endif %}
+    {% set _wx_sum = (d2_weather.summary_line if d2_weather and d2_weather.summary_line else '') %}
+    {% set _wx_low = _wx_sum|lower %}
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
       <span class="top-wx-badge" title="{{ _wx_sum or 'Today live weather' }}">
-        <span class="top-wx-glyph" aria-hidden="true">{{ _wx_icon|safe }}</span>
+        <span class="top-wx-icon-wrap" aria-hidden="true">
+          {% if 'storm' in _wx_low %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"/><polyline points="13 11 9 17 15 17 11 23"/></svg>
+          {% elif 'snow' in _wx_low %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/></svg>
+          {% elif 'rain' in _wx_low or 'drizzle' in _wx_low %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>
+          {% elif 'fog' in _wx_low %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M3 22h18"/></svg>
+          {% elif 'cloudy' in _wx_low %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+          {% else %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          {% endif %}
+        </span>
         <span>{{ _wx_sum if _wx_sum else ((assigned_zips[0] if assigned_zips else 'Live') ~ ' Weather') }}</span>
       </span>
       <a href="{{ url_for('logout') }}" class="logout-btn">Log Out</a>
