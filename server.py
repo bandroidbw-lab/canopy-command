@@ -941,14 +941,11 @@ def d2_home():
         in_radius_count=_rad_ct,
         radar_searches=radar_searches,
         radius_mi=radius_mi,
-        in_radius_count=len(in_radius),
-        top_storm=top_storm,
         stops_total=len(stops),
         stops_done=done_stops,
         appts_total=len(appts),
         sold_today=sold_today,
         zip_due_at=zip_due_at,
-        hazard_counts=hazard_counts,
     )
 def d2_home():
     t = current_tenant() if "current_tenant" in globals() else None
