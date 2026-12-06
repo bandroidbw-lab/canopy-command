@@ -188,18 +188,11 @@
     </div>
 
     <a href="/d6/switchboard" class="d6-ham-link">Live Dialer</a>
-    {% if request.path.startswith('/d6/switchboard') or request.path.startswith('/d6/broadcaster') %}
-      <div class="d6-ham-sub">
-        <a href="/d6/switchboard" class="d6-ham-link" style="font-size:0.9rem;color:#bae6fd;">Single Call</a>
-        <a href="/d6/switchboard?mode=auto" class="d6-ham-link" style="font-size:0.9rem;color:#bae6fd;">Auto Dialer</a>
-        <div class="d6-ham-sub">
-          <a href="/d6/broadcaster" class="d6-ham-link" style="font-size:0.86rem;color:#7dd3fc;">Broadcaster</a>
-        </div>
-      </div>
-    {% endif %}
-    <a href="/d6/global-reports" class="d6-ham-link">Reports</a>
     <div class="d6-ham-sub">
+      <a href="/d6/switchboard?mode=auto" class="d6-ham-link" style="font-size:0.9rem;color:#bae6fd;">Auto Dialer</a>
+      <a href="/d6/broadcaster" class="d6-ham-link" style="font-size:0.88rem;color:#7dd3fc;">Broadcaster</a>
     </div>
+    <a href="/d6/global-reports" class="d6-ham-link">Reports</a>
     <a href="/d6/publications" class="d6-ham-link">Publications</a>
 
     {% if show_tenant_extras and active_t %}
