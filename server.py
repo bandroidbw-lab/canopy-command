@@ -1026,7 +1026,7 @@ def d2_home():
     _rad_ct = len(in_radius) if in_radius else int(_wx.get("in_radius_count") or 0)
 
     radar_searches = []
-    local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips, td) else []
+    local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips, td)
     d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
 
     return render_template(
