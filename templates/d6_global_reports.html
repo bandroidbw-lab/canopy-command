@@ -11,9 +11,20 @@
       {% set _act_tid = active_d6_tenant if active_d6_tenant is defined else '' %}
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;font-size:0.8rem;">
         <strong style="color:#38bdf8;">Active Tenant:</strong>
+                <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id) }}" style="display:inline;margin:0;">
+          <input type="hidden" name="action" value="clear_all_zip_memory" />
+          <button type="submit" style="padding:3px 9px;border-radius:5px;border:1px solid #f87171;background:#450a0a;color:#fecaca;font-weight:700;cursor:pointer;">Clear All ZIP Memory</button>
+        </form>
         <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant='clear') }}" style="padding:3px 9px;border-radius:5px;border:1px solid #475569;background:{{ '#1d4ed8' if not _act_tid else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">All Tenants</a>
         {% for tc in _tchoices %}
           <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant=tc.key, q=(tc.zips | join(', ') if cat_slice in ('sold_zip_inventory', 'hazard_trees', 'trees_of_concern') else '')) }}" style="padding:3px 9px;border-radius:5px;border:1px solid #38bdf8;background:{{ '#0f766e' if _act_tid == tc.key else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">{{ tc.label }}{% if tc.zips %} ({{ tc.zips | join(', ') }}){% endif %}</a>
+          {% if tc.zips %}
+            <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id) }}" style="display:inline;margin:0;">
+              <input type="hidden" name="action" value="remove_tenant_zip_cluster" />
+              <input type="hidden" name="tenant_key" value="{{ tc.key }}" />
+              <button type="submit" title="Remove {{ tc.label }} ZIP cluster" style="padding:2px 6px;border-radius:4px;border:1px solid #ef4444;background:#7f1d1d;color:#fee2e2;font-size:0.72rem;font-weight:700;cursor:pointer;">&times; {{ tc.label }}</button>
+            </form>
+          {% endif %}
         {% endfor %}
       </div>
 <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">

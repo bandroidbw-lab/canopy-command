@@ -2757,6 +2757,37 @@ def d6_global_reports():
             _save_report_state(r_state)
             status_banner = f"Result removed from {active_cat['label']} (persistent until restored)."
 
+        elif action == "remove_tenant_zip_cluster":
+            rem_key = (request.form.get("tenant_key") or "").strip().lower()
+            if rem_key and isinstance(TENANTS, dict) and rem_key in TENANTS and isinstance(TENANTS[rem_key], dict):
+                TENANTS[rem_key]["zips"] = []
+                TENANTS[rem_key]["assigned_zips"] = []
+                if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
+                    try:
+                        save_tenant_to_supabase(rem_key, TENANTS[rem_key])
+                    except Exception:
+                        pass
+                if (session.get("active_d6_tenant") or "").lower() == rem_key:
+                    session.pop("active_d6_tenant", None)
+                status_banner = f"Removed ZIP cluster for {TENANTS[rem_key].get('short_name') or rem_key}."
+
+        elif action == "clear_all_zip_memory":
+            r_state["category_overrides"] = {}
+            r_state["deleted_keys"] = []
+            _save_report_state(r_state)
+            session.pop("active_d6_tenant", None)
+            if isinstance(TENANTS, dict):
+                for tk, tv in TENANTS.items():
+                    if isinstance(tv, dict):
+                        tv["zips"] = []
+                        tv["assigned_zips"] = []
+                        if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
+                            try:
+                                save_tenant_to_supabase(tk, tv)
+                            except Exception:
+                                pass
+            status_banner = "Cleared all persisted ZIP clusters and report overrides."
+
         elif action == "clear_category_overrides":
             r_state.setdefault("category_overrides", {})[cat_id] = {"added": [], "deleted": []}
             _save_report_state(r_state)
