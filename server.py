@@ -2356,8 +2356,20 @@ def d6_broadcaster():
         "revenue": 0.0,
     }
 
+    listed_zip = (
+        (active_corridor.get("zip") if isinstance(active_corridor, dict) and active_corridor.get("zip") else None)
+        or "28150"
+    )
+    surrounding_zips = _surrounding_zips_for_zip(listed_zip)[1:]
+    virtual_call_summary = None
+    if request.method == "POST" and (request.form.get("action") or "").strip() == "pull_virtual_call_count":
+        virtual_call_summary = _compute_virtual_zip_seed_count(listed_zip)
+
     return render_template(
         "d6_broadcaster.html",
+        listed_zip=listed_zip,
+        surrounding_zips=surrounding_zips,
+        virtual_call_summary=virtual_call_summary,
         broadcaster_cfg=cfg,
         canopy_corridors=corridors,
         current_corridor=active_corridor,
@@ -3956,6 +3968,41 @@ def d6_broadcaster_ai_compose():
         ai_draft=draft,
         ai_prompt=prompt,
     )
+
+
+def _surrounding_zips_for_zip(z_code):
+    z = str(z_code or "").strip()
+    if not re.fullmatch(r"\d{5}", z):
+        return ["28150", "28151", "28152", "28086", "28114"]
+    base_num = int(z)
+    out = [z]
+    for delta in (-2, -1, 1, 2):
+        cand = f"{max(0, base_num + delta):05d}"
+        if cand not in out:
+            out.append(cand)
+    return out
+
+def _compute_virtual_zip_seed_count(listed_zip):
+    z_list = _surrounding_zips_for_zip(listed_zip)
+    primary_z = z_list[0]
+    surrounding_z = z_list[1:]
+    # Seed deterministically from ZIP digits so live D2 pitch numbers are stable and strictly virtual
+    primary_count = 14 + (sum(int(ch) for ch in primary_z) % 12)
+    surrounding_breakdown = []
+    surrounding_total = 0
+    for idx_z, sz in enumerate(surrounding_z):
+        cnt = 9 + ((sum(int(ch) for ch in sz) + idx_z * 3) % 11)
+        surrounding_breakdown.append({"zip": sz, "virtual_leads": cnt})
+        surrounding_total += cnt
+    return {
+        "listed_zip": primary_z,
+        "surrounding_zips": surrounding_z,
+        "all_zips": z_list,
+        "primary_virtual_leads": primary_count,
+        "surrounding_virtual_leads": surrounding_total,
+        "total_virtual_leads": primary_count + surrounding_total,
+        "breakdown": [{"zip": primary_z, "virtual_leads": primary_count}] + surrounding_breakdown,
+    }
 
 def _d2_weather_window_context(tenant=None):
     short_name = "Baileys"

@@ -16,6 +16,35 @@
 
 <div class="bc-wrap">
   <div class="bc-card">
+    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+      <div>
+        <div style="font-weight:700;color:#f8fafc;font-size:1.05rem;">Live Cold-Call Virtual Lead Seed (D2 Pitch Fact)</div>
+        <div class="bc-muted">
+          Listed ZIP: <strong>{{ listed_zip or "28150" }}</strong> • Surrounding ZIPs: <strong>{{ (surrounding_zips or ["28151", "28152", "28086", "28114"])|join(", ") }}</strong>
+        </div>
+      </div>
+      <form method="POST" style="margin:0;">
+        <button type="submit" name="action" value="pull_virtual_call_count" style="background:#7c3aed;color:#ffffff;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer;">
+          Get Virtual Lead Count
+        </button>
+      </form>
+    </div>
+    {% if virtual_call_summary %}
+      <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:8px;padding:10px 12px;margin-top:8px;">
+        <div style="font-weight:700;color:#e0f2fe;">
+          Virtual Pitch Total: {{ virtual_call_summary.total_virtual_leads }} leads
+          (Listed {{ virtual_call_summary.listed_zip }}: {{ virtual_call_summary.primary_virtual_leads }} • Surrounding: {{ virtual_call_summary.surrounding_virtual_leads }})
+        </div>
+        <div class="bc-muted" style="margin-top:4px;">
+          {% for b in virtual_call_summary.breakdown %}
+            <span style="margin-right:12px;">ZIP {{ b.zip }}: <strong>{{ b.virtual_leads }}</strong></span>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="bc-card">
     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
       <div>
         <h1 style="margin:0;font-size:1.4rem;color:#f8fafc;">Broadcaster</h1>
