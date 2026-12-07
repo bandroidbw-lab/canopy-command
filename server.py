@@ -2544,13 +2544,28 @@ def d6_global_reports():
         base = {
             "categories": [dict(c) for c in default_categories],
             "hazard_flags": [
-                "Limbs over driveway or egress",
+                "Leaning toward primary structure / roofline",
+                "Overhanging porch, deck, or garage",
+                "Root crown lift / soil heave beside foundation",
+                "Overhanging service drop / secondary line",
+                "Encroaching on driveway or primary access lane",
+                "Obstructing sightline at road or entry",
+                "Storm-fractured limb / hanger in upper crown",
+                "Exposed or severed structural roots",
+                "Severe trunk crack, split, or bark loss",
+                "Dead or dying leader / crown dieback",
                 "Shared neighbor hazard",
-                "Slant increase over time suggesting unhealthy root/foot plate toward structure",
+                "Slope / bank destabilization near structure",
             ],
             "concern_flags": [
                 "3-4 year lean trajectory projected to cross hazard degree threshold",
+                "Projected crown expansion into structure / roof clearance zone within 3-4 years",
+                "Projected root-zone encroachment toward slab, footings, or septic/utility lines",
+                "Progressive decline / dieback projected to reach hazard removal threshold in 3-4 years",
                 "D5 Ad Hoc supplemental canopy concern near structure/utility",
+                "D5 Ad Hoc callback / follow-up inspection item",
+                "Tight crane / bucket / chipper access requiring pre-job staging plan",
+                "Multi-stem codominant union worth monitoring for split risk",
             ],
             "validation_filters": [
                 "Ghost Structure: Parcel records show structure but demolition/building permits must be checked to verify it still stands",
@@ -3315,6 +3330,24 @@ def d6_global_reports():
                         if _row.get("hazard") and not _row.get("hazard_flags"):
                             _row["hazard_flags"] = [str(_row["hazard"]).strip()]
                         lead_pool.append(_row)
+
+    for _idx_pr, _pr_item in enumerate(r_state.get("prerelease_leads") or []):
+        if isinstance(_pr_item, dict):
+            _pr_row = dict(_pr_item)
+            _pr_row.setdefault("_src_key", f"pr_{_idx_pr}")
+            _pr_row.setdefault("_source_bucket", "PRERELEASE_DB_LEADS")
+            if "_attach_harvest_d3_routing" in locals() or "_attach_harvest_d3_routing" in globals():
+                _fn_route = locals().get("_attach_harvest_d3_routing") or globals().get("_attach_harvest_d3_routing")
+                _fn_route(_pr_row)
+            if "_is_lead_valid_for_sale" in locals() or "_is_lead_valid_for_sale" in globals():
+                _fn_valid = locals().get("_is_lead_valid_for_sale") or globals().get("_is_lead_valid_for_sale")
+                if not _fn_valid(_pr_row):
+                    continue
+            if _pr_row.get("hazard") and not _pr_row.get("hazard_flags"):
+                _pr_row["hazard_flags"] = [str(_pr_row["hazard"]).strip()]
+            if _pr_row.get("concern_flag") and not _pr_row.get("tree_of_concerns_flags"):
+                _pr_row["tree_of_concerns_flags"] = [str(_pr_row["concern_flag"]).strip()]
+            lead_pool.append(_pr_row)
 
     _req_zips = {p.strip() for p in search_q.split(",") if p.strip().isdigit() and len(p.strip()) == 5}
     lead_pool = [
