@@ -447,19 +447,7 @@
 </head>
 <body>
 
-<!-- CANOPY_D2_TIER_BANNER -->
-{% set _t = tenant if tenant is defined else {} %}
-{% set _tier_raw = (_t.get('tier') or 'Pilot')|string %}
-{% set _is_founding = _t.get('is_founding_partner') or (_tier_raw|lower == 'pre-release partner') %}
-{% set _tier = 'Pre-Release Partner' if _is_founding else _tier_raw %}
-{% if tenant and (tenant.is_founding_partner or (tenant.tier or '')|lower == 'pre-release partner') %}
-  <div style="background:#064e3b;border-bottom:1px solid #10b981;color:#ecfdf5;padding:6px 14px;text-align:center;font-size:0.82rem;font-weight:800;letter-spacing:0.02em;">
-    Founding Pre-Release Partner
-  </div>
-  {% endif %}
-<!-- END_CANOPY_D2_TIER_BANNER -->
-
-  <div id="ham-backdrop" class="ham-backdrop"></div>
+<div id="ham-backdrop" class="ham-backdrop"></div>
   <nav id="ham-drawer" class="ham-drawer" aria-label="D2 Navigation">
     <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid #334155;font-weight:800;color:#38bdf8;">
       <span>Menu</span>

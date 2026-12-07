@@ -469,6 +469,42 @@ def get_pinned_scoreboard():
     return agg
 
 
+
+def _gen_4digit_pin(exclude_pin=None):
+    for _ in range(20):
+        cand = f"{secrets.randbelow(9000) + 1000:04d}"
+        if cand != str(exclude_pin or ""):
+            return cand
+    return "4829"
+
+def _ensure_route_pin(r_entry, default_pin="1811", rotate_now=False):
+    if not isinstance(r_entry, dict):
+        return default_pin
+    now = datetime.now(timezone.utc)
+    exp_raw = r_entry.get("pin_expires_at")
+    expired = False
+    if exp_raw:
+        try:
+            exp_dt = datetime.fromisoformat(str(exp_raw))
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+            expired = now >= exp_dt
+        except Exception:
+            expired = True
+    cur_pin = str(r_entry.get("pin") or "").strip()
+    if not cur_pin or expired or rotate_now:
+        prev = cur_pin if cur_pin else default_pin
+        new_pin = prev if (not cur_pin and not expired and not rotate_now and default_pin) else _gen_4digit_pin(prev)
+        if rotate_now or expired:
+            new_pin = _gen_4digit_pin(prev)
+        r_entry["pin"] = new_pin
+        r_entry["pin_issued_at"] = now.isoformat()
+        r_entry["pin_expires_at"] = (now + timedelta(hours=24)).isoformat()
+    elif not exp_raw:
+        r_entry["pin_issued_at"] = now.isoformat()
+        r_entry["pin_expires_at"] = (now + timedelta(hours=24)).isoformat()
+    return r_entry["pin"]
+
 def current_role():
     return session.get("role")
 
@@ -1074,6 +1110,10 @@ def d2_buy_leads():
         route["inspector_routes"] = [
             {"idx": 1, "zip": auto_zip, "pin": "6809", "appointments": 0, "drive_min": 0, "miles": 0.0}
         ]
+    for _cr in route["canvasser_routes"]:
+        _ensure_route_pin(_cr, default_pin="1811", rotate_now=False)
+    for _ir in route["inspector_routes"]:
+        _ensure_route_pin(_ir, default_pin="6809", rotate_now=False)
     route.setdefault("stops", [])
     route.setdefault("current_index", 0)
     route.setdefault("started", False)
@@ -1107,10 +1147,9 @@ def d2_buy_leads():
         elif action == "route_to_canvasser":
             idx = int(request.form.get("route_idx") or 1)
             target = next((r for r in c_routes if r["idx"] == idx), c_routes[0])
-            rpin = (request.form.get(f"c_pin_{idx}") or target.get("pin") or "1811").strip()
+            used_pin = (request.form.get(f"c_pin_{idx}") or _ensure_route_pin(target, "1811")).strip()
             pool = int(route.get("pool_qty") or 0)
             target["zip"] = auto_zip
-            target["pin"] = rpin
             target["drops"] = pool
             target["miles"] = round(pool * 1.4, 1)
             target["drive_min"] = int(round(target["miles"] * 2.2))
@@ -1120,18 +1159,19 @@ def d2_buy_leads():
                 route["requested_count"] = pool
                 route["current_index"] = 0
                 route["started"] = False
-            flash_msg = f"Routed {pool} drops to Canvasser #{idx} (PIN {rpin})."
+            next_pin = _ensure_route_pin(target, default_pin=used_pin, rotate_now=True)
+            flash_msg = f"Routed {pool} drops to Canvasser #{idx} (used PIN {used_pin}; new 24h PIN {next_pin})."
         elif action == "route_to_inspector":
             idx = int(request.form.get("route_idx") or 1)
             target = next((r for r in i_routes if r["idx"] == idx), i_routes[0])
-            ipin = (request.form.get(f"i_pin_{idx}") or target.get("pin") or "6809").strip()
+            used_pin = (request.form.get(f"i_pin_{idx}") or _ensure_route_pin(target, "6809")).strip()
             appts = int(route.get("pool_qty") or 0)
             target["zip"] = auto_zip
-            target["pin"] = ipin
             target["appointments"] = appts
             target["miles"] = round(appts * 1.9, 1)
             target["drive_min"] = int(round(target["miles"] * 2.2))
-            flash_msg = f"Routed {appts} appointments to Inspector #{idx} (PIN {ipin})."
+            next_pin = _ensure_route_pin(target, default_pin=used_pin, rotate_now=True)
+            flash_msg = f"Routed {appts} appointments to Inspector #{idx} (used PIN {used_pin}; new 24h PIN {next_pin})."
         elif action == "add_canvasser_route":
             if True:
                 next_idx = len(c_routes) + 1
@@ -1177,6 +1217,7 @@ def d2_buy_leads():
         total_drops=total_drops,
         total_drive_min=total_drive_min,
         is_member=is_member,
+        is_d2_admin=bool(session.get("role") == "admin" or session.get("admin_logged_in")),
         is_founding_partner=bool(t.get("is_founding_partner") or str(t.get("tier", "")).lower() in ("pre-release partner", "founding partner", "founding pre-release partner")),
         is_locked=is_locked,
         flash_msg=flash_msg,

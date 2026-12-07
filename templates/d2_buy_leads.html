@@ -16,17 +16,17 @@
       font-family: system-ui, -apple-system, sans-serif;
     }
     .topbar {
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      justify-content: space-between;
       gap: 10px;
       padding: 10px clamp(12px, 3vw, 24px);
       background: #1e293b;
       border-bottom: 1px solid #334155;
       position: relative;
-      z-index: 20;
+      z-index: 30;
     }
-    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .ham-btn {
       display: inline-flex;
       align-items: center;
@@ -39,20 +39,24 @@
       color: #f8fafc;
       font-size: 1.15rem;
       cursor: pointer;
+      flex-shrink: 0;
     }
-    .brand { font-weight: 800; font-size: 1rem; color: #f8fafc; text-decoration: none; }
-    .nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .nav-link {
-      padding: 6px 10px;
-      border-radius: 7px;
-      background: #0f172a;
-      border: 1px solid #334155;
+    .tenant-short {
+      font-weight: 700;
+      font-size: 0.92rem;
       color: #e2e8f0;
-      text-decoration: none;
-      font-size: 0.82rem;
-      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .nav-link.active { background: #1d4ed8; border-color: #3b82f6; color: #ffffff; }
+    .brand-center {
+      font-weight: 800;
+      font-size: 1.04rem;
+      color: #f8fafc;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
     .logout-btn {
       padding: 6px 12px;
       border-radius: 7px;
@@ -68,11 +72,32 @@
       display: none;
       flex-direction: column;
       gap: 6px;
-      padding: 10px 16px 14px;
+      padding: 12px 16px 16px;
       background: #1e293b;
       border-bottom: 1px solid #334155;
     }
     .drawer.open { display: flex; }
+    .drawer-link {
+      padding: 8px 12px;
+      border-radius: 7px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .drawer-link.active { background: #1d4ed8; border-color: #3b82f6; color: #ffffff; }
+    .admin-tier-box {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #064e3b;
+      border: 1px solid #10b981;
+      color: #ecfdf5;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
     .wrap {
       max-width: 1060px;
       margin: 0 auto;
@@ -88,16 +113,6 @@
     }
     .card h1, .card h2 { margin: 0 0 8px; font-size: 1.06rem; }
     .muted { color: #94a3b8; font-size: 0.84rem; }
-    .partner-pill {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: #1e3a8a;
-      border: 1px solid #3b82f6;
-      color: #dbeafe;
-      font-size: 0.78rem;
-      font-weight: 700;
-    }
     .flash {
       padding: 10px 14px;
       border-radius: 8px;
@@ -163,7 +178,7 @@
       padding: 10px 12px;
     }
     @media (max-width: 720px) {
-      .nav-links { display: none; }
+      .brand-center { font-size: 0.94rem; }
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .form-row > *, .route-item > * { width: 100%; }
       input[type="number"], input[type="text"], button { width: 100%; }
@@ -171,28 +186,29 @@
   </style>
 </head>
 <body>
+  {% set short_label = tenant.get("short_name") or tenant.get("name") or "Partner" %}
   {% set tier_display = "Founding Pre-Release Partner" if is_founding_partner or (tenant.get("tier")|string)|lower in ("pre-release partner", "founding partner", "founding pre-release partner") else (tenant.get("tier") or "Partner") %}
+
   <header class="topbar">
-    <div class="brand-group">
+    <div class="topbar-left">
       <button type="button" id="d2-ham-btn" class="ham-btn" aria-label="Toggle navigation menu" onclick="document.getElementById('d2-mobile-drawer').classList.toggle('open')">&#9776;</button>
-      <a class="brand" href="/d2/home">Canopy Command</a>
+      <span class="tenant-short">{{ short_label }}</span>
     </div>
-    <nav class="nav-links">
-      <a class="nav-link" href="/d2/home">Home</a>
-      <a class="nav-link active" href="/d2/buy-leads">Buy Leads</a>
-      <a class="nav-link" href="/d2/stormwatcher">Stormwatcher</a>
-      <a class="nav-link" href="/d2/reports">Reports</a>
-      <a class="nav-link" href="/d2/account">Account</a>
-    </nav>
-    <a class="logout-btn" href="/logout">Log Out</a>
+    <div class="brand-center">Canopy Command</div>
+    <div class="topbar-right">
+      <a class="logout-btn" href="/logout">Log Out</a>
+    </div>
   </header>
 
-  <nav id="d2-mobile-drawer" class="drawer">
-    <a class="nav-link" href="/d2/home">Home</a>
-    <a class="nav-link active" href="/d2/buy-leads">Buy Leads</a>
-    <a class="nav-link" href="/d2/stormwatcher">Stormwatcher</a>
-    <a class="nav-link" href="/d2/reports">Reports</a>
-    <a class="nav-link" href="/d2/account">Account</a>
+  <nav id="d2-mobile-drawer" class="drawer" aria-label="D2 Navigation">
+    {% if is_d2_admin %}
+      <div class="admin-tier-box">D2 Admin · Tier: {{ tier_display }}</div>
+    {% endif %}
+    <a class="drawer-link" href="/d2/home">Home</a>
+    <a class="drawer-link active" href="/d2/buy-leads">Buy Leads</a>
+    <a class="drawer-link" href="/d2/stormwatcher">Stormwatcher</a>
+    <a class="drawer-link" href="/d2/reports">Reports</a>
+    <a class="drawer-link" href="/d2/account">Account</a>
   </nav>
 
   <main class="wrap">
@@ -211,11 +227,8 @@
     {% endif %}
 
     <section class="card">
-      <h1>Buy &amp; Stage Leads — ZIP {{ route.zip }}</h1>
-      <div class="muted">
-        Tenant: <strong>{{ tenant.get("short_name") or tenant.get("name") or "Partner" }}</strong>
-        · <span class="partner-pill">{{ tier_display }}</span>
-      </div>
+      <h1>Buy &amp; Stage Leads</h1>
+      <div class="muted">24-hour rotating access PINs · Single-use per route dispatch</div>
       <div class="stats">
         <div class="stat"><div class="stat-label">Active Pool</div><div class="stat-val">{{ route.pool_qty or 0 }}</div></div>
         <div class="stat"><div class="stat-label">Rollover</div><div class="stat-val">{{ route.rollover_leads or 0 }}</div></div>
@@ -240,11 +253,11 @@
             <input type="hidden" name="route_idx" value="{{ cr.idx }}" />
             <div>
               <strong>Canvasser #{{ cr.idx }}</strong>
-              <span class="muted">· ZIP {{ cr.zip }} · Drops: {{ cr.drops }} · {{ cr.miles }} mi ({{ cr.drive_min }} min)</span>
+              <span class="muted">· Drops: {{ cr.drops }} · {{ cr.miles }} mi ({{ cr.drive_min }} min) · 24h PIN</span>
             </div>
             <div class="form-row" style="margin-top:0;">
-              <label for="c_pin_{{ cr.idx }}" class="inline-lbl">Canvasser PIN:</label>
-              <input id="c_pin_{{ cr.idx }}" type="text" name="c_pin_{{ cr.idx }}" value="{{ cr.pin or '1811' }}" placeholder="PIN" style="max-width:95px;" />
+              <label for="c_pin_{{ cr.idx }}" class="inline-lbl">PIN:</label>
+              <input id="c_pin_{{ cr.idx }}" type="text" name="c_pin_{{ cr.idx }}" value="{{ cr.pin }}" placeholder="PIN" style="max-width:95px;" />
               <button type="submit" class="secondary">Route Pool</button>
             </div>
           </form>
@@ -265,11 +278,11 @@
             <input type="hidden" name="route_idx" value="{{ ir.idx }}" />
             <div>
               <strong>Inspector #{{ ir.idx }}</strong>
-              <span class="muted">· ZIP {{ ir.zip }} · Appts: {{ ir.appointments }} · {{ ir.miles }} mi ({{ ir.drive_min }} min)</span>
+              <span class="muted">· Appts: {{ ir.appointments }} · {{ ir.miles }} mi ({{ ir.drive_min }} min) · 24h PIN</span>
             </div>
             <div class="form-row" style="margin-top:0;">
-              <label for="i_pin_{{ ir.idx }}" class="inline-lbl">Inspector PIN:</label>
-              <input id="i_pin_{{ ir.idx }}" type="text" name="i_pin_{{ ir.idx }}" value="{{ ir.pin or '6809' }}" placeholder="PIN" style="max-width:95px;" />
+              <label for="i_pin_{{ ir.idx }}" class="inline-lbl">PIN:</label>
+              <input id="i_pin_{{ ir.idx }}" type="text" name="i_pin_{{ ir.idx }}" value="{{ ir.pin }}" placeholder="PIN" style="max-width:95px;" />
               <button type="submit" class="secondary">Route Appts</button>
             </div>
           </form>
