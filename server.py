@@ -2460,6 +2460,7 @@ def evaluate_zip_territory_inventory(zips_input, quota_per_tenant=40, active_ten
     }
 
 
+@app.route("/d6/reports", methods=["GET", "POST"])
 @app.route("/d6/global-reports", methods=["GET", "POST"])
 def d6_global_reports():
     if not require_admin():
