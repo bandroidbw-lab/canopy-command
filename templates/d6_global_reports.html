@@ -15,9 +15,7 @@
           <input type="hidden" name="action" value="clear_all_zip_memory" />
           <button type="submit" style="padding:3px 9px;border-radius:5px;border:1px solid #f87171;background:#450a0a;color:#fecaca;font-weight:700;cursor:pointer;">Clear All ZIP Memory</button>
         </form>
-        <span id="reset-totals-wrap" style="display:inline-flex;align-items:center;gap:4px;">
-          <button type="button" id="reset-totals-ask-btn" onclick="document.getElementById('reset-totals-confirm-box').style.display='inline-flex';this.style.display='none';" style="padding:3px 9px;border-radius:5px;border:1px solid #f59e0b;background:#451a03;color:#fde68a;font-weight:700;cursor:pointer;">Reset Totals</button>
-          <span id="reset-totals-confirm-box" style="display:none;align-items:center;gap:4px;">
+        <span id="reset-totals-confirm-box" style="display:none;align-items:center;gap:4px;">
             <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id) }}" style="display:inline;margin:0;">
               <input type="hidden" name="action" value="reset_pre_release_totals" />
               <button type="submit" style="padding:3px 9px;border-radius:5px;border:1px solid #ef4444;background:#7f1d1d;color:#ffffff;font-weight:700;cursor:pointer;">Are you sure? Confirm Reset</button>
