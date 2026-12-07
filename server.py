@@ -114,7 +114,7 @@ def ensure_demo_and_partner_defaults(tenants_dict):
     baileys = tenants_dict.setdefault("baileys", {
         "tenant_id": "T-BAILEYS",
         "username": "baileys",
-        "password": "d2pass",
+        "password": os.environ.get("CANOPY_DEFAULT_TENANT_PASSWORD", ""),
         "short_name": "Bailey's",
         "company_name": "Bailey's Complete Tree Service",
         "company_legal_name": "Bailey's Complete Tree Service",
@@ -182,7 +182,7 @@ def ensure_demo_and_partner_defaults(tenants_dict):
     johnny = tenants_dict.setdefault("johnny", {
         "tenant_id": "T-JOHNNY",
         "username": "johnny",
-        "password": "d2pass",
+        "password": os.environ.get("CANOPY_DEFAULT_TENANT_PASSWORD", ""),
         "short_name": "Johnny",
         "company_name": "Johnny's Canopy & Storm Service",
         "company_legal_name": "Johnny's Canopy & Storm Service",
@@ -631,7 +631,9 @@ def login():
         username = (request.form.get("username") or "").strip().lower()
         password = (request.form.get("password") or "").strip()
 
-        if username == "admin" and password == "admin123":
+        admin_user = os.environ.get("CANOPY_ADMIN_USER", "admin")
+        admin_pass = os.environ.get("CANOPY_ADMIN_PASSWORD", "")
+        if admin_pass and username == admin_user and password == admin_pass:
             session.clear()
             session["role"] = "admin"
             return redirect(url_for("d6_switchboard"))
