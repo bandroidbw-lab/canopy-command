@@ -164,6 +164,11 @@
       <span>Canopy Command</span>
       <button type="button" class="ham-btn" id="ham-close" aria-label="Close menu">&times;</button>
     </div>
+    {% set _td = tenant if tenant is defined and tenant else {} %}
+    {% set _tier_disp = "Founding Pre-Release Partner" if (_td.get("is_founding_partner") or (_td.get("tier")|string)|lower in ("pre-release partner", "founding partner", "founding pre-release partner")) else (_td.get("tier") or "Partner") %}
+    {% if is_d2_admin %}
+      <div style="padding:8px 10px;border-radius:8px;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;font-size:0.78rem;font-weight:700;margin-bottom:6px;">D2 Admin · Tier: {{ _tier_disp }}</div>
+    {% endif %}
     <a href="/d2/home" class="ham-link">Home</a>
     <a href="/d2/buy-leads" class="ham-link">Buy Leads</a>
     <a href="/d2/d3-live" class="ham-link">Canvasser Live</a>
@@ -176,7 +181,7 @@
   <header class="topbar">
     <div class="topbar-left">
       <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
-      <div class="page-title">Stormwatcher</div>
+      <div class="page-title">{{ tenant.get("short_name") or tenant.get("name") or "Partner" }}</div>
     </div>
     <div class="brand-center">Canopy Command</div>
     <div class="topbar-right">

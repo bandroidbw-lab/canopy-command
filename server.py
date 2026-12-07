@@ -506,6 +506,12 @@ def _ensure_route_pin(r_entry, default_pin="1811", rotate_now=False):
         r_entry["pin_expires_at"] = (now + timedelta(hours=24)).isoformat()
     return r_entry["pin"]
 
+
+@app.context_processor
+def inject_canopy_admin_flags():
+    is_admin = bool(session.get("role") == "admin" or session.get("admin_logged_in"))
+    return {"is_d2_admin": is_admin}
+
 def current_role():
     return session.get("role")
 
