@@ -3055,6 +3055,21 @@ def d6_global_reports():
         except Exception:
             pass
 
+    _zc_map = globals().get("ZIP_CLUSTERS")
+    if isinstance(_zc_map, dict):
+        for _zk, _zv in _zc_map.items():
+            if isinstance(_zv, dict):
+                _zcode = str(_zv.get("zip") or _zk or "").strip()
+                for _idx_z, _litem in enumerate(_zv.get("leads") or []):
+                    if isinstance(_litem, dict) and not _litem.get("is_mock") and not _litem.get("mock"):
+                        _row = dict(_litem)
+                        _row.setdefault("zip", _zcode)
+                        _row.setdefault("_src_key", f"zc_{_zcode}_{_idx_z}")
+                        _row.setdefault("_source_bucket", "ZIP_CLUSTERS")
+                        if _row.get("hazard") and not _row.get("hazard_flags"):
+                            _row["hazard_flags"] = [str(_row["hazard"]).strip()]
+                        lead_pool.append(_row)
+
     # Exclude any mock-flagged lead rows; never inject fake seed leads
     lead_pool = [r for r in lead_pool if not r.get("is_mock") and not r.get("mock")]
 
