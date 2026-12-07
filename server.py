@@ -480,6 +480,7 @@ def _gen_4digit_pin(exclude_pin=None):
 def _ensure_route_pin(r_entry, default_pin="1811", rotate_now=False):
     if not isinstance(r_entry, dict):
         return default_pin
+    from datetime import timezone, timedelta
     now = datetime.now(timezone.utc)
     exp_raw = r_entry.get("pin_expires_at")
     expired = False
