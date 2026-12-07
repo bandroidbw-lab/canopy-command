@@ -2616,20 +2616,20 @@ def d6_global_reports():
     return True
 
 def _attach_harvest_d3_routing(lead_item, default_d3="D3-NC-WEST-01"):
-    if not isinstance(lead_item, dict):
+        if not isinstance(lead_item, dict):
+            return lead_item
+        if not lead_item.get("d3_route"):
+            z = str(lead_item.get("zip") or "28150").strip()
+            corr = str(lead_item.get("corridor") or f"Corridor {z}").strip()
+            lead_item["d3_route"] = {
+                "d3_id": lead_item.get("assigned_d3") or default_d3,
+                "zip": z,
+                "corridor": corr,
+                "partner": "Johnny Bailey",
+                "harvest_bound": True,
+                "routed_at": lead_item.get("routed_at") or datetime.now().isoformat(),
+            }
         return lead_item
-    if not lead_item.get("d3_route"):
-        z = str(lead_item.get("zip") or "28150").strip()
-        corr = str(lead_item.get("corridor") or f"Corridor {z}").strip()
-        lead_item["d3_route"] = {
-            "d3_id": lead_item.get("assigned_d3") or default_d3,
-            "zip": z,
-            "corridor": corr,
-            "partner": "Johnny Bailey",
-            "harvest_bound": True,
-            "routed_at": lead_item.get("routed_at") or datetime.now().isoformat(),
-        }
-    return lead_item
 
 
 def _save_report_state(st):
