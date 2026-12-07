@@ -2657,6 +2657,73 @@ def d6_global_reports():
         return None, None
 
     persisted_clusters = r_state.setdefault("persisted_zip_clusters", {})
+    # If raw_q contains lead data (has commas + street/letter text, not just pure 5-digit ZIPs or tenant name),
+    # import those lead rows automatically on Apply and switch search_q to Bailey's ZIP cluster.
+    _q_parts = [p.strip() for p in raw_q.split(",") if p.strip()]
+    _is_pure_zips = bool(_q_parts) and all(p.isdigit() and len(p) == 5 for p in _q_parts)
+    _matched_pre_k, _ = _match_tenant(raw_q)
+    if raw_q and not _is_pure_zips and not _matched_pre_k and ("," in raw_q or "\n" in raw_q):
+        imp_list = r_state.setdefault("imported_leads", [])
+        added_cnt = 0
+        touched_zips = []
+        for line in [ln.strip() for ln in raw_q.splitlines() if ln.strip()]:
+            parts = [p.strip() for p in line.split(",")]
+            if len(parts) < 2:
+                continue
+            if parts[0].lower() in ("address", "street", "addr"):
+                continue
+            found_zips = re.findall(r"\b(\d{5})\b", line)
+            target_z = found_zips[-1] if found_zips else "28150"
+            zdata = ZIP_CLUSTERS.setdefault(
+                target_z,
+                {
+                    "zip": target_z,
+                    "city": f"Territory {target_z}",
+                    "cluster_name": f"Cluster {target_z}",
+                    "est_mpg": 16.0,
+                    "leads": [],
+                },
+            )
+            if target_z not in touched_zips:
+                touched_zips.append(target_z)
+            addr = parts[0]
+            owner = parts[1] if len(parts) >= 2 and parts[1] else "Property Owner"
+            phone = parts[2] if len(parts) >= 3 and parts[2] else ""
+            hazard = parts[3] if len(parts) >= 4 and parts[3] else "Canopy Hazard Assessment"
+            corridor = parts[4] if len(parts) >= 5 and parts[4] else f"Corridor {target_z}"
+            concern_flag = parts[5] if len(parts) >= 6 and parts[5] else ""
+            seq_num = len(zdata["leads"]) + len(imp_list) + 1
+            lead_rec = {
+                "id": f"L-{target_z}-{seq_num:03d}",
+                "zip": target_z,
+                "corridor": corridor,
+                "lat": 35.2921 + (seq_num * 0.0015),
+                "lon": -81.5356 - (seq_num * 0.0015),
+                "address": addr,
+                "homeowner": owner,
+                "phone": phone,
+                "hazard": hazard,
+                "hazard_flags": [hazard] if hazard else [],
+                "tree_of_concerns_flags": [concern_flag] if concern_flag else [],
+                "hazard_severity": "High",
+                "status": "available",
+                "_src_key": f"imp_{target_z}_{seq_num}_{datetime.now().strftime('%H%M%S')}",
+                "_source_bucket": "IMPORTED_CLUSTER_LEADS",
+            }
+            zdata["leads"].append(lead_rec)
+            imp_list.append(dict(lead_rec))
+            added_cnt += 1
+        if added_cnt > 0:
+            cur_bz = list(persisted_clusters.get("baileys") or ["28150", "28151", "28152"])
+            for tz in touched_zips:
+                if tz not in cur_bz:
+                    cur_bz.append(tz)
+            persisted_clusters["baileys"] = cur_bz
+            _save_report_state(r_state)
+            session["active_d6_tenant"] = "baileys"
+            active_sess_tid = "baileys"
+            raw_q = ", ".join(cur_bz)
+            status_banner = f"Imported {added_cnt} lead(s) into Bailey's ZIP cluster ({', '.join(cur_bz)}) on Apply."
     if not active_sess_tid and requested_tid == "" and "tenant" not in request.args:
         if isinstance(TENANTS, dict) and "baileys" in TENANTS:
             active_sess_tid = "baileys"
