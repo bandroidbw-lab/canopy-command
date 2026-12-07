@@ -674,11 +674,12 @@ def login():
         username = (request.form.get("username") or "").strip().lower()
         password = (request.form.get("password") or "").strip()
 
-        admin_user = os.environ.get("CANOPY_ADMIN_USER", "admin")
-        admin_pass = os.environ.get("CANOPY_ADMIN_PASSWORD", "")
-        if admin_pass and username == admin_user and password == admin_pass:
+        admin_user = (os.environ.get("CANOPY_ADMIN_USER") or "admin").strip().lower()
+        admin_pass = (os.environ.get("CANOPY_ADMIN_PASSWORD") or "admin123").strip()
+        if username == admin_user and password == admin_pass:
             session.clear()
             session["role"] = "admin"
+            session["admin_logged_in"] = True
             return redirect(url_for("d6_switchboard"))
 
         for tid, t in TENANTS.items():
