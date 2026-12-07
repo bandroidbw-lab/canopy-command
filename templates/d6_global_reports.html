@@ -25,8 +25,9 @@
             <button type="button" onclick="document.getElementById('reset-totals-confirm-box').style.display='none';document.getElementById('reset-totals-ask-btn').style.display='inline-block';" style="padding:3px 7px;border-radius:5px;border:1px solid #64748b;background:#1e293b;color:#e2e8f0;font-weight:700;cursor:pointer;">Cancel</button>
           </span>
         </span>
-        <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant='clear') }}" style="padding:3px 9px;border-radius:5px;border:1px solid #475569;background:{{ '#1d4ed8' if not _act_tid else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">All Tenants</a>
-        {% for tc in _tchoices %}
+        <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant='all') }}" style="padding:3px 9px;border-radius:5px;border:1px solid #475569;background:{{ '#1d4ed8' if request.args.get('tenant') == 'all' else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">All Tenants</a>
+        {% set _show_all_pills = (request.args.get('tenant') == 'all') or (_act_tid in ('johnny', 'demo')) %}
+        {% for tc in _tchoices if _show_all_pills or (tc.key | lower) not in ('johnny', 'demo') %}
           <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant=tc.key, q=(tc.zips | join(', ') if cat_slice in ('sold_zip_inventory', 'hazard_trees', 'trees_of_concern') else '')) }}" style="padding:3px 9px;border-radius:5px;border:1px solid #38bdf8;background:{{ '#0f766e' if _act_tid == tc.key else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">{{ tc.label }}{% if tc.zips %} ({{ tc.zips | join(', ') }}){% endif %}</a>
           {% if tc.zips %}
             <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id) }}" style="display:inline;margin:0;">
