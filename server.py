@@ -91,6 +91,12 @@ def calculate_pilot_trial_cap(zips_raw, pct=0.20):
         return 0
     return max(1, round(monthly_vol * pct))
 
+def _enforce_cleared_zips(td):
+    if isinstance(td, dict) and td.get("zips_cleared"):
+        td["zips"] = []
+        td["assigned_zips"] = []
+        td["reserved_zips"] = []
+
 def ensure_demo_and_partner_defaults(tenants_dict):
     if not isinstance(tenants_dict, dict):
         return tenants_dict
@@ -146,6 +152,9 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         "d5": {},
         "d5_state": {"queue": "Scheduled"},
     })
+    for _tk, _tv in list(tenants_dict.items()):
+        _enforce_cleared_zips(_tv)
+    return tenants_dict
     baileys.setdefault("short_name", "Bailey's")
     baileys.setdefault("company_name", "Bailey's Complete Tree Service")
     baileys.setdefault("company_legal_name", "Bailey's Complete Tree Service")
@@ -2752,8 +2761,21 @@ def d6_global_reports():
             ov_bucket = r_state.setdefault("category_overrides", {}).setdefault(cat_id, {"added": [], "deleted": []})
             if target_key.startswith("OVR-"):
                 ov_bucket["added"] = [x for x in ov_bucket["added"] if x.get("id") != target_key]
-            elif target_key and target_key not in ov_bucket["deleted"]:
-                ov_bucket["deleted"].append(target_key)
+            elif target_key:
+                if target_key not in ov_bucket["deleted"]:
+                    ov_bucket["deleted"].append(target_key)
+                del_pool = r_state.setdefault("deleted_keys", [])
+                if target_key not in del_pool:
+                    del_pool.append(target_key)
+                if target_key.startswith("ZIP-") and isinstance(TENANTS, dict):
+                    z_code = target_key.split("-", 1)[1].strip()
+                    for _tk, _tv in TENANTS.items():
+                        if isinstance(_tv, dict):
+                            for _zk in ("zips", "assigned_zips", "reserved_zips"):
+                                if isinstance(_tv.get(_zk), list) and z_code in [str(x).strip() for x in _tv[_zk]]:
+                                    _tv[_zk] = [x for x in _tv[_zk] if str(x).strip() != z_code]
+                                    if not _tv[_zk]:
+                                        _tv["zips_cleared"] = True
             _save_report_state(r_state)
             status_banner = f"Result removed from {active_cat['label']} (persistent until restored)."
 
@@ -2762,6 +2784,8 @@ def d6_global_reports():
             if rem_key and isinstance(TENANTS, dict) and rem_key in TENANTS and isinstance(TENANTS[rem_key], dict):
                 TENANTS[rem_key]["zips"] = []
                 TENANTS[rem_key]["assigned_zips"] = []
+                TENANTS[rem_key]["reserved_zips"] = []
+                TENANTS[rem_key]["zips_cleared"] = True
                 if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
                     try:
                         save_tenant_to_supabase(rem_key, TENANTS[rem_key])
@@ -2781,6 +2805,8 @@ def d6_global_reports():
                     if isinstance(tv, dict):
                         tv["zips"] = []
                         tv["assigned_zips"] = []
+                        tv["reserved_zips"] = []
+                        tv["zips_cleared"] = True
                         if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
                             try:
                                 save_tenant_to_supabase(tk, tv)
