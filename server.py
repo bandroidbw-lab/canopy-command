@@ -1066,12 +1066,14 @@ def d2_buy_leads():
     route["zip"] = auto_zip
     route.setdefault("pool_qty", 0)
     route.setdefault("rollover_leads", 0)
-    route.setdefault("canvasser_routes", [
-        {"idx": 1, "zip": auto_zip, "pin": "1811", "drops": 0, "drive_min": 0, "miles": 0.0}
-    ])
-    route.setdefault("inspector_routes", [
-        {"idx": 1, "zip": auto_zip, "pin": "6809", "appointments": 0, "drive_min": 0, "miles": 0.0}
-    ])
+    if not route.get("canvasser_routes"):
+        route["canvasser_routes"] = [
+            {"idx": 1, "zip": auto_zip, "pin": "1811", "drops": 0, "drive_min": 0, "miles": 0.0}
+        ]
+    if not route.get("inspector_routes"):
+        route["inspector_routes"] = [
+            {"idx": 1, "zip": auto_zip, "pin": "6809", "appointments": 0, "drive_min": 0, "miles": 0.0}
+        ]
     route.setdefault("stops", [])
     route.setdefault("current_index", 0)
     route.setdefault("started", False)
