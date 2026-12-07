@@ -2631,7 +2631,7 @@ def d6_global_reports():
             }
         return lead_item
 
-def _save_report_state(st):
+    def _save_report_state(st):
         try:
             with open(state_path, "w", encoding="utf-8") as fh:
                 json.dump(st, fh, indent=2)
