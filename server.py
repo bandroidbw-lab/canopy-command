@@ -2890,29 +2890,34 @@ def d6_global_reports():
             status_banner = "Reset all pre-release totals to 0 while preserving tenant accounts and persisted ZIP clusters."
 
         elif action == "import_cluster_leads":
-            target_z = (request.form.get("import_zip") or "28150").strip()
-            if not (target_z.isdigit() and len(target_z) == 5):
-                target_z = "28150"
+            default_z = (request.form.get("import_zip") or "28150").strip()
+            if not (default_z.isdigit() and len(default_z) == 5):
+                default_z = "28150"
             raw_rows = (request.form.get("import_rows_text") or "").strip()
             if not raw_rows:
                 validation_error = "Enter at least one lead row (Address, Homeowner, Phone, Hazard, Corridor) to import."
             else:
-                zdata = ZIP_CLUSTERS.setdefault(
-                    target_z,
-                    {
-                        "zip": target_z,
-                        "city": f"Territory {target_z}",
-                        "cluster_name": f"Cluster {target_z}",
-                        "est_mpg": 16.0,
-                        "leads": [],
-                    },
-                )
                 imp_list = r_state.setdefault("imported_leads", [])
                 added_cnt = 0
+                touched_zips = []
                 for line in [ln.strip() for ln in raw_rows.splitlines() if ln.strip()]:
                     parts = [p.strip() for p in line.split(",")]
                     if len(parts) >= 2 and parts[0].lower() in ("address", "street", "addr"):
                         continue
+                    found_zips = re.findall(r"\b(\d{5})\b", line)
+                    target_z = found_zips[-1] if found_zips else default_z
+                    zdata = ZIP_CLUSTERS.setdefault(
+                        target_z,
+                        {
+                            "zip": target_z,
+                            "city": f"Territory {target_z}",
+                            "cluster_name": f"Cluster {target_z}",
+                            "est_mpg": 16.0,
+                            "leads": [],
+                        },
+                    )
+                    if target_z not in touched_zips:
+                        touched_zips.append(target_z)
                     addr = parts[0] if len(parts) >= 1 and parts[0] else f"{100 + len(zdata['leads']) + 1} Main St, {target_z}"
                     owner = parts[1] if len(parts) >= 2 and parts[1] else "Property Owner"
                     phone = parts[2] if len(parts) >= 3 and parts[2] else ""
@@ -2947,7 +2952,8 @@ def d6_global_reports():
                         cur_bz.append(target_z)
                     persisted_c["baileys"] = cur_bz
                     _save_report_state(r_state)
-                    status_banner = f"Imported {added_cnt} lead(s) into ZIP {target_z} and saved to report state."
+                    z_summary = ", ".join(touched_zips) if touched_zips else default_z
+                    status_banner = f"Imported {added_cnt} lead(s) into Bailey's ZIP cluster ({z_summary}) and saved to report state."
                 else:
                     validation_error = "No valid lead lines found to import."
 

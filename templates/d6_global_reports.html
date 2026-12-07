@@ -9,6 +9,14 @@
     <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
             {% set _tchoices = tenant_choices if tenant_choices is defined else [] %}
       {% set _act_tid = active_d6_tenant if active_d6_tenant is defined else '' %}
+      <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 10px;margin-bottom:8px;">
+        <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, tenant=_act_tid, q=search_q) }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <input type="hidden" name="action" value="import_cluster_leads" />
+          <strong style="color:#38bdf8;font-size:0.82rem;">Import Leads (Bailey's Cluster):</strong>
+          <input type="text" name="import_rows_text" placeholder="Address, Homeowner, Phone, Hazard, Corridor (auto-routes 28150 / 28151 / 28152)" style="flex:1;min-width:260px;padding:5px 8px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:0.8rem;" />
+          <button type="submit" style="padding:5px 11px;border-radius:5px;border:1px solid #38bdf8;background:#0369a1;color:#ffffff;font-weight:700;cursor:pointer;font-size:0.8rem;">+ Import Leads</button>
+        </form>
+      </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;font-size:0.8rem;">
         <strong style="color:#38bdf8;">Active Tenant:</strong>
                 <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id) }}" style="display:inline;margin:0;">
@@ -432,24 +440,6 @@
     </div>
   </div>
 
-    <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px 14px;margin-top:8px;">
-      <div style="font-weight:700;color:#38bdf8;margin-bottom:6px;font-size:0.9rem;">Import Leads to Territory ZIP Cluster</div>
-      <div style="color:#94a3b8;font-size:0.78rem;margin-bottom:8px;">One lead per line: <code>Address, Homeowner, Phone, Hazard, Corridor, Optional Concern</code></div>
-      <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id, tenant=_act_tid, q=search_q) }}" style="display:flex;flex-direction:column;gap:8px;">
-        <input type="hidden" name="action" value="import_cluster_leads" />
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <label style="font-size:0.8rem;color:#e2e8f0;font-weight:700;">Target ZIP:
-            <select name="import_zip" style="margin-left:4px;padding:4px 8px;border-radius:5px;border:1px solid #475569;background:#1e293b;color:#f8fafc;">
-              <option value="28150" {% if '28150' in (search_q or '') %}selected{% endif %}>28150</option>
-              <option value="28151" {% if '28151' in (search_q or '') and '28150' not in (search_q or '') %}selected{% endif %}>28151</option>
-              <option value="28152" {% if '28152' in (search_q or '') and '28150' not in (search_q or '') %}selected{% endif %}>28152</option>
-            </select>
-          </label>
-          <button type="submit" style="padding:4px 12px;border-radius:5px;border:1px solid #38bdf8;background:#0369a1;color:#ffffff;font-weight:700;cursor:pointer;">+ Import Leads</button>
-        </div>
-        <textarea name="import_rows_text" rows="3" placeholder="e.g. 214 W Marion St, Shelby, NC 28150, J. Mercer, 704-555-0140, Leaning Oak Over Roof, Main St Corridor" style="width:100%;padding:8px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:0.82rem;"></textarea>
-      </form>
-    </div>
   </div>
 </div>
 {% endblock %}
