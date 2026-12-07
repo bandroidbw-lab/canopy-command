@@ -1685,6 +1685,31 @@ def d2_stormwatcher():
     )
 
 
+
+@app.route("/d2/account", methods=["GET", "POST"])
+def d2_account():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t:
+        return redirect(url_for("login"))
+    flash_msg = None
+    if request.method == "POST":
+        short_n = (request.form.get("short_name") or "").strip()
+        comp_n = (request.form.get("company_name") or "").strip()
+        addr = (request.form.get("vitals_address") or "").strip()
+        if short_n:
+            t["short_name"] = short_n
+        if comp_n:
+            t["company_name"] = comp_n
+        if addr:
+            t["vitals_address"] = addr
+        flash_msg = "Account details updated."
+    return render_template(
+        "d2_account.html",
+        tenant=t,
+        active_nav="account",
+        flash_msg=flash_msg,
+    )
+
 @app.route("/d2/board/<tenant_id>")
 @app.route("/d2/board/<tenant_id>/<view>")
 def d2_account_board(tenant_id, view="home"):
