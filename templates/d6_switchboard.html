@@ -218,7 +218,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #263348;padding-bottom:6px;">
             <div>
               <strong style="font-size:1rem;color:#f8fafc;">{{ active_single.company_legal_name or active_single.short_name or s_slug }}</strong>
-              <span style="font-size:0.78rem;color:#38bdf8;font-weight:700;margin-left:8px;">{{ active_single.tier or 'Pre-Release Partner' }}</span>
+              <span style="font-size:0.78rem;color:#34d399;font-weight:700;margin-left:8px;">{{ 'Founding Pre-Release Partner ($0 Due)' if (active_single.is_founding_partner or (active_single.tier or '')|lower in ('pre-release partner', 'founding partner', 'founding pre-release partner')) else (active_single.tier or 'Pilot') }}</span>
             </div>
             <button type="button" id="btn-toggle-vitals-edit" onclick="window.toggleVitalsEditForm && window.toggleVitalsEditForm()" class="btn btn-sm" style="background:#1e293b;color:#f8fafc;border:1px solid #38bdf8;font-weight:700;padding:4px 12px;">Edit</button>
           </div>
@@ -231,9 +231,19 @@
               <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;">Phone</div>
               <div style="font-weight:800;color:#4ade80;">{{ s_phone or '-' }}</div>
             </div>
+            {% set _tzips = active_single.zips or active_single.assigned_zips or [] %}
             <div style="background:#0f172a;border:1px solid #263348;border-radius:6px;padding:6px 8px;">
-              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;">ZIPs</div>
-              <div style="font-weight:700;">{{ (active_single.zips or active_single.assigned_zips or []) | join(', ') or '-' }}</div>
+              <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;">ZIPs (Click to Check Inventory)</div>
+              {% if _tzips %}
+                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center;">
+                  {% for _z in _tzips %}
+                    <a href="/d6/reports?q={{ _z }}&amp;tenant={{ s_slug }}" style="background:#1e293b;color:#38bdf8;border:1px solid #38bdf8;border-radius:4px;padding:1px 6px;font-size:0.74rem;font-weight:700;text-decoration:none;">{{ _z }}</a>
+                  {% endfor %}
+                  <a href="/d6/reports?q={{ _tzips | join(',') }}&amp;tenant={{ s_slug }}" style="background:#0f766e;color:#ecfdf5;border:1px solid #2dd4bf;border-radius:4px;padding:1px 6px;font-size:0.72rem;font-weight:700;text-decoration:none;">All ZIPs</a>
+                </div>
+              {% else %}
+                <div style="font-weight:700;">-</div>
+              {% endif %}
             </div>
             <div style="background:#0f172a;border:1px solid #263348;border-radius:6px;padding:6px 8px;">
               <div style="font-size:0.65rem;text-transform:uppercase;color:#94a3b8;">Address</div>

@@ -1864,7 +1864,12 @@ def d6_switchboard():
             td["vitals_address"] = address
             td["city"] = city
             td["state"] = state
-            td["tier"] = tier
+            if td.get("is_founding_partner") or str(td.get("tier", "")).strip().lower() in ("pre-release partner", "founding partner", "founding pre-release partner"):
+                td["tier"] = "Pre-Release Partner"
+                td["is_founding_partner"] = True
+                td["amount_due"] = 0
+            else:
+                td["tier"] = tier
             if zips_list:
                 td["zips"] = zips_list
                 td["assigned_zips"] = list(zips_list)
@@ -1933,7 +1938,7 @@ def d6_switchboard():
     usage_callbacks = []
     total_pilots_monthly_usd = 0.0
     for idx_u, t in enumerate(real_tenants):
-        if str(t.get("tier", "Pilot")).lower() != "pilot":
+        if t.get("is_founding_partner") or str(t.get("tier", "Pilot")).strip().lower() != "pilot":
             continue
         if t.get("conversion_called"):
             continue
