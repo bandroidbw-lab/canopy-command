@@ -2858,6 +2858,34 @@ def d6_global_reports():
                                 pass
             status_banner = "Cleared all persisted ZIP clusters and report overrides."
 
+        elif action == "reset_pre_release_totals":
+            zero_fields = (
+                "leads_run", "ad_hocs", "appts_set", "callbacks", "missed_texts",
+                "revenue", "monies_received", "total_sold", "appointments_set",
+                "sms_resets", "sms_first_appointment_set", "sms_sorry_we_missed_you",
+                "sms_copies_sent", "leads", "adhocs", "total_projected",
+            )
+            if isinstance(TENANTS, dict):
+                for tk, tv in TENANTS.items():
+                    if isinstance(tv, dict):
+                        for zf in zero_fields:
+                            if zf in tv:
+                                tv[zf] = 0.0 if isinstance(tv[zf], float) else 0
+                        for hist in (tv.get("usage_history") or []):
+                            if isinstance(hist, dict):
+                                for zf in zero_fields:
+                                    if zf in hist:
+                                        hist[zf] = 0.0 if isinstance(hist[zf], float) else 0
+                        if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
+                            try:
+                                save_tenant_to_supabase(tk, tv)
+                            except Exception:
+                                pass
+            r_state["category_overrides"] = {}
+            r_state["deleted_keys"] = []
+            _save_report_state(r_state)
+            status_banner = "Reset all pre-release totals to 0 while preserving tenant accounts and persisted ZIP clusters."
+
         elif action == "clear_category_overrides":
             r_state.setdefault("category_overrides", {})[cat_id] = {"added": [], "deleted": []}
             _save_report_state(r_state)
