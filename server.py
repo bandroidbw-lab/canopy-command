@@ -2610,9 +2610,63 @@ def d6_global_reports():
     cat_id = active_cat["id"]
     cat_slice = active_cat.get("slice") or cat_id
 
-    search_q = (request.args.get("q") or request.form.get("q") or "").strip()
+    raw_q = (request.args.get("q") or request.form.get("q") or "").strip()
     selected_month = (request.args.get("month") or request.form.get("month") or "").strip()
-    requested_tid = (request.args.get("tenant") or "").strip().lower()
+    requested_tid = (request.args.get("tenant") or request.form.get("tenant") or "").strip().lower()
+
+    if requested_tid in ("clear", "all", "none"):
+        session.pop("active_d6_tenant", None)
+        requested_tid = ""
+    elif requested_tid:
+        session["active_d6_tenant"] = requested_tid
+
+    active_sess_tid = (requested_tid or session.get("active_d6_tenant") or "").strip().lower()
+
+    def _match_tenant(term):
+        t_low = (term or "").strip().lower()
+        if not t_low or not isinstance(TENANTS, dict):
+            return None, None
+        for k, tv in TENANTS.items():
+            if not isinstance(tv, dict) or tv.get("is_mock") or tv.get("mock"):
+                continue
+            cands = [
+                str(k).lower(),
+                str(tv.get("username") or "").lower(),
+                str(tv.get("tenant_id") or "").lower(),
+                str(tv.get("short_name") or "").lower(),
+                str(tv.get("company_legal_name") or "").lower(),
+            ]
+            if t_low in cands or any(t_low in c for c in cands if c and len(t_low) >= 3):
+                return str(k), tv
+        return None, None
+
+    matched_key, matched_t = _match_tenant(raw_q)
+    if matched_key and matched_t:
+        session["active_d6_tenant"] = matched_key
+        active_sess_tid = matched_key
+        tzips = [str(z).strip() for z in (matched_t.get("zips") or matched_t.get("assigned_zips") or []) if str(z).strip()]
+        if tzips and cat_slice in ("sold_zip_inventory", "hazard_trees", "trees_of_concern"):
+            search_q = ", ".join(tzips)
+        else:
+            search_q = raw_q
+    else:
+        search_q = raw_q
+        if not search_q and active_sess_tid:
+            _, sess_t = _match_tenant(active_sess_tid)
+            if sess_t:
+                tzips = [str(z).strip() for z in (sess_t.get("zips") or sess_t.get("assigned_zips") or []) if str(z).strip()]
+                if tzips and cat_slice in ("sold_zip_inventory", "hazard_trees", "trees_of_concern"):
+                    search_q = ", ".join(tzips)
+
+    tenant_choices = []
+    if isinstance(TENANTS, dict):
+        for k, tv in TENANTS.items():
+            if isinstance(tv, dict) and not tv.get("is_mock") and not tv.get("mock"):
+                tenant_choices.append({
+                    "key": str(k),
+                    "label": tv.get("short_name") or tv.get("company_legal_name") or str(k),
+                    "zips": [str(z).strip() for z in (tv.get("zips") or tv.get("assigned_zips") or []) if str(z).strip()],
+                })
 
     validation_error = None
     ai_confirm_prompt = None
@@ -3159,6 +3213,8 @@ def d6_global_reports():
         monthly_reports=monthly_reports,
         active_month_report=active_month_report,
         selected_month=selected_month,
+        tenant_choices=tenant_choices,
+        active_d6_tenant=active_sess_tid,
         sku_results=sku_results,
         zip_inventory_rows=zip_inventory_rows,
         zip_inventory_totals=zip_inventory_totals,

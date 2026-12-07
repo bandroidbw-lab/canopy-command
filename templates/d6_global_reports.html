@@ -7,7 +7,16 @@
 
   <div style="display:flex;flex-direction:column;gap:12px;">
     <div style="background:#131c2e;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
-      <form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
+            {% set _tchoices = tenant_choices if tenant_choices is defined else [] %}
+      {% set _act_tid = active_d6_tenant if active_d6_tenant is defined else '' %}
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;font-size:0.8rem;">
+        <strong style="color:#38bdf8;">Active Tenant:</strong>
+        <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant='clear') }}" style="padding:3px 9px;border-radius:5px;border:1px solid #475569;background:{{ '#1d4ed8' if not _act_tid else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">All Tenants</a>
+        {% for tc in _tchoices %}
+          <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant=tc.key, q=(tc.zips | join(', ') if cat_slice in ('sold_zip_inventory', 'hazard_trees', 'trees_of_concern') else '')) }}" style="padding:3px 9px;border-radius:5px;border:1px solid #38bdf8;background:{{ '#0f766e' if _act_tid == tc.key else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">{{ tc.label }}{% if tc.zips %} ({{ tc.zips | join(', ') }}){% endif %}</a>
+        {% endfor %}
+      </div>
+<form method="get" action="{{ url_for('d6_global_reports') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0;">
         {% if selected_month %}<input type="hidden" name="month" value="{{ selected_month }}" />{% endif %}
         <select name="cat" onchange="this.form.submit()" aria-label="Report Category"
                 style="background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:6px;padding:7px 10px;font-size:0.88rem;font-weight:700;min-width:255px;">
