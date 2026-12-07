@@ -2595,7 +2595,44 @@ def d6_global_reports():
                 base["imported_leads"] = loaded["imported_leads"]
         return base
 
-    def _save_report_state(st):
+    def _is_lead_valid_for_sale(lead_item, max_age_days=45):
+    if not isinstance(lead_item, dict):
+        return False
+    status_val = str(lead_item.get("status") or "available").strip().lower()
+    if status_val in ("sold", "archived", "invalid", "expired", "deleted"):
+        return False
+    if lead_item.get("invalid") is True or lead_item.get("expired") is True:
+        return False
+    ts_raw = lead_item.get("routed_at") or lead_item.get("harvested_at") or lead_item.get("created_at")
+    if ts_raw:
+        try:
+            dt_obj = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+            now_dt = datetime.now(dt_obj.tzinfo) if dt_obj.tzinfo else datetime.now()
+            age_days = (now_dt - dt_obj).total_seconds() / 86400.0
+            if age_days > max_age_days:
+                return False
+        except Exception:
+            pass
+    return True
+
+def _attach_harvest_d3_routing(lead_item, default_d3="D3-NC-WEST-01"):
+    if not isinstance(lead_item, dict):
+        return lead_item
+    if not lead_item.get("d3_route"):
+        z = str(lead_item.get("zip") or "28150").strip()
+        corr = str(lead_item.get("corridor") or f"Corridor {z}").strip()
+        lead_item["d3_route"] = {
+            "d3_id": lead_item.get("assigned_d3") or default_d3,
+            "zip": z,
+            "corridor": corr,
+            "partner": "Johnny Bailey",
+            "harvest_bound": True,
+            "routed_at": lead_item.get("routed_at") or datetime.now().isoformat(),
+        }
+    return lead_item
+
+
+def _save_report_state(st):
         try:
             with open(state_path, "w", encoding="utf-8") as fh:
                 json.dump(st, fh, indent=2)
