@@ -2557,6 +2557,7 @@ def d6_global_reports():
                 "Parcel Data Freshness: Record verified within active validity window",
             ],
             "category_overrides": {},
+            "persisted_zip_clusters": {},
         }
         loaded = None
         endpoint, headers = _supabase_tenant_headers() if "_supabase_tenant_headers" in globals() else (None, None)
@@ -2587,6 +2588,8 @@ def d6_global_reports():
                 base["validation_filters"] = loaded["validation_filters"]
             if isinstance(loaded.get("category_overrides"), dict):
                 base["category_overrides"] = loaded["category_overrides"]
+            if isinstance(loaded.get("persisted_zip_clusters"), dict):
+                base["persisted_zip_clusters"] = loaded["persisted_zip_clusters"]
         return base
 
     def _save_report_state(st):
@@ -2650,23 +2653,61 @@ def d6_global_reports():
                 return str(k), tv
         return None, None
 
+    persisted_clusters = r_state.setdefault("persisted_zip_clusters", {})
+    if not active_sess_tid and requested_tid == "" and "tenant" not in request.args:
+        if isinstance(TENANTS, dict) and "baileys" in TENANTS:
+            active_sess_tid = "baileys"
+            session["active_d6_tenant"] = "baileys"
+
+    def _persist_tenant_zips_to_db(t_key, zip_list):
+        clean_z = []
+        for z in zip_list:
+            zs = str(z).strip()
+            if zs and zs not in ("81101", "81123") and zs not in clean_z:
+                clean_z.append(zs)
+        if not clean_z:
+            return
+        persisted_clusters[t_key] = clean_z
+        _save_report_state(r_state)
+        if isinstance(TENANTS, dict) and t_key in TENANTS and isinstance(TENANTS[t_key], dict):
+            TENANTS[t_key]["zips"] = list(clean_z)
+            TENANTS[t_key]["assigned_zips"] = list(clean_z)
+            TENANTS[t_key]["reserved_zips"] = list(clean_z)
+            TENANTS[t_key]["zips_cleared"] = False
+            if "save_tenant_to_supabase" in globals() and callable(save_tenant_to_supabase):
+                try:
+                    save_tenant_to_supabase(t_key, TENANTS[t_key])
+                except Exception:
+                    pass
+
     matched_key, matched_t = _match_tenant(raw_q)
     if matched_key and matched_t:
         session["active_d6_tenant"] = matched_key
         active_sess_tid = matched_key
-        tzips = [str(z).strip() for z in (matched_t.get("zips") or matched_t.get("assigned_zips") or []) if str(z).strip()]
+        tzips = [str(z).strip() for z in (matched_t.get("zips") or matched_t.get("assigned_zips") or persisted_clusters.get(matched_key) or []) if str(z).strip()]
+        if not tzips and matched_key == "baileys":
+            tzips = ["28150", "28151", "28152"]
+        if tzips:
+            _persist_tenant_zips_to_db(matched_key, tzips)
         if tzips and cat_slice in ("sold_zip_inventory", "hazard_trees", "trees_of_concern"):
             search_q = ", ".join(tzips)
         else:
             search_q = raw_q
     else:
         search_q = raw_q
-        if not search_q and active_sess_tid:
-            _, sess_t = _match_tenant(active_sess_tid)
-            if sess_t:
-                tzips = [str(z).strip() for z in (sess_t.get("zips") or sess_t.get("assigned_zips") or []) if str(z).strip()]
-                if tzips and cat_slice in ("sold_zip_inventory", "hazard_trees", "trees_of_concern"):
-                    search_q = ", ".join(tzips)
+        explicit_zips = [p.strip() for p in search_q.split(",") if p.strip().isdigit() and len(p.strip()) == 5]
+        if explicit_zips and cat_slice in ("sold_zip_inventory", "hazard_trees", "trees_of_concern"):
+            target_tkey = active_sess_tid or "baileys"
+            _persist_tenant_zips_to_db(target_tkey, explicit_zips)
+        elif not search_q and cat_slice in ("sold_zip_inventory", "hazard_trees", "trees_of_concern"):
+            target_tkey = active_sess_tid or "baileys"
+            saved_z = list(persisted_clusters.get(target_tkey) or [])
+            if not saved_z and isinstance(TENANTS, dict) and target_tkey in TENANTS:
+                saved_z = [str(z).strip() for z in (TENANTS[target_tkey].get("zips") or TENANTS[target_tkey].get("assigned_zips") or []) if str(z).strip()]
+            if not saved_z and target_tkey == "baileys":
+                saved_z = ["28150", "28151", "28152"]
+            if saved_z:
+                search_q = ", ".join(saved_z)
 
     tenant_choices = []
     if isinstance(TENANTS, dict):
@@ -2793,11 +2834,14 @@ def d6_global_reports():
                         pass
                 if (session.get("active_d6_tenant") or "").lower() == rem_key:
                     session.pop("active_d6_tenant", None)
+                r_state.setdefault("persisted_zip_clusters", {}).pop(rem_key, None)
+                _save_report_state(r_state)
                 status_banner = f"Removed ZIP cluster for {TENANTS[rem_key].get('short_name') or rem_key}."
 
         elif action == "clear_all_zip_memory":
             r_state["category_overrides"] = {}
             r_state["deleted_keys"] = []
+            r_state["persisted_zip_clusters"] = {}
             _save_report_state(r_state)
             session.pop("active_d6_tenant", None)
             if isinstance(TENANTS, dict):
@@ -3069,6 +3113,13 @@ def d6_global_reports():
                         if _row.get("hazard") and not _row.get("hazard_flags"):
                             _row["hazard_flags"] = [str(_row["hazard"]).strip()]
                         lead_pool.append(_row)
+
+    _req_zips = {p.strip() for p in search_q.split(",") if p.strip().isdigit() and len(p.strip()) == 5}
+    lead_pool = [
+        r for r in lead_pool
+        if str(r.get("zip") or r.get("postal_code") or "").strip() not in ("81101", "81123")
+        or str(r.get("zip") or r.get("postal_code") or "").strip() in _req_zips
+    ]
 
     # Exclude any mock-flagged lead rows; never inject fake seed leads
     lead_pool = [r for r in lead_pool if not r.get("is_mock") and not r.get("mock")]
