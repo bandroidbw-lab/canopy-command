@@ -1159,6 +1159,10 @@ def d2_buy_leads():
                 })
                 flash_msg = f"Added Inspector #{next_idx} Route."
 
+    voip_status = (
+        get_voip_status() if "get_voip_status" in globals()
+        else (t.get("voip_status") or {"connected": False, "label": "Standby"})
+    )
     total_drops = sum(int(r.get("drops") or 0) for r in c_routes)
     total_drive_min = sum(int(r.get("drive_min") or 0) for r in c_routes) + sum(int(r.get("drive_min") or 0) for r in i_routes)
     is_locked = (is_member and not t.get("as_is_agreed"))
