@@ -20,10 +20,25 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      flex-wrap: wrap;
       padding: 10px clamp(12px, 3vw, 24px);
       background: #1e293b;
       border-bottom: 1px solid #334155;
+      position: relative;
+      z-index: 20;
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .ham-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      font-size: 1.15rem;
+      cursor: pointer;
     }
     .brand { font-weight: 800; font-size: 1rem; color: #f8fafc; text-decoration: none; }
     .nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -47,11 +62,21 @@
       text-decoration: none;
       font-size: 0.82rem;
       font-weight: 700;
+      white-space: nowrap;
     }
+    .drawer {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 16px 14px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+    }
+    .drawer.open { display: flex; }
     .wrap {
       max-width: 1060px;
       margin: 0 auto;
-      padding: 16px clamp(12px, 3vw, 24px) 32px;
+      padding: 14px clamp(12px, 3vw, 24px) 32px;
       display: grid;
       gap: 14px;
     }
@@ -59,10 +84,20 @@
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 12px;
-      padding: 16px;
+      padding: 14px;
     }
-    .card h1, .card h2 { margin: 0 0 8px; font-size: 1.08rem; }
-    .muted { color: #94a3b8; font-size: 0.85rem; }
+    .card h1, .card h2 { margin: 0 0 8px; font-size: 1.06rem; }
+    .muted { color: #94a3b8; font-size: 0.84rem; }
+    .partner-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #1e3a8a;
+      border: 1px solid #3b82f6;
+      color: #dbeafe;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
     .flash {
       padding: 10px 14px;
       border-radius: 8px;
@@ -92,9 +127,10 @@
       border-radius: 9px;
       padding: 10px 12px;
     }
-    .stat-label { font-size: 0.74rem; color: #94a3b8; text-transform: uppercase; }
-    .stat-val { font-size: 1.2rem; font-weight: 800; margin-top: 2px; color: #f8fafc; }
+    .stat-label { font-size: 0.72rem; color: #94a3b8; text-transform: uppercase; }
+    .stat-val { font-size: 1.15rem; font-weight: 800; margin-top: 2px; color: #f8fafc; }
     .form-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    label.inline-lbl { font-size: 0.8rem; color: #cbd5e1; font-weight: 600; }
     input[type="number"], input[type="text"] {
       padding: 8px 10px;
       border-radius: 8px;
@@ -126,7 +162,8 @@
       border-radius: 9px;
       padding: 10px 12px;
     }
-    @media (max-width: 640px) {
+    @media (max-width: 720px) {
+      .nav-links { display: none; }
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .form-row > *, .route-item > * { width: 100%; }
       input[type="number"], input[type="text"], button { width: 100%; }
@@ -134,8 +171,12 @@
   </style>
 </head>
 <body>
+  {% set tier_display = "Founding Pre-Release Partner" if is_founding_partner or (tenant.get("tier")|string)|lower in ("pre-release partner", "founding partner", "founding pre-release partner") else (tenant.get("tier") or "Partner") %}
   <header class="topbar">
-    <a class="brand" href="/d2/home">Canopy Command</a>
+    <div class="brand-group">
+      <button type="button" id="d2-ham-btn" class="ham-btn" aria-label="Toggle navigation menu" onclick="document.getElementById('d2-mobile-drawer').classList.toggle('open')">&#9776;</button>
+      <a class="brand" href="/d2/home">Canopy Command</a>
+    </div>
     <nav class="nav-links">
       <a class="nav-link" href="/d2/home">Home</a>
       <a class="nav-link active" href="/d2/buy-leads">Buy Leads</a>
@@ -145,6 +186,14 @@
     </nav>
     <a class="logout-btn" href="/logout">Log Out</a>
   </header>
+
+  <nav id="d2-mobile-drawer" class="drawer">
+    <a class="nav-link" href="/d2/home">Home</a>
+    <a class="nav-link active" href="/d2/buy-leads">Buy Leads</a>
+    <a class="nav-link" href="/d2/stormwatcher">Stormwatcher</a>
+    <a class="nav-link" href="/d2/reports">Reports</a>
+    <a class="nav-link" href="/d2/account">Account</a>
+  </nav>
 
   <main class="wrap">
     {% if flash_msg %}
@@ -164,8 +213,8 @@
     <section class="card">
       <h1>Buy &amp; Stage Leads — ZIP {{ route.zip }}</h1>
       <div class="muted">
-        Tenant: <strong>{{ tenant.get("name") or tenant.get("short_name") or "Partner" }}</strong>
-        · Tier: <strong>{{ tenant.get("tier") or "Partner" }}</strong>
+        Tenant: <strong>{{ tenant.get("short_name") or tenant.get("name") or "Partner" }}</strong>
+        · <span class="partner-pill">{{ tier_display }}</span>
       </div>
       <div class="stats">
         <div class="stat"><div class="stat-label">Active Pool</div><div class="stat-val">{{ route.pool_qty or 0 }}</div></div>
@@ -176,7 +225,7 @@
 
       <form method="post" class="form-row">
         <input type="hidden" name="action" value="buy_pool" />
-        <label for="leads_to_buy" class="muted">Leads to stage:</label>
+        <label for="leads_to_buy" class="inline-lbl">Leads to stage:</label>
         <input id="leads_to_buy" type="number" name="leads_to_buy" min="0" max="250" value="{{ route.pool_qty or 10 }}" style="max-width:120px;" />
         <button type="submit">Stage / Buy Leads</button>
       </form>
@@ -194,18 +243,17 @@
               <span class="muted">· ZIP {{ cr.zip }} · Drops: {{ cr.drops }} · {{ cr.miles }} mi ({{ cr.drive_min }} min)</span>
             </div>
             <div class="form-row" style="margin-top:0;">
-              <input type="text" name="c_pin_{{ cr.idx }}" value="{{ cr.pin }}" placeholder="PIN" style="max-width:95px;" />
+              <label for="c_pin_{{ cr.idx }}" class="inline-lbl">Canvasser PIN:</label>
+              <input id="c_pin_{{ cr.idx }}" type="text" name="c_pin_{{ cr.idx }}" value="{{ cr.pin or '1811' }}" placeholder="PIN" style="max-width:95px;" />
               <button type="submit" class="secondary">Route Pool</button>
             </div>
           </form>
         {% endfor %}
       </div>
-      {% if is_member %}
-        <form method="post" class="form-row">
-          <input type="hidden" name="action" value="add_canvasser_route" />
-          <button type="submit" class="secondary">+ Add Canvasser Route</button>
-        </form>
-      {% endif %}
+      <form method="post" class="form-row">
+        <input type="hidden" name="action" value="add_canvasser_route" />
+        <button type="submit" class="secondary">+ Add Canvasser Route</button>
+      </form>
     </section>
 
     <section class="card">
@@ -220,18 +268,17 @@
               <span class="muted">· ZIP {{ ir.zip }} · Appts: {{ ir.appointments }} · {{ ir.miles }} mi ({{ ir.drive_min }} min)</span>
             </div>
             <div class="form-row" style="margin-top:0;">
-              <input type="text" name="i_pin_{{ ir.idx }}" value="{{ ir.pin }}" placeholder="PIN" style="max-width:95px;" />
+              <label for="i_pin_{{ ir.idx }}" class="inline-lbl">Inspector PIN:</label>
+              <input id="i_pin_{{ ir.idx }}" type="text" name="i_pin_{{ ir.idx }}" value="{{ ir.pin or '6809' }}" placeholder="PIN" style="max-width:95px;" />
               <button type="submit" class="secondary">Route Appts</button>
             </div>
           </form>
         {% endfor %}
       </div>
-      {% if is_member %}
-        <form method="post" class="form-row">
-          <input type="hidden" name="action" value="add_inspector_route" />
-          <button type="submit" class="secondary">+ Add Inspector Route</button>
-        </form>
-      {% endif %}
+      <form method="post" class="form-row">
+        <input type="hidden" name="action" value="add_inspector_route" />
+        <button type="submit" class="secondary">+ Add Inspector Route</button>
+      </form>
     </section>
   </main>
 </body>

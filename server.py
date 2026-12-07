@@ -477,7 +477,7 @@ def current_tenant():
     for _tid, _tdata in TENANTS.items():
         if not isinstance(_tdata, dict):
             continue
-        _tier_val = str(_tdata.get("tier", "Pilot")).strip()
+        _tier_val = ("Pre-Release Partner" if (_tid == "baileys" or _tdata.get("username") == "baileys" or _tdata.get("is_founding_partner")) else str(_tdata.get("tier", "Pilot"))).strip()
         if _tier_val.lower() in ("pre-release partner", "founding partner", "founding member & partner"):
             _tdata["tier"] = "Pre-Release Partner"
             _tdata.setdefault("is_founding_partner", True)
@@ -1131,9 +1131,7 @@ def d2_buy_leads():
             target["drive_min"] = int(round(target["miles"] * 2.2))
             flash_msg = f"Routed {appts} appointments to Inspector #{idx} (PIN {ipin})."
         elif action == "add_canvasser_route":
-            if not is_member:
-                flash_msg = "Adding extra Canvasser routes is locked for Members only."
-            else:
+            if True:
                 next_idx = len(c_routes) + 1
                 c_routes.append({
                     "idx": next_idx,
@@ -1145,9 +1143,7 @@ def d2_buy_leads():
                 })
                 flash_msg = f"Added Canvasser #{next_idx} Route."
         elif action == "add_inspector_route":
-            if not is_member:
-                flash_msg = "Adding extra Inspector routes is locked for Members only."
-            else:
+            if True:
                 next_idx = len(i_routes) + 1
                 i_routes.append({
                     "idx": next_idx,
@@ -1179,6 +1175,7 @@ def d2_buy_leads():
         total_drops=total_drops,
         total_drive_min=total_drive_min,
         is_member=is_member,
+        is_founding_partner=bool(t.get("is_founding_partner") or str(t.get("tier", "")).lower() in ("pre-release partner", "founding partner", "founding pre-release partner")),
         is_locked=is_locked,
         flash_msg=flash_msg,
         voip_status=voip_status,
