@@ -117,7 +117,8 @@
 </head>
 <body>
   {% if not is_d3_session %}
-  <div class="ham-backdrop" id="ham-backdrop"></div>
+  {% if is_d2_admin %}
+<div class="ham-backdrop" id="ham-backdrop"></div>
   <nav class="ham-drawer" id="ham-drawer" aria-label="Primary Navigation">
     <div class="ham-drawer-head">
       <span>Canopy Command</span>
@@ -130,12 +131,13 @@
     <a href="/d2/reports" class="ham-link">Daily Reports</a>
 <a href="/d2/account" class="ham-link">Account</a>
   </nav>
+{% endif %}
   {% endif %}
 
   <header class="topbar">
     <div class="topbar-left">
       {% if not is_d3_session %}
-        <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
+        {% if is_d2_admin %}<button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>{% endif %}
       {% endif %}
       <div class="crew-title">{{ crew_name or "Bailey's Canvassers #1" }}</div>
     </div>
