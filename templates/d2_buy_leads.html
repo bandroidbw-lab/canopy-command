@@ -135,18 +135,35 @@
     }
     .stats {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 10px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
       margin-top: 10px;
+    }
+    .stats.stats-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .stat {
       background: #0f172a;
       border: 1px solid #334155;
       border-radius: 9px;
-      padding: 10px 12px;
+      padding: 8px 10px;
+      min-width: 0;
     }
-    .stat-label { font-size: 0.72rem; color: #94a3b8; text-transform: uppercase; }
-    .stat-val { font-size: 1.15rem; font-weight: 800; margin-top: 2px; color: #f8fafc; }
+    .stat-label {
+      font-size: 0.66rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stat-val {
+      font-size: 1.08rem;
+      font-weight: 800;
+      margin-top: 2px;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
     .form-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
     label.inline-lbl { font-size: 0.8rem; color: #cbd5e1; font-weight: 600; }
     input[type="number"], input[type="text"] {
@@ -234,8 +251,8 @@
       <h1>Buy &amp; Stage Leads</h1>
       <div class="muted">24-hour rotating access PINs · Single-use per route dispatch</div>
       <div class="stats">
-        <div class="stat"><div class="stat-label">Available Hazard Leads</div><div class="stat-val">{{ available_pool_qty or 0 }}</div></div>
-        <div class="stat"><div class="stat-label">Available Trees of Concern</div><div class="stat-val">{{ available_concern_qty or 0 }}</div></div>
+        <div class="stat"><div class="stat-label">Hazard Leads</div><div class="stat-val">{{ available_pool_qty or 0 }}</div></div>
+        <div class="stat"><div class="stat-label">Trees of Concern</div><div class="stat-val">{{ available_concern_qty or 0 }}</div></div>
         <div class="stat"><div class="stat-label">Active Pool</div><div class="stat-val">{{ route.pool_qty or 0 }}</div></div>
         <div class="stat"><div class="stat-label">Canvasser Drops</div><div class="stat-val">{{ total_drops or 0 }}</div></div>
         <div class="stat">
@@ -262,7 +279,7 @@
         {% endif %}
       </div>
       {% if anchor_box is defined and anchor_box.anchor_address %}
-        <div class="stats">
+        <div class="stats stats-4">
           <div class="stat"><div class="stat-label">Anchor Hazard Trees</div><div class="stat-val">{{ anchor_box.hazard_count or 0 }}</div></div>
           <div class="stat"><div class="stat-label">Anchor Trees of Concern</div><div class="stat-val">{{ anchor_box.concern_count or 0 }}</div></div>
           <div class="stat"><div class="stat-label">Already Paid (D3)</div><div class="stat-val">{{ anchor_box.dup_paid_count or 0 }}</div></div>

@@ -1217,6 +1217,8 @@ def _d2_inventory_counts_for_zips(zips):
         )
 
     def _has_concern(rec):
+        if _has_hazard(rec) and not rec.get("concern_only"):
+            return False
         cf = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
         return bool(
             cf
