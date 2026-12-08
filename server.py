@@ -2407,6 +2407,64 @@ def d6_broadcaster():
 def d6_tenants():
     return redirect(url_for("d6_switchboard"))
 
+def _hydrate_zip_clusters_from_report_state(target_zips=None):
+    clusters = globals().get("ZIP_CLUSTERS")
+    if not isinstance(clusters, dict):
+        return clusters
+    state_path = os.path.join("data", "report_state.json")
+    if not os.path.exists(state_path):
+        return clusters
+    try:
+        st = json.loads(open(state_path, encoding="utf-8").read())
+    except Exception:
+        return clusters
+    if not isinstance(st, dict):
+        return clusters
+
+    p_clusters = st.get("persisted_zip_clusters") if isinstance(st.get("persisted_zip_clusters"), dict) else {}
+    for z, p_rec in p_clusters.items():
+        zs = str(z).strip()
+        if not zs or not isinstance(p_rec, dict):
+            continue
+        cur = clusters.setdefault(zs, {"zip": zs, "city": p_rec.get("city") or "", "leads": []})
+        if not cur.get("city") and p_rec.get("city"):
+            cur["city"] = p_rec.get("city")
+        if not cur.get("leads") and isinstance(p_rec.get("leads"), list) and p_rec["leads"]:
+            cur["leads"] = list(p_rec["leads"])
+        if cur.get("scanned_parcels") is None and p_rec.get("scanned_parcels") is not None:
+            cur["scanned_parcels"] = p_rec.get("scanned_parcels")
+
+    imp_leads = st.get("imported_leads") if isinstance(st.get("imported_leads"), list) else []
+    wanted = {str(z).strip() for z in (target_zips or []) if str(z).strip()}
+    by_zip = {}
+    for item in imp_leads:
+        if not isinstance(item, dict):
+            continue
+        zs = str(item.get("zip") or "").strip()
+        if not zs or (wanted and zs not in wanted):
+            continue
+        by_zip.setdefault(zs, []).append(item)
+
+    for zs, items in by_zip.items():
+        cur = clusters.setdefault(zs, {"zip": zs, "city": "", "leads": []})
+        existing = list(cur.get("leads") or [])
+        seen_ids = {
+            str(x.get("id") or x.get("sku") or x.get("address") or "")
+            for x in existing
+            if isinstance(x, dict)
+        }
+        for lead in items:
+            key = str(lead.get("id") or lead.get("sku") or lead.get("address") or "")
+            if not key or key not in seen_ids:
+                existing.append(lead)
+                if key:
+                    seen_ids.add(key)
+        cur["leads"] = existing
+        if not cur.get("scanned_parcels") or int(cur.get("scanned_parcels") or 0) < len(existing):
+            cur["scanned_parcels"] = len(existing)
+    return clusters
+
+
 def evaluate_zip_territory_inventory(zips_input, quota_per_tenant=40, active_tenants_count=0):
     raw_zips = [z.strip() for z in str(zips_input or "").replace(";", ",").split(",") if z.strip()]
     seen = []
@@ -2415,6 +2473,7 @@ def evaluate_zip_territory_inventory(zips_input, quota_per_tenant=40, active_ten
             seen.append(z)
 
     quota = max(1, int(quota_per_tenant or 40))
+    _hydrate_zip_clusters_from_report_state(seen)
     clusters = globals().get("ZIP_CLUSTERS") if isinstance(globals().get("ZIP_CLUSTERS"), dict) else {}
     gates = (globals().get("HAZARD_REGISTRY") or {}).get("gates") or globals().get("DEFAULT_VALIDITY_GATES") or {"cooldown_days": 180, "ghost_holdout_days": 365, "require_address": True, "require_structure": True, "require_canopy_reach": True}
     flags = (globals().get("HAZARD_REGISTRY") or {}).get("flags") or globals().get("DEFAULT_HAZARD_FLAGS") or []
