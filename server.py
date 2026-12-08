@@ -1054,8 +1054,9 @@ def d2_home():
     in_radius = [s for s in storms if isinstance(s, dict) and float(s.get("distance_mi", 0) or 0) <= float(radius_mi)]
     top_storm = max(in_radius, key=lambda s: float(s.get("rating", 0) or 0)) if in_radius else None
 
-    route = td.setdefault("active_route", {}) if isinstance(td, dict) else {}
-    stops = list(route.get("stops") or td.get("stops") or [])
+    raw_route = td.get("active_route") if isinstance(td, dict) else {}
+    route = raw_route if isinstance(raw_route, dict) else {}
+    stops = list(route.get("stops") or (td.get("stops") if isinstance(td, dict) and isinstance(td.get("stops"), (list, tuple)) else None) or [])
     done_stops = sum(1 for s in stops if isinstance(s, dict) and s.get("completed"))
     appts = list(td.get("appointments") or [])
     sold_today = int(td.get("sold_today") or 0)
