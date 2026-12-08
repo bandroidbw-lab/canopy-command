@@ -3456,6 +3456,20 @@ def d6_global_reports():
                 _pr_row["tree_of_concerns_flags"] = [str(_pr_row["concern_flag"]).strip()]
             lead_pool.append(_pr_row)
 
+    for _idx_imp, _imp_item in enumerate(r_state.get("imported_leads") or []):
+        if isinstance(_imp_item, dict):
+            _imp_row = dict(_imp_item)
+            _imp_row.setdefault("_src_key", f"imp_{_idx_imp}")
+            _imp_row.setdefault("_source_bucket", "IMPORTED_REPORT_LEADS")
+            if "_attach_harvest_d3_routing" in locals() or "_attach_harvest_d3_routing" in globals():
+                _fn_route = locals().get("_attach_harvest_d3_routing") or globals().get("_attach_harvest_d3_routing")
+                _fn_route(_imp_row)
+            if _imp_row.get("hazard") and not _imp_row.get("hazard_flags"):
+                _imp_row["hazard_flags"] = [str(_imp_row["hazard"]).strip()]
+            if _imp_row.get("concern_flag") and not _imp_row.get("tree_of_concerns_flags"):
+                _imp_row["tree_of_concerns_flags"] = [str(_imp_row["concern_flag"]).strip()]
+            lead_pool.append(_imp_row)
+
     _req_zips = {p.strip() for p in search_q.split(",") if p.strip().isdigit() and len(p.strip()) == 5}
     lead_pool = [
         r for r in lead_pool
