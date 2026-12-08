@@ -4,6 +4,7 @@ import math
 from datetime import datetime, timedelta
 from urllib.parse import quote
 from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
+import secrets
 import os
 import json
 
@@ -1156,8 +1157,20 @@ def _d2_available_leads_for_zips(zips):
     seen = set()
     rows = []
 
+    def _is_hazard_tree_record(rec):
+        hf = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
+        return bool(
+            hf
+            or rec.get("hazard")
+            or rec.get("hazard_tree")
+            or rec.get("has_hazard_tree")
+            or str(rec.get("category") or rec.get("lead_type") or "").strip().lower() in ("hazard", "hazard_tree", "hazard tree")
+        )
+
     def _add_row(rec, fallback_zip=""):
         if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock"):
+            return
+        if not _is_hazard_tree_record(rec):
             return
         rz = str(rec.get("zip") or rec.get("postal_code") or fallback_zip or "").strip()
         if wanted and rz and rz not in wanted:
@@ -1192,6 +1205,15 @@ def _d2_available_leads_for_zips(zips):
         pass
 
     return rows
+
+
+def _format_hrs_mins(total_minutes):
+    try:
+        mins = max(0, int(round(float(total_minutes or 0))))
+    except Exception:
+        mins = 0
+    hrs, rem = divmod(mins, 60)
+    return f"{hrs}h {rem}m"
 
 
 @app.route("/d2/buy-leads", methods=["GET", "POST"])
@@ -1256,7 +1278,8 @@ def d2_buy_leads():
         elif action == "route_to_canvasser":
             idx = int(request.form.get("route_idx") or 1)
             target = next((r for r in c_routes if r["idx"] == idx), c_routes[0])
-            used_pin = (request.form.get(f"c_pin_{idx}") or _ensure_route_pin(target, "1811")).strip()
+            typed_pin = (request.form.get(f"c_pin_{idx}") or "").strip()
+            used_pin = typed_pin if typed_pin else _gen_4digit_pin(target.get("pin") or "1811")
             pool = int(route.get("pool_qty") or 0)
             target["zip"] = auto_zip
             target["drops"] = pool
@@ -1268,19 +1291,22 @@ def d2_buy_leads():
                 route["requested_count"] = pool
                 route["current_index"] = 0
                 route["started"] = False
-            next_pin = _ensure_route_pin(target, default_pin=used_pin, rotate_now=True)
-            flash_msg = f"Routed {pool} drops to Canvasser #{idx} (used PIN {used_pin}; new 24h PIN {next_pin})."
+            target["pin"] = used_pin
+            _ensure_route_pin(target, default_pin=used_pin, rotate_now=False)
+            flash_msg = f"Routed {pool} drops to Canvasser #{idx} with 24h PIN {used_pin}."
         elif action == "route_to_inspector":
             idx = int(request.form.get("route_idx") or 1)
             target = next((r for r in i_routes if r["idx"] == idx), i_routes[0])
-            used_pin = (request.form.get(f"i_pin_{idx}") or _ensure_route_pin(target, "6809")).strip()
+            typed_pin = (request.form.get(f"i_pin_{idx}") or "").strip()
+            used_pin = typed_pin if typed_pin else _gen_4digit_pin(target.get("pin") or "6809")
             appts = int(route.get("pool_qty") or 0)
             target["zip"] = auto_zip
             target["appointments"] = appts
             target["miles"] = round(appts * 1.9, 1)
             target["drive_min"] = int(round(target["miles"] * 2.2))
-            next_pin = _ensure_route_pin(target, default_pin=used_pin, rotate_now=True)
-            flash_msg = f"Routed {appts} appointments to Inspector #{idx} (used PIN {used_pin}; new 24h PIN {next_pin})."
+            target["pin"] = used_pin
+            _ensure_route_pin(target, default_pin=used_pin, rotate_now=False)
+            flash_msg = f"Routed {appts} appointments to Inspector #{idx} with 24h PIN {used_pin}."
         elif action == "add_canvasser_route":
             if True:
                 next_idx = len(c_routes) + 1
@@ -1312,11 +1338,17 @@ def d2_buy_leads():
     )
     total_drops = sum(int(r.get("drops") or 0) for r in c_routes)
     total_drive_min = sum(int(r.get("drive_min") or 0) for r in c_routes) + sum(int(r.get("drive_min") or 0) for r in i_routes)
+    total_drive_hm = _format_hrs_mins(total_drive_min)
+    for _cr in c_routes:
+        _cr["drive_hm"] = _format_hrs_mins(_cr.get("drive_min") or 0)
+    for _ir in i_routes:
+        _ir["drive_hm"] = _format_hrs_mins(_ir.get("drive_min") or 0)
     is_locked = (is_member and not t.get("as_is_agreed"))
 
     return render_template(
         "d2_buy_leads.html",
         available_pool_qty=available_pool_qty,
+        total_drive_hm=total_drive_hm,
         d2_zips=d2_zips,
         tenant=t,
         active_nav="buy_leads",

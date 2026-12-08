@@ -235,7 +235,10 @@
         <div class="stat"><div class="stat-label">Available Leads</div><div class="stat-val">{{ available_pool_qty or 0 }}</div></div>
         <div class="stat"><div class="stat-label">Active Pool</div><div class="stat-val">{{ route.pool_qty or 0 }}</div></div>
         <div class="stat"><div class="stat-label">Canvasser Drops</div><div class="stat-val">{{ total_drops or 0 }}</div></div>
-        <div class="stat"><div class="stat-label">Est. Drive Min</div><div class="stat-val">{{ total_drive_min or 0 }}</div></div>
+        <div class="stat">
+          <div class="stat-label">Est. Drive Time</div>
+          <div class="stat-val">{{ total_drive_hm if total_drive_hm is defined else (((total_drive_min or 0) // 60) ~ "h " ~ ((total_drive_min or 0) % 60) ~ "m") }}</div>
+        </div>
       </div>
 
       <form method="post" class="form-row">
