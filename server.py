@@ -1101,7 +1101,12 @@ def d2_home():
     except Exception:
         pass
 
-    anchor_matches = []
+    paid_asset_keys = set(td.get("paid_asset_keys") or [])
+    anchor_hazard_items = []
+    anchor_concern_items = []
+    anchor_dup_paid_count = 0
+    seen_anchor_keys = set()
+
     if anchor_address:
         for rec in pool:
             rz = str(rec.get("zip") or rec.get("postal_code") or "").strip()
@@ -1109,25 +1114,60 @@ def d2_home():
                 continue
             hf = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
             cf = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
-            has_hazard = bool(hf or rec.get("hazard") or rec.get("hazard_tree") or rec.get("has_hazard_tree"))
-            has_concern = bool(cf or rec.get("concern_flag") or rec.get("tree_of_concern") or rec.get("has_tree_of_concern"))
+            has_hazard = bool(hf or rec.get("hazard") or rec.get("hazard_tree") or rec.get("has_hazard_tree")) and not rec.get("concern_only")
+            has_concern = bool(cf or rec.get("concern_flag") or rec.get("tree_of_concern") or rec.get("has_tree_of_concern") or rec.get("concern_only"))
             if not (has_hazard or has_concern):
                 continue
             addr_txt = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
             addr_low = addr_txt.lower()
             if sig_tokens and not any(tok in addr_low for tok in sig_tokens):
                 continue
-            tags = []
+            rid = str(rec.get("id") or rec.get("lead_id") or "").strip()
+            norm_addr = " ".join(addr_low.split())
             if has_hazard:
-                tags.append("Hazard Tree")
+                h_key = f"hazard:{rid}:{rz}:{norm_addr}"
+                if h_key not in seen_anchor_keys:
+                    seen_anchor_keys.add(h_key)
+                    if h_key in paid_asset_keys:
+                        anchor_dup_paid_count += 1
+                    else:
+                        anchor_hazard_items.append({
+                            "asset_key": h_key,
+                            "id": rid,
+                            "zip": rz or (assigned_zips[0] if assigned_zips else ""),
+                            "address": addr_txt or "(Address pending)",
+                            "entity_type": "hazard",
+                            "price": 5.0,
+                        })
             if has_concern:
-                tags.append("Tree of Concern")
-            anchor_matches.append({
-                "address": addr_txt or "(Address pending)",
-                "zip": rz or (assigned_zips[0] if assigned_zips else ""),
-                "categories": tags,
-                "notes": str(rec.get("notes") or rec.get("hazard") or rec.get("concern_flag") or "").strip(),
-            })
+                c_key = f"concern:{rid}:{rz}:{norm_addr}"
+                if c_key not in seen_anchor_keys:
+                    seen_anchor_keys.add(c_key)
+                    if c_key in paid_asset_keys:
+                        anchor_dup_paid_count += 1
+                    else:
+                        anchor_concern_items.append({
+                            "asset_key": c_key,
+                            "id": rid,
+                            "zip": rz or (assigned_zips[0] if assigned_zips else ""),
+                            "address": addr_txt or "(Address pending)",
+                            "entity_type": "tree_of_concern",
+                            "price": 5.0,
+                        })
+
+    anchor_summary = {
+        "anchor_address": anchor_address,
+        "hazard_count": len(anchor_hazard_items),
+        "concern_count": len(anchor_concern_items),
+        "dup_paid_count": anchor_dup_paid_count,
+    }
+    if anchor_address:
+        td["anchored_batch"] = {
+            "anchor_address": anchor_address,
+            "hazard_items": anchor_hazard_items,
+            "concern_items": anchor_concern_items,
+            "dup_paid_count": anchor_dup_paid_count,
+        }
 
     raw_route = td.get("active_route") if isinstance(td, dict) else {}
     route = raw_route if isinstance(raw_route, dict) else {}
@@ -1147,7 +1187,8 @@ def d2_home():
         adjoining_zips=adjoining_zips,
         storm_watch_trigger=storm_watch_trigger,
         anchor_address=anchor_address,
-        anchor_matches=anchor_matches,
+        anchor_summary=anchor_summary,
+        anchor_matches=[],
         stops_total=len(stops),
         stops_done=done_stops,
         appts_total=len(appts),
@@ -1156,12 +1197,16 @@ def d2_home():
         active_nav="home",
         flash_msg=None,
     )
-def _d2_available_leads_for_zips(zips):
+def _d2_inventory_counts_for_zips(zips):
     wanted = {str(z).strip() for z in (zips or []) if str(z).strip()}
-    seen = set()
-    rows = []
+    seen_h = set()
+    seen_c = set()
+    hazard_rows = []
+    concern_rows = []
 
-    def _is_hazard_tree_record(rec):
+    def _has_hazard(rec):
+        if rec.get("concern_only"):
+            return False
         hf = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
         return bool(
             hf
@@ -1171,23 +1216,67 @@ def _d2_available_leads_for_zips(zips):
             or str(rec.get("category") or rec.get("lead_type") or "").strip().lower() in ("hazard", "hazard_tree", "hazard tree")
         )
 
-    def _add_row(rec, fallback_zip=""):
+    def _has_concern(rec):
+        cf = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
+        return bool(
+            cf
+            or rec.get("concern_only")
+            or rec.get("concern_flag")
+            or rec.get("tree_of_concern")
+            or rec.get("has_tree_of_concern")
+            or str(rec.get("category") or rec.get("lead_type") or "").strip().lower() in ("tree_of_concern", "concern", "tree of concern")
+        )
+
+    def _add_rec(rec, fallback_zip=""):
         if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock"):
-            return
-        if not _is_hazard_tree_record(rec):
             return
         rz = str(rec.get("zip") or rec.get("postal_code") or fallback_zip or "").strip()
         if wanted and rz and rz not in wanted:
             return
-        addr = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip().lower()
-        key = (rz, addr, str(rec.get("id") or rec.get("lead_id") or len(rows)))
-        if key in seen:
-            return
-        seen.add(key)
-        item = dict(rec)
-        if rz and not item.get("zip"):
-            item["zip"] = rz
-        rows.append(item)
+        addr = " ".join(str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip().lower().split())
+        rid = str(rec.get("id") or rec.get("lead_id") or "")
+        if _has_hazard(rec):
+            hk = ("h", rid or addr, rz)
+            if hk not in seen_h:
+                seen_h.add(hk)
+                item = dict(rec)
+                if rz and not item.get("zip"):
+                    item["zip"] = rz
+                hazard_rows.append(item)
+        if _has_concern(rec):
+            ck = ("c", rid or addr, rz)
+            if ck not in seen_c:
+                seen_c.add(ck)
+                item = dict(rec)
+                if rz and not item.get("zip"):
+                    item["zip"] = rz
+                concern_rows.append(item)
+
+    zc_map = globals().get("ZIP_CLUSTERS")
+    if isinstance(zc_map, dict):
+        for zk, zv in zc_map.items():
+            if isinstance(zv, dict):
+                zcode = str(zv.get("zip") or zk or "").strip()
+                for item in (zv.get("leads") or []):
+                    _add_rec(item, zcode)
+
+    try:
+        import json as _json, os as _os
+        st_path = _os.path.join("data", "report_state.json")
+        if _os.path.exists(st_path):
+            st_data = _json.loads(open(st_path, encoding="utf-8").read())
+            for k_list in ("imported_leads", "prerelease_leads"):
+                for item in (st_data.get(k_list) or []):
+                    _add_rec(item)
+    except Exception:
+        pass
+
+    return hazard_rows, concern_rows
+
+
+def _d2_available_leads_for_zips(zips):
+    hazard_rows, _ = _d2_inventory_counts_for_zips(zips)
+    return hazard_rows
 
     zc_map = globals().get("ZIP_CLUSTERS")
     if isinstance(zc_map, dict):
@@ -1233,8 +1322,15 @@ def d2_buy_leads():
         d2_zips = [z.strip() for z in d2_zips.split(",") if z.strip()]
     d2_zips = [str(z).strip() for z in d2_zips if str(z).strip()]
     auto_zip = (d2_zips[0] if d2_zips else (route.get("zip") or "81101")).strip()
-    territory_leads = _d2_available_leads_for_zips(d2_zips or [auto_zip])
-    available_pool_qty = len(territory_leads)
+    hazard_inv_rows, concern_inv_rows = _d2_inventory_counts_for_zips(d2_zips or [auto_zip])
+    territory_leads = hazard_inv_rows
+    available_pool_qty = len(hazard_inv_rows)
+    available_concern_qty = len(concern_inv_rows)
+    paid_asset_keys = list(t.get("paid_asset_keys") or [])
+    paid_key_set = set(paid_asset_keys)
+    anchored_batch = t.get("anchored_batch") if isinstance(t.get("anchored_batch"), dict) else {"anchor_address": "", "hazard_items": [], "concern_items": [], "dup_paid_count": 0}
+    anchor_haz_avail = [x for x in (anchored_batch.get("hazard_items") or []) if x.get("asset_key") not in paid_key_set]
+    anchor_toc_avail = [x for x in (anchored_batch.get("concern_items") or []) if x.get("asset_key") not in paid_key_set]
     route["zip"] = auto_zip
     route.setdefault("pool_qty", 0)
     route.setdefault("rollover_leads", 0)
@@ -1260,7 +1356,37 @@ def d2_buy_leads():
 
     if request.method == "POST":
         action = request.form.get("action")
-        if action == "accept_as_is":
+        if action == "buy_anchor_hazard":
+            cnt = len(anchor_haz_avail)
+            if cnt > 0:
+                charge = cnt * 5.0
+                t["paid_leads_count"] = int(t.get("paid_leads_count") or 0) + cnt
+                for it in anchor_haz_avail:
+                    ak = it.get("asset_key")
+                    if ak and ak not in paid_key_set:
+                        paid_key_set.add(ak)
+                        paid_asset_keys.append(ak)
+                t["paid_asset_keys"] = paid_asset_keys
+                route["pool_qty"] = int(route.get("pool_qty") or 0) + cnt
+                flash_msg = f"Purchased {cnt} Anchor Hazard Lead(s) at $5.00 each (${charge:.2f}). Unlocked for routing."
+            else:
+                flash_msg = "No unpurchased Anchor Hazard Leads available to buy."
+        elif action == "buy_anchor_concern":
+            cnt = len(anchor_toc_avail)
+            if cnt > 0:
+                charge = cnt * 5.0
+                t["paid_concerns_count"] = int(t.get("paid_concerns_count") or 0) + cnt
+                for it in anchor_toc_avail:
+                    ak = it.get("asset_key")
+                    if ak and ak not in paid_key_set:
+                        paid_key_set.add(ak)
+                        paid_asset_keys.append(ak)
+                t["paid_asset_keys"] = paid_asset_keys
+                route["pool_qty"] = int(route.get("pool_qty") or 0) + cnt
+                flash_msg = f"Purchased {cnt} Anchor Tree(s) of Concern at $5.00 each (${charge:.2f}). Unlocked for routing."
+            else:
+                flash_msg = "No unpurchased Anchor Trees of Concern available to buy."
+        elif action == "accept_as_is":
             t["as_is_agreed"] = True
             flash_msg = "As-Is Lead Sale Agreement accepted for this Member account."
         elif action == "buy_pool":
@@ -1349,9 +1475,21 @@ def d2_buy_leads():
         _ir["drive_hm"] = _format_hrs_mins(_ir.get("drive_min") or 0)
     is_locked = (is_member and not t.get("as_is_agreed"))
 
+    anchor_haz_avail = [x for x in (anchored_batch.get("hazard_items") or []) if x.get("asset_key") not in paid_key_set]
+    anchor_toc_avail = [x for x in (anchored_batch.get("concern_items") or []) if x.get("asset_key") not in paid_key_set]
+    anchor_box = {
+        "anchor_address": anchored_batch.get("anchor_address") or "",
+        "hazard_count": len(anchor_haz_avail),
+        "concern_count": len(anchor_toc_avail),
+        "dup_paid_count": int(anchored_batch.get("dup_paid_count") or 0),
+        "hazard_price": 5.0,
+        "concern_price": 5.0,
+    }
     return render_template(
         "d2_buy_leads.html",
         available_pool_qty=available_pool_qty,
+        available_concern_qty=available_concern_qty,
+        anchor_box=anchor_box,
         total_drive_hm=total_drive_hm,
         d2_zips=d2_zips,
         tenant=t,
@@ -1378,6 +1516,47 @@ def d2_d3_live():
 
     route = t.setdefault("active_route", {})
     flash_msg = None
+    paid_keys = set(t.get("paid_asset_keys") or [])
+    already_paid_revealed = []
+    seen_revealed = set()
+    if paid_keys:
+        candidate_pools = []
+        for zc in (ZIP_CLUSTERS or {}).values():
+            if isinstance(zc, dict):
+                zc_zip = str(zc.get("zip") or "").strip()
+                for pl in (zc.get("leads") or []):
+                    if isinstance(pl, dict):
+                        row = dict(pl)
+                        row.setdefault("zip", zc_zip)
+                        candidate_pools.append(row)
+        try:
+            import json as _json, os as _os
+            st_path = _os.path.join("data", "report_state.json")
+            if _os.path.exists(st_path):
+                st_data = _json.loads(open(st_path, encoding="utf-8").read())
+                for k_list in ("imported_leads", "prerelease_leads"):
+                    for pl in (st_data.get(k_list) or []):
+                        if isinstance(pl, dict):
+                            candidate_pools.append(dict(pl))
+        except Exception:
+            pass
+
+        for pl in candidate_pools:
+            rid = str(pl.get("id") or pl.get("lead_id") or "").strip()
+            rz = str(pl.get("zip") or pl.get("postal_code") or "").strip()
+            addr_txt = str(pl.get("address") or pl.get("street_address") or pl.get("property_address") or "").strip()
+            norm_addr = " ".join(addr_txt.lower().split())
+            for prefix, kind_lbl in (("hazard", "Hazard Tree"), ("concern", "Tree of Concern")):
+                k = f"{prefix}:{rid}:{rz}:{norm_addr}"
+                if k in paid_keys and k not in seen_revealed:
+                    seen_revealed.add(k)
+                    already_paid_revealed.append({
+                        "id": rid,
+                        "address": addr_txt or "(Address)",
+                        "zip": rz,
+                        "type": kind_lbl,
+                        "duplicate_charge": 0.0,
+                    })
 
     if request.method == "POST":
         act = request.form.get("action")
@@ -1482,6 +1661,7 @@ def d2_d3_live():
         completed_count=completed_count,
         long_dwell=long_dwell,
         zip_clusters=ZIP_CLUSTERS,
+        already_paid_revealed=already_paid_revealed,
         fmt_duration=fmt_duration,
         flash_msg=flash_msg,
     )

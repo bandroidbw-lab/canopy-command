@@ -234,7 +234,8 @@
       <h1>Buy &amp; Stage Leads</h1>
       <div class="muted">24-hour rotating access PINs · Single-use per route dispatch</div>
       <div class="stats">
-        <div class="stat"><div class="stat-label">Available Leads</div><div class="stat-val">{{ available_pool_qty or 0 }}</div></div>
+        <div class="stat"><div class="stat-label">Available Hazard Leads</div><div class="stat-val">{{ available_pool_qty or 0 }}</div></div>
+        <div class="stat"><div class="stat-label">Available Trees of Concern</div><div class="stat-val">{{ available_concern_qty or 0 }}</div></div>
         <div class="stat"><div class="stat-label">Active Pool</div><div class="stat-val">{{ route.pool_qty or 0 }}</div></div>
         <div class="stat"><div class="stat-label">Canvasser Drops</div><div class="stat-val">{{ total_drops or 0 }}</div></div>
         <div class="stat">
@@ -249,6 +250,39 @@
         <input id="leads_to_buy" type="number" name="leads_to_buy" min="0" max="{{ available_pool_qty if available_pool_qty is defined and available_pool_qty > 0 else 500 }}" value="{{ route.pool_qty or 10 }}" style="max-width:120px;" />
         <button type="submit">Stage / Buy Leads</button>
       </form>
+    </section>
+
+    <section class="card" id="anchored-address-box">
+      <h2>Anchored Address Leads ($5 Each — Separate Entities)</h2>
+      <div class="muted">
+        {% if anchor_box is defined and anchor_box.anchor_address %}
+          Anchor: <strong>{{ anchor_box.anchor_address }}</strong> · Deduplicated against original inventory &amp; already-paid assets
+        {% else %}
+          No anchored address staged yet. Look up an anchor address on <a href="/d2/home" style="color:#38bdf8;">Home</a> and transfer it here.
+        {% endif %}
+      </div>
+      {% if anchor_box is defined and anchor_box.anchor_address %}
+        <div class="stats">
+          <div class="stat"><div class="stat-label">Anchor Hazard Trees</div><div class="stat-val">{{ anchor_box.hazard_count or 0 }}</div></div>
+          <div class="stat"><div class="stat-label">Anchor Trees of Concern</div><div class="stat-val">{{ anchor_box.concern_count or 0 }}</div></div>
+          <div class="stat"><div class="stat-label">Already Paid (D3)</div><div class="stat-val">{{ anchor_box.dup_paid_count or 0 }}</div></div>
+          <div class="stat"><div class="stat-label">Unit Price</div><div class="stat-val">$5.00 ea</div></div>
+        </div>
+        <div class="form-row">
+          <form method="post" style="margin:0;">
+            <input type="hidden" name="action" value="buy_anchor_hazard" />
+            <button type="submit" {% if not anchor_box.hazard_count %}disabled{% endif %}>
+              Buy Hazard Leads (${{ (anchor_box.hazard_count or 0) * 5 }})
+            </button>
+          </form>
+          <form method="post" style="margin:0;">
+            <input type="hidden" name="action" value="buy_anchor_concern" />
+            <button type="submit" class="secondary" {% if not anchor_box.concern_count %}disabled{% endif %}>
+              Buy Trees of Concern (${{ (anchor_box.concern_count or 0) * 5 }})
+            </button>
+          </form>
+        </div>
+      {% endif %}
     </section>
 
     <section class="card">

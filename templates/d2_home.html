@@ -611,28 +611,26 @@
       <form method="GET" action="/d2/home" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <input type="text" name="anchor_address" value="{{ anchor_address or '' }}" placeholder="Enter Anchor Address (street / area)" aria-label="Anchor Address" style="flex:1;min-width:220px;padding:7px 10px;border-radius:8px;background:#0f172a;border:1px solid #475569;color:#f8fafc;font-size:0.82rem;">
         <button type="submit" style="padding:7px 13px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:0.8rem;font-weight:800;cursor:pointer;">
-          Find Nearby Trees
+          Check Counts ($0 Lookup)
         </button>
       </form>
-      {% if anchor_address %}
-        <div style="margin-top:10px;">
-          {% if anchor_matches %}
-            <div style="font-size:0.78rem;font-weight:700;color:#e2e8f0;margin-bottom:6px;">
-              Matches near "{{ anchor_address }}" ({{ anchor_matches|length }}):
-            </div>
-            <ul style="margin:0;padding-left:18px;font-size:0.8rem;color:#cbd5e1;">
-              {% for m in anchor_matches %}
-                <li style="margin-bottom:4px;">
-                  <strong>{{ m.address }}</strong> {% if m.zip %}({{ m.zip }}){% endif %} — {{ m.categories|join(", ") }}
-                  {% if m.notes %}<span style="color:#94a3b8;"> • {{ m.notes }}</span>{% endif %}
-                </li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <div style="font-size:0.78rem;color:#94a3b8;">
-              No Hazard Trees or Trees of Concern matched "{{ anchor_address }}" in your territory.
-            </div>
-          {% endif %}
+      {% if anchor_address and anchor_summary is defined %}
+        <div style="margin-top:10px;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;">
+          <div style="font-size:0.8rem;font-weight:700;color:#e2e8f0;margin-bottom:8px;">
+            Summary near "{{ anchor_summary.anchor_address }}" ($0 lookup — addresses stay hidden until purchased; already-paid duplicates reveal on D3)
+          </div>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:0.82rem;color:#cbd5e1;">
+            <span><strong>Hazard Trees:</strong> {{ anchor_summary.hazard_count }} ($5 ea)</span>
+            <span><strong>Trees of Concern:</strong> {{ anchor_summary.concern_count }} ($5 ea)</span>
+            {% if anchor_summary.dup_paid_count %}
+              <span style="color:#86efac;"><strong>Already Paid (on D3):</strong> {{ anchor_summary.dup_paid_count }} ($0 dup)</span>
+            {% endif %}
+          </div>
+          <div style="margin-top:10px;">
+            <a href="/d2/buy-leads?anchor_address={{ anchor_summary.anchor_address|urlencode }}" style="display:inline-block;padding:7px 13px;border-radius:8px;background:#2563eb;border:1px solid #3b82f6;color:#ffffff;font-size:0.8rem;font-weight:700;text-decoration:none;">
+              Transfer to Buy Leads
+            </a>
+          </div>
         </div>
       {% endif %}
     </section>

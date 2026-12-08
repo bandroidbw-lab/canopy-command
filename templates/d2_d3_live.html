@@ -225,6 +225,22 @@
       </div>
     </section>
 
+    {% if already_paid_revealed %}
+      <section style="background:#162032;border:1px solid #10b981;border-radius:10px;padding:8px 12px;max-width:640px;width:100%;margin:0 auto;flex-shrink:0;">
+        <div style="font-size:0.78rem;font-weight:800;color:#6ee7b7;margin-bottom:4px;">
+          Already-Paid Assets Revealed ({{ already_paid_revealed|length }}) · $0.00 Duplicate Charge
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px;max-height:84px;overflow-y:auto;font-size:0.76rem;color:#e2e8f0;">
+          {% for item in already_paid_revealed %}
+            <div>
+              <strong>{{ item.type }}</strong>{% if item.id %} ({{ item.id }}){% endif %} — {{ item.address }}{% if item.zip %} {{ item.zip }}{% endif %}
+              <span style="color:#86efac;font-weight:700;">· Already Paid ($0 dup)</span>
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
     <form method="POST" class="controls-form">
       <button type="submit" name="action" value="nav_back" class="ctrl-btn btn-nav">&#9664; Back</button>
       <button type="submit" name="action" value="start_route" class="ctrl-btn btn-start">Start</button>
