@@ -667,6 +667,20 @@ def render_publication_vars(template_text, context):
 # AUTH & ROLE ROUTING
 # ---------------------------------------------------------------------------
 
+def _verify_callback_phone_double_lock(phone_raw, phone_confirm_raw="", verified_flag=False):
+    p1 = "".join(ch for ch in str(phone_raw or "") if ch.isdigit())
+    p2 = "".join(ch for ch in str(phone_confirm_raw or "") if ch.isdigit())
+    if len(p1) < 10:
+        return False, "A valid 10-digit homeowner phone number is required."
+    if p2:
+        if p1 != p2:
+            return False, "Phone numbers do not match. Re-enter both fields to verify."
+        return True, p1
+    if bool(verified_flag):
+        return True, p1
+    return False, "Double-verification required: confirm the phone number twice before setting a callback or appointment."
+
+
 @app.route("/", methods=["GET"])
 def root():
     if current_role() == "admin":
@@ -1446,11 +1460,19 @@ def d2_d5_live():
         elif act == "set_callback":
             if appts:
                 idx = min(d5.setdefault("current_index", 0), len(appts) - 1)
-                appts[idx]["outcome"] = "Callback Requested"
-                appts[idx]["callback_note"] = (request.form.get("callback_note") or "Follow up call").strip()
-                if t.get("usage_history"):
-                    t["usage_history"][-1]["callbacks"] = t["usage_history"][-1].get("callbacks", 0) + 1
-                flash_msg = f"Callback set for {appts[idx]['homeowner']}."
+                p_in = (request.form.get("phone") or appts[idx].get("phone") or "").strip()
+                p_conf = (request.form.get("phone_confirm") or "").strip()
+                p_ok, p_res = _verify_callback_phone_double_lock(p_in, p_conf, bool(appts[idx].get("phone_double_verified")))
+                if not p_ok:
+                    flash_msg = p_res
+                else:
+                    appts[idx]["phone"] = p_in
+                    appts[idx]["phone_double_verified"] = True
+                    appts[idx]["outcome"] = "Callback Requested"
+                    appts[idx]["callback_note"] = (request.form.get("callback_note") or "Follow up call").strip()
+                    if t.get("usage_history"):
+                        t["usage_history"][-1]["callbacks"] = t["usage_history"][-1].get("callbacks", 0) + 1
+                    flash_msg = f"Callback set for {appts[idx]['homeowner']} (double-verified)."
         elif act == "reset_appt":
             if appts:
                 idx = min(d5.setdefault("current_index", 0), len(appts) - 1)
@@ -2393,8 +2415,8 @@ def evaluate_zip_territory_inventory(zips_input, quota_per_tenant=40, active_ten
 
     quota = max(1, int(quota_per_tenant or 40))
     clusters = globals().get("ZIP_CLUSTERS") if isinstance(globals().get("ZIP_CLUSTERS"), dict) else {}
-    gates = HAZARD_REGISTRY.get("gates") or DEFAULT_VALIDITY_GATES
-    flags = HAZARD_REGISTRY.get("flags") or DEFAULT_HAZARD_FLAGS
+    gates = (globals().get("HAZARD_REGISTRY") or {}).get("gates") or globals().get("DEFAULT_VALIDITY_GATES") or {"cooldown_days": 180, "ghost_holdout_days": 365, "require_address": True, "require_structure": True, "require_canopy_reach": True}
+    flags = (globals().get("HAZARD_REGISTRY") or {}).get("flags") or globals().get("DEFAULT_HAZARD_FLAGS") or []
     active_flag_labels = [f["label"] for f in flags if f.get("active", True)]
 
     total_scanned = 0
@@ -2423,18 +2445,18 @@ def evaluate_zip_territory_inventory(zips_input, quota_per_tenant=40, active_ten
                 continue
             if gates.get("require_address", True) and not str(item.get("address") or "").strip():
                 continue
-            if gates.get("require_structure", True) and item.get("has_structure") is False:
-                continue
+            ghost_days = int(item.get("days_since_ghost_check") or 0)
+            if item.get("ghost_structure") or item.get("has_structure") is False:
+                if ghost_days < int(gates.get("ghost_holdout_days", 365)):
+                    z_cooldown += 1
+                    continue
+                if gates.get("require_structure", True):
+                    continue
             if gates.get("require_canopy_reach", True) and item.get("canopy_reaches_target") is False:
                 continue
 
             z_passed += 1
-            phone_val = str(item.get("phone") or "").strip()
-            dnc_flag = bool(item.get("dnc") or item.get("do_not_call"))
-            if phone_val and not dnc_flag:
-                z_tier_a += 1
-            else:
-                z_tier_b += 1
+            z_tier_a += 1
 
             h_txt = str(item.get("hazard") or "").lower()
             matched_any = False
@@ -2580,7 +2602,7 @@ def d6_global_reports():
                 "Multi-stem codominant union worth monitoring for split risk",
             ],
             "validation_filters": [
-                "Ghost Structure: Parcel records show structure but demolition/building permits must be checked to verify it still stands",
+                "Ghost Structure (365-Day Holdout): Demolished or missing structures are excluded from resweeps for at least 365 days",
                 "Parcel Data Freshness: Record verified within active validity window",
             ],
             "category_overrides": {},
@@ -2641,6 +2663,19 @@ def d6_global_reports():
             except Exception:
                 pass
         return True
+
+    def _verify_callback_phone_double_lock(phone_raw, phone_confirm_raw="", verified_flag=False):
+        p1 = "".join(ch for ch in str(phone_raw or "") if ch.isdigit())
+        p2 = "".join(ch for ch in str(phone_confirm_raw or "") if ch.isdigit())
+        if len(p1) < 10:
+            return False, "A valid 10-digit homeowner phone number is required."
+        if p2:
+            if p1 != p2:
+                return False, "Phone numbers do not match. Re-enter both fields to verify."
+            return True, p1
+        if bool(verified_flag):
+            return True, p1
+        return False, "Double-verification required: confirm the phone number twice before setting a callback or appointment."
 
     def _attach_harvest_d3_routing(lead_item, default_d3="D3-NC-WEST-01"):
         if not isinstance(lead_item, dict):
