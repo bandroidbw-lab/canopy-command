@@ -2702,6 +2702,17 @@ def d6_global_reports():
                 base["persisted_zip_clusters"] = loaded["persisted_zip_clusters"]
             if isinstance(loaded.get("imported_leads"), list):
                 base["imported_leads"] = loaded["imported_leads"]
+            if isinstance(loaded.get("prerelease_leads"), list):
+                base["prerelease_leads"] = loaded["prerelease_leads"]
+        if not base.get("imported_leads") and os.path.exists(state_path):
+            try:
+                disk_st = json.loads(open(state_path, encoding="utf-8").read())
+                if isinstance(disk_st, dict) and isinstance(disk_st.get("imported_leads"), list) and disk_st["imported_leads"]:
+                    base["imported_leads"] = disk_st["imported_leads"]
+                if isinstance(disk_st, dict) and not base.get("prerelease_leads") and isinstance(disk_st.get("prerelease_leads"), list):
+                    base["prerelease_leads"] = disk_st["prerelease_leads"]
+            except Exception:
+                pass
         return base
 
     def _is_lead_valid_for_sale(lead_item, max_age_days=45):
@@ -2802,6 +2813,11 @@ def d6_global_reports():
             return None, None
         for k, tv in TENANTS.items():
             if not isinstance(tv, dict) or tv.get("is_mock") or tv.get("mock"):
+                continue
+            hay = " ".join(str(tv.get(f) or "") for f in ("tenant_id", "username", "short_name", "company_legal_name", "owner_name", "contact_name", "email")).lower()
+            if t_low in hay or (t_low == "johnny" and "bailey" in hay):
+                return str(k), tv
+            if False:
                 continue
             cands = [
                 str(k).lower(),
