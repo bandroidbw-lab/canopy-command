@@ -1151,6 +1151,49 @@ def d2_home():
         active_nav="home",
         flash_msg=None,
     )
+def _d2_available_leads_for_zips(zips):
+    wanted = {str(z).strip() for z in (zips or []) if str(z).strip()}
+    seen = set()
+    rows = []
+
+    def _add_row(rec, fallback_zip=""):
+        if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock"):
+            return
+        rz = str(rec.get("zip") or rec.get("postal_code") or fallback_zip or "").strip()
+        if wanted and rz and rz not in wanted:
+            return
+        addr = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip().lower()
+        key = (rz, addr, str(rec.get("id") or rec.get("lead_id") or len(rows)))
+        if key in seen:
+            return
+        seen.add(key)
+        item = dict(rec)
+        if rz and not item.get("zip"):
+            item["zip"] = rz
+        rows.append(item)
+
+    zc_map = globals().get("ZIP_CLUSTERS")
+    if isinstance(zc_map, dict):
+        for zk, zv in zc_map.items():
+            if isinstance(zv, dict):
+                zcode = str(zv.get("zip") or zk or "").strip()
+                for item in (zv.get("leads") or []):
+                    _add_row(item, zcode)
+
+    try:
+        import json as _json, os as _os
+        st_path = _os.path.join("data", "report_state.json")
+        if _os.path.exists(st_path):
+            st_data = _json.loads(open(st_path, encoding="utf-8").read())
+            for k_list in ("imported_leads", "prerelease_leads"):
+                for item in (st_data.get(k_list) or []):
+                    _add_row(item)
+    except Exception:
+        pass
+
+    return rows
+
+
 @app.route("/d2/buy-leads", methods=["GET", "POST"])
 def d2_buy_leads():
     t = current_tenant()
@@ -1159,7 +1202,13 @@ def d2_buy_leads():
 
     flash_msg = None
     route = t.setdefault("active_route", {})
-    auto_zip = (route.get("zip") or (t.get("zips") or ["81101"])[0] or "81101").strip()
+    d2_zips = _d6_tenant_zips(t) if "_d6_tenant_zips" in globals() else (t.get("assigned_zips") or t.get("zips") or [])
+    if isinstance(d2_zips, str):
+        d2_zips = [z.strip() for z in d2_zips.split(",") if z.strip()]
+    d2_zips = [str(z).strip() for z in d2_zips if str(z).strip()]
+    auto_zip = (d2_zips[0] if d2_zips else (route.get("zip") or "81101")).strip()
+    territory_leads = _d2_available_leads_for_zips(d2_zips or [auto_zip])
+    available_pool_qty = len(territory_leads)
     route["zip"] = auto_zip
     route.setdefault("pool_qty", 0)
     route.setdefault("rollover_leads", 0)
@@ -1192,8 +1241,7 @@ def d2_buy_leads():
             if is_member and not t.get("as_is_agreed"):
                 flash_msg = "Please accept the first-time 'Leads Sold As-Is' agreement below before purchasing Member leads."
             else:
-                zdata = ZIP_CLUSTERS.get(auto_zip) or next(iter(ZIP_CLUSTERS.values()))
-                avail = len(zdata.get("leads", []))
+                avail = len(territory_leads)
                 raw_qty = request.form.get("leads_to_buy")
                 bought = max(0, min(int(raw_qty) if (raw_qty is not None and str(raw_qty).strip() != "") else 0, avail))
                 rollover = int(route.get("rollover_leads") or 0)
@@ -1268,6 +1316,8 @@ def d2_buy_leads():
 
     return render_template(
         "d2_buy_leads.html",
+        available_pool_qty=available_pool_qty,
+        d2_zips=d2_zips,
         tenant=t,
         active_nav="buy_leads",
         active_storms=active_storms_for_tenant(t),
