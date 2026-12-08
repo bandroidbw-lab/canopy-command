@@ -6,9 +6,9 @@
 
   <div class="metrics-grid">
     <div class="metric"><div class="lbl">Leads to Run Today</div><div class="val">{{ appts | length }}</div></div>
-    <div class="metric"><div class="lbl">Ad Hoc Cards Added</div><div class="val">{{ d5.ad_hoc_cards | length }}</div></div>
-    <div class="metric"><div class="lbl">D5 Drive Time</div><div class="val">{{ fmt_duration(d5.total_driving_sec) }}</div></div>
-    <div class="metric"><div class="lbl">D5 Talk Time</div><div class="val">{{ fmt_duration(d5.talk_time_sec) }}</div></div>
+    <div class="metric"><div class="lbl">Ad Hoc Cards Added</div><div class="val">{{ (d5.get('ad_hoc_cards', []) if d5 is mapping else []) | length }}</div></div>
+    <div class="metric"><div class="lbl">D5 Drive Time</div><div class="val">{{ fmt_duration((d5.get('total_driving_sec', 0) if d5 is mapping else 0) if d5 is mapping else 0) }}</div></div>
+    <div class="metric"><div class="lbl">D5 Talk Time</div><div class="val">{{ fmt_duration((d5.get('talk_time_sec', 0) if d5 is mapping else 0)) }}</div></div>
   </div>
 
   {% if cur_appt %}

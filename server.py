@@ -556,8 +556,12 @@ def current_tenant():
 
 
 def fmt_duration(seconds):
-    mins = int(seconds) // 60
-    secs = int(seconds) % 60
+    try:
+        val = max(0, int(float(seconds or 0)))
+    except Exception:
+        val = 0
+    mins = val // 60
+    secs = val % 60
     return f"{mins}m {secs:02d}s"
 
 
