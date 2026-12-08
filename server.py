@@ -1745,64 +1745,134 @@ def d2_d5_live():
     if not t:
         return redirect(url_for("login"))
 
-    d5 = t.setdefault("d5_state", {"appointments": [], "inspectors": [], "ad_hoc_cards": [], "queue": [], "completed": [], "current_index": 0, "total_driving_sec": 0, "talk_time_sec": 0, "driving_sec": 0, "talk_sec": 0, "call_active": False, "on_hold": False})
+    d5 = t.setdefault("d5_state", {
+        "appointments": [],
+        "inspectors": [],
+        "ad_hoc_cards": [],
+        "queue": [],
+        "completed": [],
+        "current_index": 0,
+        "started": False,
+        "driving_to_next_sec": 0,
+        "total_driving_sec": 0,
+        "talk_time_sec": 0,
+        "driving_sec": 0,
+        "talk_sec": 0,
+        "call_active": False,
+        "on_hold": False,
+    })
+    d5.setdefault("current_index", 0)
+    d5.setdefault("started", False)
+    d5.setdefault("driving_to_next_sec", 0)
+    d5.setdefault("total_driving_sec", 0)
+    d5.setdefault("talk_time_sec", 0)
     appts = d5.setdefault("appointments", [])
     flash_msg = None
 
+    def _advance_appt(idx_val):
+        if idx_val + 1 < len(appts):
+            d5["current_index"] = idx_val + 1
+
     if request.method == "POST":
-        act = request.form.get("action")
+        act = (request.form.get("action") or "").strip()
+        idx = min(max(0, int(d5.get("current_index") or 0)), max(0, len(appts) - 1)) if appts else 0
         if act == "prev_appt":
-            d5["current_index"] = max(0, d5.setdefault("current_index", 0) - 1)
+            d5["current_index"] = max(0, idx - 1)
         elif act == "next_appt":
-            d5["current_index"] = min(max(0, len(appts) - 1), d5.setdefault("current_index", 0) + 1)
-        elif act == "set_callback":
             if appts:
-                idx = min(d5.setdefault("current_index", 0), len(appts) - 1)
-                p_in = (request.form.get("phone") or appts[idx].get("phone") or "").strip()
-                p_conf = (request.form.get("phone_confirm") or "").strip()
-                p_ok, p_res = _verify_callback_phone_double_lock(p_in, p_conf, bool(appts[idx].get("phone_double_verified")))
-                if not p_ok:
-                    flash_msg = p_res
-                else:
-                    appts[idx]["phone"] = p_in
-                    appts[idx]["phone_double_verified"] = True
-                    appts[idx]["outcome"] = "Callback Requested"
-                    appts[idx]["callback_note"] = (request.form.get("callback_note") or "Follow up call").strip()
-                    if t.get("usage_history"):
-                        t["usage_history"][-1]["callbacks"] = t["usage_history"][-1].get("callbacks", 0) + 1
-                    flash_msg = f"Callback set for {appts[idx]['homeowner']} (double-verified)."
-        elif act == "reset_appt":
+                d5["current_index"] = min(len(appts) - 1, idx + 1)
+        elif act == "start_route":
+            d5["started"] = True
             if appts:
-                idx = min(d5.setdefault("current_index", 0), len(appts) - 1)
-                new_time = (request.form.get("new_time") or "02:30 PM").strip()
-                appts[idx]["time"] = new_time
-                appts[idx]["outcome"] = "Rescheduled"
-                flash_msg = f"Appointment reset to {new_time} (spread: {t.get('appt_spread_hours', 2)} hrs)."
-        elif act == "add_adhoc":
-            if t.get("tier") != "Member":
-                flash_msg = "Engine search & ad hoc hazard cards are available for paid Members (similar to D3 Pilot lookup)."
+                appts[idx]["outcome"] = "In Progress"
+            flash_msg = "Inspector route started for scheduled appointments."
+        elif act == "stop_route":
+            d5["started"] = False
+            flash_msg = "Inspector route paused."
+        elif act == "missed_appt":
+            if appts:
+                item = appts[idx]
+                item["completed"] = True
+                item["outcome"] = "Sorry We Missed You"
+                d5["driving_to_next_sec"] = 240
+                d5["total_driving_sec"] = int(d5.get("total_driving_sec") or 0) + 240
+                _advance_appt(idx)
+                flash_msg = f"Marked 'Sorry We Missed You' for {item.get('address') or 'Appointment'}."
             else:
-                addr = (request.form.get("adhoc_address") or "742 San Juan Ave, Alamosa, CO 81101").strip()
-                haz = (request.form.get("adhoc_hazard") or "Overhanging Pine Limb Over Structure").strip()
+                flash_msg = "No scheduled appointment selected."
+        elif act == "callback_appt":
+            if appts:
+                item = appts[idx]
+                item["completed"] = True
+                item["outcome"] = "Call Back"
+                d5["talk_time_sec"] = int(d5.get("talk_time_sec") or 0) + 180
+                cbs = t.setdefault("callbacks", [])
+                cbs.append({
+                    "address": item.get("address") or "",
+                    "homeowner": item.get("homeowner") or "Homeowner",
+                    "phone": item.get("phone") or "",
+                    "time": item.get("time") or "",
+                    "note": "Inspector requested Call Back",
+                    "done": False,
+                })
+                _advance_appt(idx)
+                flash_msg = f"Logged 'Call Back' for {item.get('address') or 'Appointment'}."
+            else:
+                flash_msg = "No scheduled appointment selected."
+        elif act == "sold_appt":
+            if appts:
+                item = appts[idx]
+                item["completed"] = True
+                item["outcome"] = "Sold"
+                d5["talk_time_sec"] = int(d5.get("talk_time_sec") or 0) + 300
+                t["sold_today"] = int(t.get("sold_today") or 0) + 1
+                _advance_appt(idx)
+                flash_msg = f"Marked 'Sold' for {item.get('address') or 'Appointment'}!"
+            else:
+                flash_msg = "No scheduled appointment selected."
+        elif act == "add_adhoc":
+            tier_low = str(t.get("tier") or "").strip().lower()
+            allowed = (
+                bool(t.get("is_founding_partner"))
+                or tier_low in ("member", "pre-release partner", "founding partner", "founding pre-release partner")
+            )
+            if not allowed:
+                flash_msg = "Ad Hoc hazard cards require an active Member or Partner plan."
+            else:
+                addr = (request.form.get("adhoc_address") or "104 W Marion St, Shelby, NC 28150").strip()
+                haz = (request.form.get("adhoc_hazard") or "Overhanging Limb / Structural Clearance").strip()
                 card = {
                     "appt_id": f"ADHOC-{len(d5.setdefault('ad_hoc_cards', [])) + 101}",
+                    "is_our_lead": True,
+                    "is_adhoc": True,
                     "time": "Ad Hoc",
-                    "spread_hours": t["appt_spread_hours"],
+                    "spread_hours": t.get("appt_spread_hours", 1.5),
                     "address": addr,
-                    "homeowner": "Engine Lookup / Ad Hoc",
+                    "homeowner": "Ad Hoc / Engine Lookup",
                     "phone": "-",
                     "hazard": haz,
-                    "photo": "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=640&q=70",
+                    "species": "Visual / Lidar Scan Match",
+                    "species_lifespan": "Confirm trunk flare & roof clearance on site",
+                    "scan_results": f"Hazard Flag: {haz}",
                     "outcome": "Ad Hoc Scheduled",
-                    "callback_note": "",
                 }
                 d5.setdefault("ad_hoc_cards", []).append(card)
                 appts.append(card)
                 d5["current_index"] = len(appts) - 1
-                flash_msg = f"Ad hoc hazard card added ({addr}) - counted toward lead usage reporting."
+                flash_msg = f"Ad Hoc card added ({addr})."
 
-    cur_idx = min(d5.setdefault("current_index", 0), max(0, len(appts) - 1))
+    cur_idx = min(max(0, int(d5.get("current_index") or 0)), max(0, len(appts) - 1)) if appts else 0
     cur_appt = appts[cur_idx] if appts else None
+    if isinstance(cur_appt, dict) and "is_our_lead" not in cur_appt:
+        cur_appt["is_our_lead"] = bool(
+            cur_appt.get("lead_id")
+            or cur_appt.get("id")
+            or cur_appt.get("hazard")
+            or cur_appt.get("species")
+            or cur_appt.get("scan_results")
+            or cur_appt.get("is_adhoc")
+        )
+    completed_count = sum(1 for a in appts if isinstance(a, dict) and a.get("completed"))
 
     return render_template(
         "d2_d5_live.html",
@@ -1812,6 +1882,7 @@ def d2_d5_live():
         d5=d5,
         appts=appts,
         cur_appt=cur_appt,
+        completed_count=completed_count,
         fmt_duration=fmt_duration,
         flash_msg=flash_msg,
     )
