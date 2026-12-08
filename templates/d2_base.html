@@ -124,8 +124,7 @@ function updatePilotCalc(raw) {
       <details open>
         <summary style="cursor:pointer;font-weight:700;padding:4px 0;">D2</summary>
         <div style="padding-left:10px;display:flex;flex-direction:column;gap:4px;">
-          <a href="{{ url_for('d2_stormwatcher', tenant=tid_q) }}" class="{% if active_nav == 'stormwatcher' %}active{% endif %}">Stormwatcher</a>
-          <a href="{{ url_for('d2_reports', tenant=tid_q) }}" class="{% if active_nav == 'reports' %}active{% endif %}">D2 Usage Reports</a>
+<a href="{{ url_for('d2_reports', tenant=tid_q) }}" class="{% if active_nav == 'reports' %}active{% endif %}">D2 Usage Reports</a>
         </div>
       </details>
       <details open>

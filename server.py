@@ -980,53 +980,6 @@ def _cl_subdomain_for_zip(z):
     return "charlotte"
 
 
-def get_local_chainsaw_sources(zips, tenant=None):
-    z_list = [str(z).strip() for z in (zips or []) if str(z).strip()]
-    if not z_list:
-        z_list = ["28150"]
-    items = []
-    seen = set()
-    for z in z_list:
-        cl_sub = _cl_subdomain_for_zip(z)
-        candidates = [
-            (
-                f"Facebook Marketplace — Used Chainsaw ({z})",
-                f"https://www.facebook.com/marketplace/search/?query=chainsaw%20{z}&deliveryMethod=local_pickup&exact=false",
-            ),
-            (
-                f"Craigslist ({cl_sub}) — Chainsaw ({z})",
-                f"https://{cl_sub}.craigslist.org/search/sss?query=chainsaw&postal={z}&search_distance=25",
-            ),
-            (
-                f"OfferUp — Used Chainsaw ({z})",
-                f"https://offerup.com/search/?q=chainsaw%20{z}",
-            ),
-            (
-                f"eBay Local — Chainsaw ({z})",
-                f"https://www.ebay.com/sch/i.html?_nkw=chainsaw&_sacat=0&LH_LocalPickup=1&_stpos={z}&_sadis=25",
-            ),
-            (
-                f"Mercari — Used Chainsaw ({z})",
-                f"https://www.mercari.com/search/?keyword=chainsaw%20{z}",
-            ),
-            (
-                f"Local Pawn & Used Saws — ({z})",
-                f"https://www.google.com/search?q=used+chainsaw+pawn+shop+near+{z}",
-            ),
-        ]
-        for lbl, url in candidates:
-            if url not in seen:
-                seen.add(url)
-                items.append({"label": lbl, "url": url})
-
-    if isinstance(tenant, dict):
-        for extra in (tenant.get("custom_chainsaw_sources") or tenant.get("local_chainsaw_links") or []):
-            if isinstance(extra, dict) and extra.get("url"):
-                u = str(extra["url"]).strip()
-                if u not in seen:
-                    seen.add(u)
-                    items.append({"label": str(extra.get("label") or extra.get("name") or u).strip(), "url": u})
-    return items
 
 
 @app.route("/d2/home", methods=["GET"])
@@ -1047,12 +1000,129 @@ def d2_home():
     reserved_zips = _d6_tenant_zips(td) if "_d6_tenant_zips" in globals() else (td.get("zips") or td.get("assigned_zips") or [])
     if isinstance(reserved_zips, str):
         reserved_zips = [z.strip() for z in reserved_zips.split(",") if z.strip()]
-    assigned_zips = list(reserved_zips)
+    assigned_zips = [str(z).strip() for z in reserved_zips if str(z).strip()]
 
-    radius_mi = int(td.get("stormwatch_radius_mi") or 25)
-    storms = list(td.get("storms") or [])
-    in_radius = [s for s in storms if isinstance(s, dict) and float(s.get("distance_mi", 0) or 0) <= float(radius_mi)]
-    top_storm = max(in_radius, key=lambda s: float(s.get("rating", 0) or 0)) if in_radius else None
+    # Adjoining ZIPs: explicitly configured adjoining_zips if present, else same 3-digit prefix neighbors
+    adjoining_zips = []
+    raw_adj = td.get("adjoining_zips")
+    if isinstance(raw_adj, (list, tuple)):
+        adjoining_zips = [str(z).strip() for z in raw_adj if str(z).strip()]
+    elif isinstance(raw_adj, str):
+        adjoining_zips = [z.strip() for z in raw_adj.split(",") if z.strip()]
+    if not adjoining_zips and assigned_zips:
+        prefixes = {z[:3] for z in assigned_zips if len(z) >= 3}
+        zc_map = globals().get("ZIP_CLUSTERS")
+        if isinstance(zc_map, dict):
+            for zk in zc_map.keys():
+                zs = str(zk).strip()
+                if zs and zs not in assigned_zips and any(zs.startswith(p) for p in prefixes):
+                    adjoining_zips.append(zs)
+                    if len(adjoining_zips) >= 6:
+                        break
+
+    watch_zips = list(dict.fromkeys(assigned_zips + adjoining_zips))
+
+    # Conditional Storm Watch only when notable local wind gusts, heavy snow, or flooding
+    # are present in home or adjoining ZIPs (no continuous background weather tracking).
+    storm_watch_trigger = None
+    notable_tokens = (
+        "wind gust", "high wind", "gusts", "wind advisory", "wind warning",
+        "heavy snow", "snow warning", "winter storm", "blizzard",
+        "flood", "flooding", "flood watch", "flood warning", "flash flood",
+    )
+    raw_alerts = []
+    for src_key in ("storm_alerts", "weather_alerts", "storms"):
+        sv = td.get(src_key)
+        if isinstance(sv, list):
+            raw_alerts.extend([x for x in sv if isinstance(x, dict)])
+
+    for al in raw_alerts:
+        azip = str(al.get("zip") or al.get("postal_code") or "").strip()
+        if watch_zips and azip and azip not in watch_zips:
+            continue
+        haz_list = [str(h).lower() for h in (al.get("hazards") or [])]
+        text_blob = " ".join([
+            str(al.get("headline") or al.get("event") or al.get("summary") or al.get("title") or ""),
+            " ".join(haz_list),
+        ]).lower()
+        gust_mph = 0.0
+        try:
+            gust_mph = float(al.get("wind_gust_mph") or al.get("gust_mph") or 0)
+        except Exception:
+            gust_mph = 0.0
+        matched_kind = None
+        if gust_mph >= 35 or any(k in text_blob for k in ("wind gust", "high wind", "gusts", "wind advisory", "wind warning", "winds")):
+            matched_kind = "Notable Wind Gusts"
+        elif any(k in text_blob for k in ("heavy snow", "snow warning", "winter storm", "blizzard", "snow")):
+            matched_kind = "Heavy Snow"
+        elif any(k in text_blob for k in ("flood", "flooding", "flash flood", "rain")):
+            matched_kind = "Flooding"
+        if matched_kind and (gust_mph >= 35 or any(tok in text_blob for tok in notable_tokens) or any(h in ("winds", "snow", "flood", "flooding") for h in haz_list)):
+            storm_watch_trigger = {
+                "active": True,
+                "label": f"Storm Watch: {matched_kind}" + (f" ({azip})" if azip else ""),
+                "url": al.get("url") or "https://www.weather.gov/",
+                "notice": "Possible lead total is uncharged for either.",
+            }
+            break
+
+    # Anchor Address lookup (no rigid job scheduling): find nearby Hazard Trees and Trees of Concern
+    anchor_address = (request.args.get("anchor_address") or td.get("anchor_address") or "").strip()
+    anchor_tokens = [w.lower() for w in re.split(r"[^a-zA-Z0-9]+", anchor_address) if len(w) >= 2]
+    # Drop common street suffix words when matching if longer tokens exist
+    street_suffixes = {"st", "str", "street", "rd", "road", "ave", "avenue", "blvd", "ln", "lane", "dr", "drive", "ct", "cir", "way", "hwy", "n", "s", "e", "w"}
+    sig_tokens = [tok for tok in anchor_tokens if tok not in street_suffixes] or anchor_tokens
+
+    pool = []
+    zc_map = globals().get("ZIP_CLUSTERS")
+    if isinstance(zc_map, dict):
+        for zk, zv in zc_map.items():
+            if isinstance(zv, dict):
+                zcode = str(zv.get("zip") or zk or "").strip()
+                for item in (zv.get("leads") or []):
+                    if isinstance(item, dict) and not item.get("is_mock") and not item.get("mock"):
+                        row = dict(item)
+                        row.setdefault("zip", zcode)
+                        pool.append(row)
+    try:
+        st_path = os.path.join("data", "report_state.json")
+        if os.path.exists(st_path):
+            import json as _json
+            st_data = _json.loads(open(st_path, encoding="utf-8").read())
+            for k_list in ("imported_leads", "prerelease_leads"):
+                for item in (st_data.get(k_list) or []):
+                    if isinstance(item, dict) and not item.get("is_mock") and not item.get("mock"):
+                        pool.append(dict(item))
+    except Exception:
+        pass
+
+    anchor_matches = []
+    if anchor_address:
+        for rec in pool:
+            rz = str(rec.get("zip") or rec.get("postal_code") or "").strip()
+            if assigned_zips and rz and rz not in assigned_zips:
+                continue
+            hf = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
+            cf = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
+            has_hazard = bool(hf or rec.get("hazard") or rec.get("hazard_tree") or rec.get("has_hazard_tree"))
+            has_concern = bool(cf or rec.get("concern_flag") or rec.get("tree_of_concern") or rec.get("has_tree_of_concern"))
+            if not (has_hazard or has_concern):
+                continue
+            addr_txt = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
+            addr_low = addr_txt.lower()
+            if sig_tokens and not any(tok in addr_low for tok in sig_tokens):
+                continue
+            tags = []
+            if has_hazard:
+                tags.append("Hazard Tree")
+            if has_concern:
+                tags.append("Tree of Concern")
+            anchor_matches.append({
+                "address": addr_txt or "(Address pending)",
+                "zip": rz or (assigned_zips[0] if assigned_zips else ""),
+                "categories": tags,
+                "notes": str(rec.get("notes") or rec.get("hazard") or rec.get("concern_flag") or "").strip(),
+            })
 
     raw_route = td.get("active_route") if isinstance(td, dict) else {}
     route = raw_route if isinstance(raw_route, dict) else {}
@@ -1061,57 +1131,18 @@ def d2_home():
     appts = list(td.get("appointments") or [])
     sold_today = int(td.get("sold_today") or 0)
     zip_due_at = td.get("zip_reservation_due") or ""
-
-    hazard_counts = {"winds": 0, "snow": 0, "rain": 0}
-    for s in in_radius:
-        for h in (s.get("hazards") or []):
-            hl = str(h).lower()
-            if hl in hazard_counts:
-                hazard_counts[hl] += 1
-
-    try:
-        _wx = _live_zip_weather(assigned_zips, td) if "_live_zip_weather" in globals() else {
-            "d2_shortname": td.get("short_name") or td.get("company_legal_name") or "Territory",
-            "crew_light": "green",
-            "canvasser_light": "green",
-            "hazard_counts": {"winds": 0, "snow": 0, "rain": 0},
-            "top_storm": None,
-            "in_radius_count": 0,
-            "summary_line": "Live Feed",
-        }
-    except Exception:
-        _wx = {
-            "d2_shortname": td.get("short_name") or td.get("company_legal_name") or "Territory",
-            "crew_light": "green",
-            "canvasser_light": "green",
-            "hazard_counts": {"winds": 0, "snow": 0, "rain": 0},
-            "top_storm": None,
-            "in_radius_count": 0,
-            "summary_line": "Live Feed",
-        }
-
-    for _k, _v in (_wx.get("hazard_counts") or {}).items():
-        hazard_counts[_k] = max(int(hazard_counts.get(_k) or 0), int(_v or 0))
-    _top_st = top_storm or _wx.get("top_storm")
-    _rad_ct = len(in_radius) if in_radius else int(_wx.get("in_radius_count") or 0)
-
-    radar_searches = []
-    local_chainsaw_sources = get_local_chainsaw_sources(reserved_zips, td)
     d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
 
     return render_template(
         "d2_home.html",
-        local_chainsaw_sources=local_chainsaw_sources,
         d2_callbacks=d2_callbacks,
         tenant=td,
         reserved_zips=reserved_zips,
         assigned_zips=assigned_zips,
-        d2_weather=_wx,
-        hazard_counts=hazard_counts,
-        top_storm=_top_st,
-        in_radius_count=_rad_ct,
-        radar_searches=radar_searches,
-        radius_mi=radius_mi,
+        adjoining_zips=adjoining_zips,
+        storm_watch_trigger=storm_watch_trigger,
+        anchor_address=anchor_address,
+        anchor_matches=anchor_matches,
         stops_total=len(stops),
         stops_done=done_stops,
         appts_total=len(appts),
@@ -1120,8 +1151,6 @@ def d2_home():
         active_nav="home",
         flash_msg=None,
     )
-
-
 @app.route("/d2/buy-leads", methods=["GET", "POST"])
 def d2_buy_leads():
     t = current_tenant()
@@ -1653,69 +1682,6 @@ def d2_reports_callbacks_pdf():
         },
     )
 
-
-@app.route("/d2/stormwatcher", methods=["GET", "POST"])
-def d2_stormwatcher():
-    if "ensure_demo_and_partner_defaults" in globals() and "TENANTS" in globals():
-        try:
-            ensure_demo_and_partner_defaults(TENANTS)
-        except Exception:
-            pass
-
-    t = current_tenant() if "current_tenant" in globals() else None
-    if not t and "TENANTS" in globals() and session.get("tenant_id") in TENANTS:
-        t = TENANTS[session.get("tenant_id")]
-    if not t:
-        return redirect(url_for("login"))
-
-    td = t if isinstance(t, dict) else {}
-    reserved_zips = _d6_tenant_zips(td) if "_d6_tenant_zips" in globals() else (td.get("zips") or td.get("assigned_zips") or [])
-    if isinstance(reserved_zips, str):
-        reserved_zips = [z.strip() for z in reserved_zips.split(",") if z.strip()]
-
-    flash_msg = None
-    radius_mi = int(td.get("stormwatch_radius_mi") or 25)
-    if request.method == "POST":
-        raw_r = (request.form.get("radius_mi") or request.form.get("buffer_radius_mi") or "").strip()
-        try:
-            parsed_r = int(float(raw_r))
-            radius_mi = max(5, min(250, parsed_r))
-            td["stormwatch_radius_mi"] = radius_mi
-            flash_msg = f"Stormwatch buffer zone updated to {radius_mi} miles around assigned ZIPs."
-        except Exception:
-            flash_msg = "Please enter a valid buffer radius between 5 and 250 miles."
-
-    hazard_filter = (request.args.get("hazard") or "all").strip().lower()
-    storms = list(td.get("storms") or [])
-    in_radius = [
-        s for s in storms
-        if isinstance(s, dict) and float(s.get("distance_mi", 0) or 0) <= float(radius_mi)
-    ]
-    if hazard_filter in ("winds", "snow", "rain"):
-        filtered_storms = [
-            s for s in in_radius
-            if hazard_filter in [str(h).lower() for h in (s.get("hazards") or [])]
-        ]
-    else:
-        filtered_storms = in_radius
-
-    top_storm = max(in_radius, key=lambda s: float(s.get("rating", 0) or 0)) if in_radius else None
-    wx = _live_zip_weather(reserved_zips, td) if "_live_zip_weather" in globals() else {}
-
-    return render_template(
-        "d2_stormwatcher.html",
-        tenant=td,
-        reserved_zips=reserved_zips,
-        assigned_zips=reserved_zips,
-        radius_mi=radius_mi,
-        hazard_filter=hazard_filter,
-        storms=filtered_storms,
-        in_radius_count=len(in_radius),
-        top_storm=top_storm,
-        d2_weather=wx,
-        active_nav="stormwatcher",
-        flash_msg=flash_msg,
-    )
 
 
 

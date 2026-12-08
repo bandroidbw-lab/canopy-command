@@ -463,8 +463,7 @@
     <a href="/d2/d3-live">D3 Live</a>
     <a href="/d2/d5-live">D5 Live</a>
     <a href="/d2/reports">Reports</a>
-    <a href="/d2/stormwatcher">Stormwatcher</a>
-    <a href="/d2/account">Account</a>
+<a href="/d2/account">Account</a>
   </nav>
 
   <header class="top-bar">
@@ -566,14 +565,14 @@
       </span>
     </a>
 
-    <a href="/d2/stormwatcher" class="sw-three-pill" title="Stormwatcher">
-      <span>STORMWATCH</span>
-      <span class="sw-lights" aria-hidden="true">
-        <span class="sw-l-red {{ 'on' if _sw_state == 'red' else '' }}"></span>
-        <span class="sw-l-yel {{ 'on' if _sw_state == 'yellow' else '' }}"></span>
-        <span class="sw-l-grn {{ 'on' if _sw_state == 'green' else '' }}"></span>
-      </span>
-    </a>
+    {% if storm_watch_trigger and storm_watch_trigger.active %}
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <a href="{{ storm_watch_trigger.url }}" target="_blank" rel="noopener" style="padding:4px 10px;border-radius:999px;background:#7f1d1d;border:1px solid #f87171;color:#fef2f2;font-size:0.76rem;font-weight:800;text-decoration:none;">
+          {{ storm_watch_trigger.label }}
+        </a>
+        <span style="font-size:0.76rem;color:#cbd5e1;">{{ storm_watch_trigger.notice }}</span>
+      </div>
+    {% endif %}
   </div>
 
   <main class="container">
@@ -596,10 +595,9 @@
         </div>
       </div>
     </section>
-  
     <section class="panel-card" style="margin-top:10px;">
       <div class="panel-head" style="margin-bottom:8px;">
-        <h2>Local Chainsaws</h2>
+        <h2>Anchor Address — Nearby Trees</h2>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
           {% if assigned_zips %}
             {% for z in assigned_zips %}
@@ -608,32 +606,38 @@
           {% endif %}
         </div>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        {% set _cs_links = chainsaw_sources if chainsaw_sources is defined and chainsaw_sources else [
-          {"name": "Facebook Marketplace - Chainsaws", "url": "https://www.facebook.com/marketplace/category/chainsaws"},
-          {"name": "Craigslist - Tools & Chainsaws", "url": "https://craigslist.org/search/tla?query=chainsaw"},
-          {"name": "OfferUp - Chainsaws", "url": "https://offerup.com/search/?q=chainsaw"}
-        ] %}
-        <select id="d2_chainsaw_select" aria-label="Local Chainsaws" style="flex:1;min-width:220px;max-width:440px;padding:7px 10px;border-radius:8px;background:#0f172a;border:1px solid #475569;color:#f8fafc;font-size:0.82rem;font-weight:700;">
-          {% set _z0 = (assigned_zips[0] if assigned_zips else '28150') %}
-          {% set _cl_sub = 'charlotte' if (_z0|string).startswith('28') else ('pueblo' if (_z0|string).startswith('811') else ('denver' if (_z0|string).startswith('80') else 'charlotte')) %}
-          {% set _cs_list = local_chainsaw_sources if local_chainsaw_sources is defined and local_chainsaw_sources else [
-            {"label": "Facebook Marketplace — Used Chainsaw (" ~ _z0 ~ ")", "url": "https://www.facebook.com/marketplace/search/?query=chainsaw%20" ~ _z0 ~ "&deliveryMethod=local_pickup&exact=false"},
-            {"label": "Craigslist (" ~ _cl_sub ~ ") — Chainsaw (" ~ _z0 ~ ")", "url": "https://" ~ _cl_sub ~ ".craigslist.org/search/sss?query=chainsaw&postal=" ~ _z0 ~ "&search_distance=25"},
-            {"label": "OfferUp — Used Chainsaw (" ~ _z0 ~ ")", "url": "https://offerup.com/search/?q=chainsaw%20" ~ _z0},
-            {"label": "eBay Local — Chainsaw (" ~ _z0 ~ ")", "url": "https://www.ebay.com/sch/i.html?_nkw=chainsaw&_sacat=0&LH_LocalPickup=1&_stpos=" ~ _z0 ~ "&_sadis=25"},
-            {"label": "Mercari — Used Chainsaw (" ~ _z0 ~ ")", "url": "https://www.mercari.com/search/?keyword=chainsaw%20" ~ _z0}
-          ] %}
-          {% for src_item in _cs_list %}
-            <option value="{{ src_item.url }}">{{ src_item.label or src_item.name or src_item.url }}</option>
-          {% endfor %}
-        </select>
-        <button type="button" onclick="(function(){var s=document.getElementById('d2_chainsaw_select');if(s&&s.value){window.open(s.value,'_blank','noopener');}})();" style="padding:7px 13px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:0.8rem;font-weight:800;cursor:pointer;">
-          Open Listing
+      <p style="margin:0 0 8px 0;font-size:0.78rem;color:#94a3b8;">
+        Jobs are not rigidly scheduled due to variable completion times. Enter a current Anchor Address to view nearby Hazard Trees and Trees of Concern.
+      </p>
+      <form method="GET" action="/d2/home" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input type="text" name="anchor_address" value="{{ anchor_address or '' }}" placeholder="Enter Anchor Address (street / area)" aria-label="Anchor Address" style="flex:1;min-width:220px;padding:7px 10px;border-radius:8px;background:#0f172a;border:1px solid #475569;color:#f8fafc;font-size:0.82rem;">
+        <button type="submit" style="padding:7px 13px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:0.8rem;font-weight:800;cursor:pointer;">
+          Find Nearby Trees
         </button>
-      </div>
+      </form>
+      {% if anchor_address %}
+        <div style="margin-top:10px;">
+          {% if anchor_matches %}
+            <div style="font-size:0.78rem;font-weight:700;color:#e2e8f0;margin-bottom:6px;">
+              Matches near "{{ anchor_address }}" ({{ anchor_matches|length }}):
+            </div>
+            <ul style="margin:0;padding-left:18px;font-size:0.8rem;color:#cbd5e1;">
+              {% for m in anchor_matches %}
+                <li style="margin-bottom:4px;">
+                  <strong>{{ m.address }}</strong> {% if m.zip %}({{ m.zip }}){% endif %} — {{ m.categories|join(", ") }}
+                  {% if m.notes %}<span style="color:#94a3b8;"> • {{ m.notes }}</span>{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <div style="font-size:0.78rem;color:#94a3b8;">
+              No Hazard Trees or Trees of Concern matched "{{ anchor_address }}" in your territory.
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
     </section>
-  </main>
+    </main>
 
   <script>
     const hamOpen = document.getElementById("ham-open");
