@@ -151,28 +151,24 @@
   {% set _tier_disp = "Founding Pre-Release Partner" if (_td.get("is_founding_partner") or (_td.get("tier")|string)|lower in ("pre-release partner", "founding partner", "founding pre-release partner")) else (_td.get("tier") or "Partner") %}
 
   <div class="ham-backdrop" id="ham-backdrop"></div>
-  <nav class="ham-drawer" id="ham-drawer" aria-label="Primary Navigation">
+  <nav class="ham-drawer" id="ham-drawer" aria-label="Inspector Outcomes">
     <div class="ham-drawer-head">
-      <span>Canopy Command</span>
+      <span>Inspector Outcomes</span>
       <button type="button" class="ham-btn" id="ham-close" aria-label="Close menu">&times;</button>
     </div>
-    {% if is_d2_admin %}
-      <div style="padding:8px 10px;border-radius:8px;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;font-size:0.78rem;font-weight:700;margin-bottom:6px;">D2 Admin · Tier: {{ _tier_disp }}</div>
-    {% endif %}
-    <a href="/d2/home" class="ham-link">Home</a>
-    <a href="/d2/buy-leads" class="ham-link">Buy Leads</a>
-    <a href="/d2/d3-live" class="ham-link">Canvasser Live</a>
-    <a href="/d2/d5-live" class="ham-link active">Inspector Live</a>
-    <a href="/d2/reports" class="ham-link">Daily Reports</a>
-    <a href="/d2/account" class="ham-link">Account</a>
-    <a class="ham-link" href="/d2/help">Help &amp; Field Guide</a>
+    <form method="POST" style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
+      <button type="submit" name="action" value="missed_appt" class="ctrl-btn btn-missed" style="width:100%;min-height:46px;font-size:0.95rem;">Sorry We Missed You</button>
+      <button type="submit" name="action" value="callback_appt" class="ctrl-btn btn-callback" style="width:100%;min-height:46px;font-size:0.95rem;">Call Back</button>
+      <button type="submit" name="action" value="sold_appt" class="ctrl-btn btn-sold" style="width:100%;min-height:46px;font-size:0.95rem;">Sold</button>
+    </form>
     <a class="ham-link" href="/logout" style="margin-top:auto;border-top:1px solid #334155;padding-top:12px;color:#fca5a5;font-weight:700;">Log Out</a>
   </nav>
 
   <header class="topbar">
     <div class="topbar-left">
       <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
-      <div class="crew-title">{{ tenant.get("short_name") or tenant.get("name") or "Inspector" }} · Inspector</div>
+      <div class="crew-title">{{ tenant.get("short_name") or tenant.get("name") or "Inspector" }} &middot; Inspector</div>
+      <a href="/d2/home" class="btn-top" style="padding:4px 9px;font-size:0.78rem;">Home</a>
     </div>
     <div class="brand-center">Canopy Command</div>
     <div class="topbar-right" style="gap:6px;align-items:center;">
@@ -260,9 +256,6 @@
       <button type="submit" name="action" value="start_route" class="ctrl-btn btn-start">Start</button>
       <button type="submit" name="action" value="stop_route" class="ctrl-btn btn-stop">Stop</button>
       <button type="submit" name="action" value="next_appt" class="ctrl-btn btn-nav">Next &#9654;</button>
-      <button type="submit" name="action" value="missed_appt" class="ctrl-btn btn-missed">Sorry We Missed You</button>
-      <button type="submit" name="action" value="callback_appt" class="ctrl-btn btn-callback">Call Back</button>
-      <button type="submit" name="action" value="sold_appt" class="ctrl-btn btn-sold">Sold</button>
     </form>
 
     <section class="stats-grid">
