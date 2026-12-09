@@ -2215,6 +2215,61 @@ def d2_account():
     )
 
 @app.route("/d2/board/<tenant_id>")
+
+
+@app.route("/d2/account/stripe-portal", methods=["GET", "POST"])
+def d2_account_stripe_portal():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "TENANTS" in globals() and session.get("tenant_id") in TENANTS:
+        t = TENANTS[session.get("tenant_id")]
+    if not t:
+        return redirect(url_for("login"))
+
+    td = t if isinstance(t, dict) else {}
+    portal_url = (os.environ.get("STRIPE_BILLING_PORTAL_URL") or "").strip()
+    secret_key = (os.environ.get("STRIPE_SECRET_KEY") or "").strip()
+    email = (td.get("email") or "").strip()
+
+    if portal_url:
+        if email and "prefilled_email=" not in portal_url:
+            sep = "&" if "?" in portal_url else "?"
+            from urllib.parse import quote
+            portal_url = f"{portal_url}{sep}prefilled_email={quote(email)}"
+        return redirect(portal_url)
+
+    if not secret_key:
+        return redirect(url_for("d2_account", stripe_notice=1))
+
+    try:
+        import stripe
+        stripe.api_key = secret_key
+        base_url = request.host_url.rstrip("/")
+        cust_id = (td.get("stripe_customer_id") or "").strip()
+        if cust_id:
+            bp = stripe.billing_portal.Session.create(
+                customer=cust_id,
+                return_url=f"{base_url}/d2/account?stripe_updated=1",
+            )
+            return redirect(bp.url)
+
+        setup_kwargs = {
+            "mode": "setup",
+            "payment_method_types": ["card"],
+            "success_url": f"{base_url}/d2/account?stripe_updated=1",
+            "cancel_url": f"{base_url}/d2/account",
+            "metadata": {
+                "tenant_id": str(td.get("tenant_id") or session.get("tenant_id") or ""),
+                "username": str(td.get("username") or ""),
+            },
+        }
+        if email:
+            setup_kwargs["customer_email"] = email
+        sess_obj = stripe.checkout.Session.create(**setup_kwargs)
+        return redirect(sess_obj.url)
+    except Exception:
+        return redirect(url_for("d2_account", stripe_notice=1))
+
+
 @app.route("/d2/board/<tenant_id>/<view>")
 def d2_account_board(tenant_id, view="home"):
     ensure_demo_and_partner_defaults(TENANTS)
