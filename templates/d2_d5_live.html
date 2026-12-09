@@ -247,14 +247,14 @@
     </div>
 
     {% set is_our_lead = (cur_appt and (cur_appt.is_our_lead or cur_appt.lead_id or cur_appt.id or cur_appt.hazard or cur_appt.trees_of_concern or cur_appt.species or cur_appt.scan_results or cur_appt.is_adhoc)) %}
-    <section class="lead-card" id="appt-flip-card" style="flex-direction:column;align-items:stretch;gap:6px;">
+    <section class="lead-card" id="appt-flip-card" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;">
       {% if cur_appt and is_our_lead %}
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:4px;font-size:0.74rem;">
         <span id="tree-flip-mode-label" style="color:#fbbf24;font-weight:800;">Hazard Trees</span>
         <a href="javascript:void(0)" id="flip-tree-view-link" onclick="var h=document.getElementById('tree-view-hazard');var t=document.getElementById('tree-view-concern');var lbl=document.getElementById('tree-flip-mode-label');if(h&&t){var showConcern=(h.style.display!=='none');h.style.display=showConcern?'none':'block';t.style.display=showConcern?'block':'none';if(lbl){lbl.textContent=showConcern?'Trees of Concern':'Hazard Trees';lbl.style.color=showConcern?'#38bdf8':'#fbbf24';}}" style="color:#38bdf8;font-weight:700;text-decoration:underline;cursor:pointer;">Flip to Trees of Concern / Hazard Trees</a>
       </div>
       {% endif %}
-      <div style="display:flex;align-items:center;gap:12px;width:100%;">
+      <div style="display:flex;align-items:center;gap:10px;width:100%;min-width:0;overflow:hidden;">
         <div class="lead-thumb" style="flex-direction:column;gap:4px;">
           {% if cur_appt %}
             <span>Appt #{{ (d5.current_index or 0) + 1 }}</span>
@@ -263,7 +263,7 @@
           {% endif %}
         </div>
 
-        <div class="lead-info" id="appt-card-front" data-lead-locked="true" style="flex:1;min-width:0;">
+        <div class="lead-info" id="appt-card-front" data-lead-locked="true" style="flex:1 1 auto;min-width:0;max-width:100%;overflow:hidden;">
           <h2>{{ cur_appt.address if cur_appt else "No Scheduled Appointments" }}</h2>
           {% if cur_appt and is_our_lead %}
             <div id="tree-view-hazard" style="display:block;font-size:0.82rem;color:#fde68a;">
