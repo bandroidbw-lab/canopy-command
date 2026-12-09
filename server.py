@@ -123,8 +123,8 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         "username": "baileys",
         "password": os.environ.get("CANOPY_DEFAULT_TENANT_PASSWORD", ""),
         "short_name": "Bailey's",
-        "company_name": "Bailey's Complete Tree Service",
-        "company_legal_name": "Bailey's Complete Tree Service",
+        "company_name": "Baileys Complete Tree Service",
+        "company_legal_name": "Baileys Complete Tree Service",
         "vitals_address": "1138 Bridges Street, Shelby, NC 28150",
         "city": "Shelby",
         "state": "NC",
@@ -2126,6 +2126,65 @@ def d2_reports_callbacks_pdf():
 
 
 
+
+
+@app.route("/d2/reports/drops.pdf", methods=["GET"])
+def d2_reports_drops_pdf():
+    t = current_tenant() if "current_tenant" in globals() else None
+    if not t and "TENANTS" in globals() and session.get("tenant_id") in TENANTS:
+        t = TENANTS[session.get("tenant_id")]
+    if not t:
+        return redirect(url_for("login"))
+
+    td = t if isinstance(t, dict) else {}
+    brand = td.get("company_legal_name") or td.get("company_name") or td.get("short_name") or "Canopy Command"
+    d3_st = td.get("d3_state") if isinstance(td.get("d3_state"), dict) else {}
+    drops = d3_st.get("drops") if isinstance(d3_st.get("drops"), list) else []
+    if not drops and isinstance(td.get("drops"), list):
+        drops = td.get("drops")
+
+    def _pdf_esc(s):
+        return str(s or "").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+    lines = [f"{brand} - D3 Canvasser Drops Report", ""]
+    if not drops:
+        lines.append("No canvasser drops recorded yet.")
+    else:
+        for i, d in enumerate(drops, 1):
+            if isinstance(d, dict):
+                addr = d.get("address") or "-"
+                disp = d.get("disposition") or d.get("outcome") or "Drop"
+                lines.append(f"{i}. {disp} | {addr}")
+            else:
+                lines.append(f"{i}. {d}")
+
+    text_ops = ["BT", "/F1 11 Tf", "50 740 Td", "15 TL"]
+    for idx, ln in enumerate(lines[:42]):
+        safe_ln = _pdf_esc(ln[:95])
+        if idx == 0:
+            text_ops.append(f"({safe_ln}) Tj")
+        else:
+            text_ops.append(f"T* ({safe_ln}) Tj")
+    text_ops.append("ET")
+    stream_bytes = ("\n".join(text_ops)).encode("latin-1", errors="replace")
+
+    o1 = b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+    o2 = b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+    o3 = b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
+    o4 = b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+    o5 = f"5 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii") + stream_bytes + b"\nendstream\nendobj\n"
+    pdf_out = bytearray(b"%PDF-1.4\n")
+    offsets = [0]
+    for obj in (o1, o2, o3, o4, o5):
+        offsets.append(len(pdf_out))
+        pdf_out.extend(obj)
+    xref_pos = len(pdf_out)
+    pdf_out.extend(f"xref\n0 {len(offsets)}\n".encode("ascii"))
+    pdf_out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        pdf_out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    pdf_out.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii"))
+    return Response(bytes(pdf_out), mimetype="application/pdf", headers={"Content-Disposition": "attachment; filename=d2-drops-report.pdf"})
 
 @app.route("/d2/account", methods=["GET", "POST"])
 def d2_account():

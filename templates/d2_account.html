@@ -205,7 +205,7 @@
       <div class="vitals-grid">
         <div class="vital-box">
           <div class="vital-label">Company Name</div>
-          <div class="vital-val">{{ tenant.name if tenant and tenant.name else '—' }}</div>
+          <div class="vital-val">{{ (tenant.company_legal_name if tenant and tenant.company_legal_name) or (tenant.company_name if tenant and tenant.company_name) or (tenant.name if tenant and tenant.name) or '—' }}</div>
         </div>
         <div class="vital-box">
           <div class="vital-label">Primary Email</div>
@@ -213,7 +213,10 @@
         </div>
         <div class="vital-box">
           <div class="vital-label">Assigned Address / Territory</div>
-          <div class="vital-val">{{ (tenant.vitals_address if tenant and tenant.vitals_address) or (tenant.service_area if tenant and tenant.service_area) or '—' }}</div>
+          <div class="vital-val">
+            {{ (tenant.vitals_address if tenant and tenant.vitals_address) or (tenant.service_area if tenant and tenant.service_area) or '—' }}
+            {% if reserved_zips %}<div style="font-size:0.78rem;color:#94a3b8;font-weight:600;margin-top:3px;">ZIPs: {{ reserved_zips|join(', ') }}</div>{% endif %}
+          </div>
         </div>
         <div class="vital-box">
           <div class="vital-label">Dispatch Phone</div>
