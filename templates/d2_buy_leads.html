@@ -251,8 +251,6 @@
       </div>
     {% endif %}
 
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;align-items:start;">
-  <div>
     <section class="card">
             <div class="muted">24-hour rotating access PINs · Single-use per route dispatch</div>
       <div class="stats">
@@ -305,9 +303,8 @@
         </div>
       {% endif %}
     </div></details>
-  </div>
-  <div style="display:flex;flex-direction:column;gap:12px;">
-    <section class="card">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:8px;align-items:start;">
+<section class="card">
       <h2>Canvasser Routes</h2>
       <div class="route-list">
         {% for cr in canvasser_routes %}
@@ -355,7 +352,6 @@
         <button type="submit" class="secondary">+ Add Inspector Route</button>
       </form>
     </section>
-  </div>
 </div>
 </main>
 
