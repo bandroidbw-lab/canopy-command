@@ -225,19 +225,14 @@
 
   <main class="shell">
     <div id="adhoc-modal-backdrop" onclick="if(event.target===this){this.style.display='none';}" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:1200;align-items:center;justify-content:center;padding:16px;">
-      <div onclick="event.stopPropagation();" style="background:#1e293b;border:1px solid #38bdf8;border-radius:12px;width:100%;max-width:400px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div onclick="event.stopPropagation();" style="background:#1e293b;border:1px solid #38bdf8;border-radius:12px;width:100%;max-width:380px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <strong style="color:#38bdf8;font-size:1rem;">Ad Hoc Scan</strong>
           <button type="button" onclick="document.getElementById('adhoc-modal-backdrop').style.display='none';" class="ham-btn" aria-label="Close" style="min-width:34px;min-height:34px;font-size:1.15rem;line-height:1;cursor:pointer;">&times;</button>
-        </div>
-        <div style="margin-bottom:10px;padding:7px 9px;border-radius:8px;background:#0f172a;border:1px solid #334155;font-size:0.76rem;color:#cbd5e1;line-height:1.35;">
-          Unbought/new scan: <strong style="color:#86efac;">$5.00 min / $10.00 max</strong> ($5 Hazard, $5 Tree of Concern). Already bought/scanned: <strong style="color:#38bdf8;">$0.00</strong>.
         </div>
         <form method="POST" style="display:flex;flex-direction:column;gap:10px;">
           <input type="hidden" name="action" value="add_adhoc" />
           <input type="text" name="adhoc_address" placeholder="Property address..." required style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
-          <input type="text" name="adhoc_hazard" placeholder="Hazard trees (optional)..." style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
-          <input type="text" name="adhoc_trees_of_concern" placeholder="Trees of concern (optional)..." style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
             <button type="button" onclick="document.getElementById('adhoc-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 16px;cursor:pointer;">Cancel</button>
             <button type="submit" class="ctrl-btn btn-start" style="padding:8px 16px;cursor:pointer;">Save</button>
@@ -247,7 +242,7 @@
     </div>
 
     {% set is_our_lead = (cur_appt and (cur_appt.is_our_lead or cur_appt.lead_id or cur_appt.id or cur_appt.hazard or cur_appt.trees_of_concern or cur_appt.species or cur_appt.scan_results or cur_appt.is_adhoc)) %}
-    <section class="lead-card" id="appt-flip-card" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;max-width:100%;box-sizing:border-box;overflow:hidden;">
+    <section class="lead-card" id="appt-flip-card" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;max-width:680px;margin:0 auto;box-sizing:border-box;overflow:hidden;">
       {% if cur_appt and is_our_lead %}
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:4px;font-size:0.74rem;">
         <span id="tree-flip-mode-label" style="color:#fbbf24;font-weight:800;">Hazard Trees</span>
@@ -268,11 +263,9 @@
           {% if cur_appt and is_our_lead %}
             <div id="tree-view-hazard" style="display:block;font-size:0.82rem;color:#fde68a;">
               <strong>Hazard Trees:</strong> {{ cur_appt.hazard or "None flagged on scan" }}
-              {% if cur_appt.charge_note %} &bull; <span style="color:#86efac;">{{ cur_appt.charge_note }}</span>{% endif %}
             </div>
             <div id="tree-view-concern" style="display:none;font-size:0.82rem;color:#bae6fd;">
               <strong>Trees of Concern:</strong> {{ cur_appt.trees_of_concern or "None flagged on scan" }}
-              {% if cur_appt.charge_note %} &bull; <span style="color:#86efac;">{{ cur_appt.charge_note }}</span>{% endif %}
             </div>
           {% endif %}
           <p>
