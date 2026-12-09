@@ -110,7 +110,7 @@
 </style>
 </head>
 <body>
-  {% set cur_month = selected_month or "2026-10" %}
+  {% set cur_month = selected_month or "2026-12" %}
   {% set months_list = months or [
     ("2026-11", "Nov 2026"), ("2026-10", "Oct 2026"), ("2026-09", "Sep 2026"),
     ("2026-08", "Aug 2026"), ("2026-07", "Jul 2026"), ("2026-06", "Jun 2026"),
@@ -165,6 +165,17 @@
       {% endfor %}
     </nav>
 
+    {% set _ts = today_stats if today_stats is defined and today_stats else {} %}
+    <section class="panel">
+      <h2>Today&apos;s Live Field Activity</h2>
+      <div class="metrics-row">
+        <span>Scheduled Appts: {{ _ts.appts_set or 0 }}</span>
+        <span>Completed Appts: {{ _ts.appts_completed or 0 }}</span>
+        <span>Sold: {{ sold_count or 0 }}</span>
+        <span>Open Callbacks / No-Shows: {{ _ts.open_followups or 0 }}</span>
+      </div>
+    </section>
+
     <section class="panel">
       <h2>{{ cur_month }} Days Reported</h2>
       {% if daily_rows %}
@@ -201,6 +212,7 @@
             <tr style="text-align:left;border-bottom:1px solid #334155;color:#94a3b8;">
               <th style="padding:6px 8px;">Status</th>
               <th style="padding:6px 8px;">Source</th>
+              <th style="padding:6px 8px;">Address</th>
               <th style="padding:6px 8px;">Homeowner &amp; Phone</th>
               <th style="padding:6px 8px;">Notes</th>
             </tr>
@@ -212,13 +224,14 @@
                 <tr style="border-bottom:1px solid #1e293b;">
                   <td style="padding:6px 8px;">{{ 'Done' if r.done else 'Open' }}</td>
                   <td style="padding:6px 8px;">{{ r.source or 'Callback' }}</td>
+                  <td style="padding:6px 8px;">{{ r.address or '-' }}</td>
                   <td style="padding:6px 8px;">{{ r.homeowner_phone or r.name or '-' }}</td>
                   <td style="padding:6px 8px;">{{ r.note or r.result or '-' }}</td>
                 </tr>
               {% endfor %}
             {% else %}
               <tr>
-                <td colspan="4" style="padding:8px;color:#94a3b8;">No callbacks queued yet.</td>
+                <td colspan="5" style="padding:8px;color:#94a3b8;">No callbacks queued yet.</td>
               </tr>
             {% endif %}
           </tbody>

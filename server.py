@@ -1950,11 +1950,75 @@ def d2_reports():
                 cbs[idx]["note"] = (request.form.get("note") or "").strip()
                 flash_msg = "Saved callback note."
 
-    d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
+    now_dt = datetime.now()
+    cur_ym = now_dt.strftime("%Y-%m")
+    selected_month = (request.args.get("month") or cur_ym).strip()
+
+    months = []
+    yr, mo = now_dt.year, now_dt.month
+    for _ in range(12):
+        code = f"{yr:04d}-{mo:02d}"
+        lbl = datetime(yr, mo, 1).strftime("%b %Y")
+        months.append((code, lbl))
+        mo -= 1
+        if mo < 1:
+            mo = 12
+            yr -= 1
+
+    base_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
+    d2_callbacks = [dict(r) if isinstance(r, dict) else {"note": str(r)} for r in base_callbacks]
+
+    d5_st = td.get("d5_state") if isinstance(td.get("d5_state"), dict) else {}
+    d5_appts = d5_st.get("appointments") if isinstance(d5_st.get("appointments"), list) else []
+    d5_sold_appts = 0
+    for ap in d5_appts:
+        if not isinstance(ap, dict):
+            continue
+        out_lbl = str(ap.get("outcome") or "").strip()
+        if out_lbl == "Sold":
+            d5_sold_appts += 1
+        elif out_lbl in ("Sorry We Missed You", "Call Back"):
+            addr_txt = str(ap.get("address") or "").strip()
+            ho_txt = str(ap.get("homeowner") or "Homeowner").strip()
+            ph_txt = str(ap.get("phone") or "").strip()
+            hp_txt = f"{ho_txt} ({ph_txt})" if ph_txt and ph_txt != "-" else ho_txt
+            note_txt = f"{addr_txt} — {out_lbl}" if addr_txt else out_lbl
+            d2_callbacks.append({
+                "done": bool(ap.get("done")),
+                "source": f"Inspector ({out_lbl})",
+                "address": addr_txt or "-",
+                "homeowner_phone": hp_txt,
+                "note": note_txt,
+            })
+
     history = list(td.get("usage_history") or [])
+    month_history = [x for x in history if isinstance(x, dict) and str(x.get("month") or x.get("date") or "").startswith(selected_month)]
+    daily_rows = list(td.get("daily_reports") or [])
+    if isinstance(daily_rows, list):
+        daily_rows = [r for r in daily_rows if isinstance(r, dict) and str(r.get("date") or r.get("month") or "").startswith(selected_month)]
+    else:
+        daily_rows = []
+
+    leads_bought = int(td.get("leads_bought") or sum(int(x.get("leads_bought") or x.get("leads_run") or 0) for x in month_history))
+    spend = float(td.get("lead_spend") or sum(float(x.get("spend") or 0) for x in month_history))
+    sold_count = max(
+        int(td.get("sold_today") or 0),
+        d5_sold_appts,
+        sum(int(x.get("sold") or 0) for x in month_history),
+    )
+    cost_per_lead = (spend / leads_bought) if leads_bought > 0 else 0.0
+    cost_per_sold = (spend / sold_count) if sold_count > 0 else 0.0
+
+    today_stats = {
+        "appts_set": len(d5_appts),
+        "appts_completed": sum(1 for a in d5_appts if isinstance(a, dict) and a.get("completed")),
+        "sold_today": sold_count,
+        "open_followups": sum(1 for r in d2_callbacks if not r.get("done")),
+    }
+
     totals = {
-        "leads_run": sum(int(x.get("leads_run") or 0) for x in history),
-        "appointments_set": sum(int(x.get("appointments_set") or 0) for x in history),
+        "leads_run": sum(int(x.get("leads_run") or 0) for x in history) + len(d5_appts),
+        "appointments_set": max(len(d5_appts), sum(int(x.get("appointments_set") or 0) for x in history)),
         "callbacks": max(len(d2_callbacks), sum(int(x.get("callbacks") or 0) for x in history)),
         "revenue": sum(float(x.get("revenue") or 0) for x in history),
     }
@@ -1964,6 +2028,15 @@ def d2_reports():
         tenant=td,
         reserved_zips=reserved_zips,
         assigned_zips=reserved_zips,
+        months=months,
+        selected_month=selected_month,
+        daily_rows=daily_rows,
+        leads_bought=leads_bought,
+        spend=spend,
+        sold_count=sold_count,
+        cost_per_lead=cost_per_lead,
+        cost_per_sold=cost_per_sold,
+        today_stats=today_stats,
         d2_callbacks=d2_callbacks,
         usage_history=history,
         totals=totals,
@@ -1995,8 +2068,10 @@ def d2_reports_callbacks_pdf():
             done_lbl = "[DONE]" if r.get("done") else "[OPEN]"
             src_lbl = r.get("source") or "Callback"
             hp_lbl = r.get("homeowner_phone") or r.get("name") or "Lead"
+            addr_lbl = r.get("address") or ""
             note_lbl = r.get("note") or r.get("result") or ""
-            lines.append(f"{i}. {done_lbl} {src_lbl} | {hp_lbl} | {note_lbl}")
+            addr_part = f" | {addr_lbl}" if addr_lbl else ""
+            lines.append(f"{i}. {done_lbl} {src_lbl}{addr_part} | {hp_lbl} | {note_lbl}")
 
     # Build a clean, valid minimal single-page PDF byte stream
     text_ops = ["BT", "/F1 11 Tf", "50 740 Td", "15 TL"]
