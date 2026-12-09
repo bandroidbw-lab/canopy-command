@@ -505,5 +505,15 @@ function ccOpenHelp(title, body) {
   ensureOpenOnCurrent();
 })();
 </script>
+<script>
+document.addEventListener("keydown", function(e) {
+  if (e.key === "Escape") {
+    var m1 = document.getElementById("appt-modal-backdrop");
+    var m2 = document.getElementById("adhoc-modal-backdrop");
+    if (m1) m1.style.display = "none";
+    if (m2) m2.style.display = "none";
+  }
+});
+</script>
 </body>
 </html>
