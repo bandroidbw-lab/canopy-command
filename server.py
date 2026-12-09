@@ -2184,10 +2184,11 @@ def d2_reports_drops_pdf():
     for off in offsets[1:]:
         pdf_out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
     pdf_out.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii"))
-    resp = make_response(bytes(pdf_out))
-    resp.headers["Content-Type"] = "application/pdf"
-    resp.headers["Content-Disposition"] = "attachment; filename=d2-drops-report.pdf"
-    return resp
+    return app.response_class(
+        bytes(pdf_out),
+        mimetype="application/pdf",
+        headers={"Content-Disposition": "attachment; filename=d2-drops-report.pdf"},
+    )
 
 @app.route("/d2/account", methods=["GET", "POST"])
 def d2_account():
