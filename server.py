@@ -1774,6 +1774,23 @@ def d2_d3_packet_pdf():
 
 
 @app.route("/d2/d5-live", methods=["GET", "POST"])
+
+def _record_d5_outcome(tenant_obj, d5_obj, appt_item, outcome_label, extra_info=""):
+    import datetime as _dt
+    ts = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+    entry = {
+        "timestamp": ts,
+        "outcome": outcome_label,
+        "address": (appt_item.get("address") if appt_item else "Ad Hoc / Unscheduled") or "Appointment",
+        "homeowner": (appt_item.get("homeowner") if appt_item else "") or "",
+        "phone": (appt_item.get("phone") if appt_item else "-") or "-",
+        "time": (appt_item.get("time") if appt_item else "") or "",
+        "details": extra_info,
+    }
+    d5_obj.setdefault("outcome_log", []).append(entry)
+    tenant_obj.setdefault("inspector_activity_log", []).append(entry)
+    return entry
+
 def d2_d5_live():
     t = current_tenant()
     if not t:
@@ -1828,42 +1845,71 @@ def d2_d5_live():
                 item = appts[idx]
                 item["completed"] = True
                 item["outcome"] = "Sorry We Missed You"
+                d5["missed_today"] = int(d5.get("missed_today") or 0) + 1
+                t["missed_today"] = int(t.get("missed_today") or 0) + 1
+                _record_d5_outcome(t, d5, item, "Sorry We Missed You")
                 d5["driving_to_next_sec"] = 240
                 d5["total_driving_sec"] = int(d5.get("total_driving_sec") or 0) + 240
                 _advance_appt(idx)
-                flash_msg = f"Marked 'Sorry We Missed You' for {item.get('address') or 'Appointment'}."
+                flash_msg = f"Confirmed 'Sorry We Missed You' for {item.get('address') or 'Appointment'}."
             else:
-                flash_msg = "No scheduled appointment selected."
+                _record_d5_outcome(t, d5, None, "Sorry We Missed You", "No scheduled appointment selected")
+                flash_msg = "Logged 'Sorry We Missed You' (no scheduled appointment)."
         elif act == "callback_appt":
+            cb_time = (request.form.get("callback_time") or "").strip()
+            cb_phone = (request.form.get("callback_phone") or "").strip()
+            info_parts = []
+            if cb_time:
+                info_parts.append(f"Callback: {cb_time}")
+            if cb_phone:
+                info_parts.append(f"Phone: {cb_phone}")
+            info_str = " | ".join(info_parts)
+            d5["callbacks_today"] = int(d5.get("callbacks_today") or 0) + 1
+            t["callbacks_today"] = int(t.get("callbacks_today") or 0) + 1
             if appts:
                 item = appts[idx]
                 item["completed"] = True
                 item["outcome"] = "Call Back"
-                d5["talk_time_sec"] = int(d5.get("talk_time_sec") or 0) + 180
-                cbs = t.setdefault("callbacks", [])
-                cbs.append({
-                    "address": item.get("address") or "",
-                    "homeowner": item.get("homeowner") or "Homeowner",
-                    "phone": item.get("phone") or "",
-                    "time": item.get("time") or "",
-                    "note": "Inspector requested Call Back",
-                    "done": False,
-                })
+                if cb_time:
+                    item["callback_time"] = cb_time
+                if cb_phone:
+                    item["phone"] = cb_phone
+                _record_d5_outcome(t, d5, item, "Call Back", info_str)
                 _advance_appt(idx)
-                flash_msg = f"Logged 'Call Back' for {item.get('address') or 'Appointment'}."
+                flash_msg = f"Confirmed 'Call Back' for {item.get('address') or 'Appointment'}{(' (' + info_str + ')') if info_str else ''}."
             else:
-                flash_msg = "No scheduled appointment selected."
+                _record_d5_outcome(t, d5, None, "Call Back", info_str)
+                flash_msg = f"Logged 'Call Back'{(' (' + info_str + ')') if info_str else ''}."
+        elif act == "pitched_appt":
+            d5["pitched_today"] = int(d5.get("pitched_today") or 0) + 1
+            t["pitched_today"] = int(t.get("pitched_today") or 0) + 1
+            if appts:
+                item = appts[idx]
+                item["completed"] = True
+                item["outcome"] = "Pitched / Not Sold"
+                _record_d5_outcome(t, d5, item, "Pitched / Not Sold", "Confirmed pitched, not sold")
+                _advance_appt(idx)
+                flash_msg = f"Confirmed 'Pitched / Not Sold' for {item.get('address') or 'Appointment'}."
+            else:
+                _record_d5_outcome(t, d5, None, "Pitched / Not Sold", "Confirmed pitched, not sold")
+                flash_msg = "Logged 'Pitched / Not Sold'."
         elif act == "sold_appt":
+            sold_when = (request.form.get("sold_when") or "").strip()
+            sold_note = f"Sold at: {sold_when}" if sold_when else "Sold confirmed"
+            d5["sold_today"] = int(d5.get("sold_today") or 0) + 1
+            t["sold_today"] = int(t.get("sold_today") or 0) + 1
             if appts:
                 item = appts[idx]
                 item["completed"] = True
                 item["outcome"] = "Sold"
-                d5["talk_time_sec"] = int(d5.get("talk_time_sec") or 0) + 300
-                t["sold_today"] = int(t.get("sold_today") or 0) + 1
+                if sold_when:
+                    item["sold_at"] = sold_when
+                _record_d5_outcome(t, d5, item, "Sold", sold_note)
                 _advance_appt(idx)
-                flash_msg = f"Marked 'Sold' for {item.get('address') or 'Appointment'}!"
+                flash_msg = f"Confirmed 'Sold' for {item.get('address') or 'Appointment'}{(' (' + sold_when + ')') if sold_when else ''}."
             else:
-                flash_msg = "No scheduled appointment selected."
+                _record_d5_outcome(t, d5, None, "Sold", sold_note)
+                flash_msg = f"Confirmed 'Sold'{(' (' + sold_when + ')') if sold_when else ''}."
         elif act == "add_adhoc":
             tier_low = str(t.get("tier") or "").strip().lower()
             allowed = (

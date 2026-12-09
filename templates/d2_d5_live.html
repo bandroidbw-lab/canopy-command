@@ -160,11 +160,12 @@
     <button type="button" onclick="var dr=document.getElementById('ham-drawer');var bg=document.getElementById('ham-backdrop');if(dr)dr.classList.remove('open');if(bg){bg.classList.remove('open');bg.style.display='none';}var m=document.getElementById('appt-modal-backdrop');if(m)m.style.display='flex';" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer;">+ Add Appt</button>
     <button type="button" onclick="var dr=document.getElementById('ham-drawer');var bg=document.getElementById('ham-backdrop');if(dr)dr.classList.remove('open');if(bg){bg.classList.remove('open');bg.style.display='none';}var am=document.getElementById('adhoc-modal-backdrop');if(am){am.style.display='flex';var inp=am.querySelector('input[name=adhoc_address]');if(inp)inp.focus();}" class="ham-link" style="text-align:left;background:#1e3a8a;border:1px solid #38bdf8;color:#e0f2fe;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer;">+ Ad Hoc</button>
     <div style="border-top:1px solid #334155;margin:6px 0 2px;padding-top:8px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Outcomes</div>
-    <form method="POST" style="display:flex;flex-direction:column;gap:8px;">
-      <button type="submit" name="action" value="missed_appt" class="ctrl-btn btn-missed" style="width:100%;min-height:44px;font-size:0.92rem;">Sorry We Missed You</button>
-      <button type="submit" name="action" value="callback_appt" class="ctrl-btn btn-callback" style="width:100%;min-height:44px;font-size:0.92rem;">Call Back</button>
-      <button type="submit" name="action" value="sold_appt" class="ctrl-btn btn-sold" style="width:100%;min-height:44px;font-size:0.92rem;">Sold</button>
-    </form>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button type="button" onclick="ccOpenOutcomePopup('missed')" class="ctrl-btn btn-missed" style="width:100%;min-height:42px;font-size:0.9rem;cursor:pointer;">Sorry We Missed You</button>
+      <button type="button" onclick="ccOpenOutcomePopup('callback')" class="ctrl-btn btn-callback" style="width:100%;min-height:42px;font-size:0.9rem;cursor:pointer;">Call Back</button>
+      <button type="button" onclick="ccOpenOutcomePopup('pitched')" class="ctrl-btn btn-nav" style="width:100%;min-height:42px;font-size:0.9rem;border-color:#f59e0b;color:#fde68a;cursor:pointer;">Pitched / Not Sold</button>
+      <button type="button" onclick="ccOpenOutcomePopup('sold')" class="ctrl-btn btn-sold" style="width:100%;min-height:42px;font-size:0.9rem;cursor:pointer;">Sold</button>
+    </div>
     <a class="ham-link" href="/logout" style="margin-top:auto;border-top:1px solid #334155;padding-top:12px;color:#fca5a5;font-weight:700;">Log Out</a>
   </nav>
 
@@ -507,6 +508,142 @@ document.addEventListener("keydown", function(e) {
     if (m2) m2.style.display = "none";
   }
 });
+</script>
+<div id="outcome-modal-backdrop" onclick="if(event.target===this){this.style.display='none';}" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.78);z-index:1300;align-items:center;justify-content:center;padding:16px;">
+    <div onclick="event.stopPropagation();" style="background:#1e293b;border:1px solid #475569;border-radius:12px;width:100%;max-width:390px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.55);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong id="outcome-modal-title" style="color:#f8fafc;font-size:1rem;">Confirm Outcome</strong>
+        <button type="button" onclick="document.getElementById('outcome-modal-backdrop').style.display='none';" class="ham-btn" aria-label="Close" style="min-width:34px;min-height:34px;font-size:1.15rem;line-height:1;cursor:pointer;">&times;</button>
+      </div>
+
+      <!-- 1. Sorry We Missed You -->
+      <form method="POST" id="outcome-form-missed" style="display:none;flex-direction:column;gap:10px;">
+        <input type="hidden" name="action" value="missed_appt" />
+        <p style="margin:0;font-size:0.86rem;color:#cbd5e1;">Confirm logging <strong>Sorry We Missed You</strong> for this stop?</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" onclick="document.getElementById('outcome-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
+          <button type="submit" class="ctrl-btn btn-missed" style="padding:8px 16px;cursor:pointer;">Confirm</button>
+        </div>
+      </form>
+
+      <!-- 2. Call Back (time + phone + double verification) -->
+      <form method="POST" id="outcome-form-callback" style="display:none;flex-direction:column;gap:10px;">
+        <input type="hidden" name="action" value="callback_appt" />
+        <label style="font-size:0.78rem;color:#cbd5e1;">Callback Time
+          <input type="text" id="cb-time-input" name="callback_time" value="04:00 PM" style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+        </label>
+        <label id="cb-phone-row" style="font-size:0.78rem;color:#cbd5e1;">Confirm Phone Number
+          <input type="text" id="cb-phone-input" name="callback_phone" value="{{ cur_appt.phone if cur_appt and cur_appt.phone else '' }}" placeholder="(704) 555-0199" style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+        </label>
+        <div id="cb-d3-note" style="display:none;font-size:0.76rem;color:#86efac;">Confirmed twice by D3 — change above only if needed.</div>
+        <div id="cb-verify-msg" style="display:none;font-size:0.78rem;color:#fde68a;font-weight:700;">Tap Confirm Call Back once more to double-verify.</div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" onclick="document.getElementById('outcome-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
+          <button type="submit" id="cb-double-verify-btn" class="ctrl-btn btn-callback" style="padding:8px 16px;cursor:pointer;">Confirm Call Back</button>
+        </div>
+      </form>
+
+      <!-- 3. Pitched / Not Sold -->
+      <form method="POST" id="outcome-form-pitched" style="display:none;flex-direction:column;gap:10px;">
+        <input type="hidden" name="action" value="pitched_appt" />
+        <p style="margin:0;font-size:0.86rem;color:#cbd5e1;">Confirm this appointment was <strong>pitched and not sold</strong>?</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" onclick="document.getElementById('outcome-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
+          <button type="submit" class="ctrl-btn btn-start" style="padding:8px 16px;cursor:pointer;">Confirm Pitched</button>
+        </div>
+      </form>
+
+      <!-- 4. Sold (confirm when sold, no amount needed) -->
+      <form method="POST" id="outcome-form-sold" style="display:none;flex-direction:column;gap:10px;">
+        <input type="hidden" name="action" value="sold_appt" />
+        <label style="font-size:0.78rem;color:#cbd5e1;">Sold When
+          <input type="text" id="sold-when-input" name="sold_when" value="Today" style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" onclick="document.getElementById('outcome-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
+          <button type="submit" class="ctrl-btn btn-sold" style="padding:8px 16px;cursor:pointer;">Confirm Sold</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+(function() {
+  var d3ConfirmedCount = {{ (cur_appt.d3_confirm_count if cur_appt and cur_appt.d3_confirm_count else (1 if cur_appt and cur_appt.d3_confirmed else 0)) | int }};
+  var cbVerifiedOnce = false;
+
+  window.ccOpenOutcomePopup = function(kind) {
+    var dr = document.getElementById("ham-drawer");
+    var bg = document.getElementById("ham-backdrop");
+    if (dr) dr.classList.remove("open");
+    if (bg) { bg.classList.remove("open"); bg.style.display = "none"; }
+
+    var backdrop = document.getElementById("outcome-modal-backdrop");
+    var titleEl = document.getElementById("outcome-modal-title");
+    var forms = {
+      missed: document.getElementById("outcome-form-missed"),
+      callback: document.getElementById("outcome-form-callback"),
+      pitched: document.getElementById("outcome-form-pitched"),
+      sold: document.getElementById("outcome-form-sold")
+    };
+    Object.keys(forms).forEach(function(k) {
+      if (forms[k]) forms[k].style.display = (k === kind) ? "flex" : "none";
+    });
+
+    var titles = {
+      missed: "Confirm Sorry We Missed You",
+      callback: "Confirm Call Back",
+      pitched: "Confirm Pitched / Not Sold",
+      sold: "Confirm Sold"
+    };
+    if (titleEl) titleEl.textContent = titles[kind] || "Confirm Outcome";
+
+    if (kind === "callback") {
+      cbVerifiedOnce = false;
+      var noteEl = document.getElementById("cb-d3-note");
+      var verifyMsg = document.getElementById("cb-verify-msg");
+      var btnEl = document.getElementById("cb-double-verify-btn");
+      if (noteEl) noteEl.style.display = (d3ConfirmedCount >= 2) ? "block" : "none";
+      if (verifyMsg) verifyMsg.style.display = "none";
+      if (btnEl) btnEl.textContent = "Confirm Call Back";
+      var now = new Date();
+      var soldInp = document.getElementById("sold-when-input");
+      if (soldInp && !soldInp.value) soldInp.value = now.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+    }
+
+    if (kind === "sold") {
+      var sInp = document.getElementById("sold-when-input");
+      if (sInp) {
+        var d = new Date();
+        sInp.value = d.toLocaleDateString() + " " + d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+      }
+    }
+
+    if (backdrop) backdrop.style.display = "flex";
+  };
+
+  var cbForm = document.getElementById("outcome-form-callback");
+  if (cbForm) {
+    cbForm.addEventListener("submit", function(ev) {
+      if (!cbVerifiedOnce) {
+        ev.preventDefault();
+        cbVerifiedOnce = true;
+        var verifyMsg = document.getElementById("cb-verify-msg");
+        var btnEl = document.getElementById("cb-double-verify-btn");
+        if (verifyMsg) verifyMsg.style.display = "block";
+        if (btnEl) btnEl.textContent = "Double-Verify Call Back";
+      }
+    });
+  }
+
+  var prevEsc = document.onkeydown;
+  document.addEventListener("keydown", function(e) {
+    if (e.key === "Escape") {
+      var om = document.getElementById("outcome-modal-backdrop");
+      if (om) om.style.display = "none";
+    }
+  });
+})();
 </script>
 </body>
 </html>
