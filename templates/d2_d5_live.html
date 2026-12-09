@@ -174,6 +174,7 @@
     </div>
     <div class="brand-center">Canopy Command</div>
     <div class="topbar-right" style="gap:6px;align-items:center;">
+      <button type="button" id="open-appt-modal" class="btn-top" style="border-color:#22c55e;color:#86efac;">+ Add Appt</button>
       <button type="button" id="toggle-adhoc-bar" class="btn-top" style="border-color:#38bdf8;color:#38bdf8;">+ Ad Hoc</button>
       <a href="/logout" class="btn-top">Log Out</a>
     </div>
@@ -181,6 +182,31 @@
 
   <div class="counter-strip">
     Appointments Set: {{ total_appts }} &nbsp;&bull;&nbsp; Appointments Left: {{ left_appts }}{% if flash_msg %} &nbsp;&bull;&nbsp; <span style="color:#86efac;">{{ flash_msg }}</span>{% endif %}
+  </div>
+
+  <div id="appt-modal-backdrop" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:1200;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#1e293b;border:1px solid #475569;border-radius:12px;width:100%;max-width:400px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong style="color:#86efac;font-size:1rem;">Add Own Appointment</strong>
+        <button type="button" id="close-appt-modal" class="ham-btn" style="min-width:32px;min-height:32px;">&times;</button>
+      </div>
+      <form method="POST" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="hidden" name="action" value="add_custom_appt" />
+        <input type="text" name="custom_address" placeholder="Street address, city, ZIP..." required style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <input type="text" name="custom_time" value="02:00 PM" placeholder="Time (e.g. 02:00 PM)" style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
+          <select name="placement" style="min-height:38px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.85rem;">
+            <option value="next">Insert Next</option>
+            <option value="end">Add to End</option>
+          </select>
+        </div>
+        <input type="text" name="custom_homeowner" placeholder="Homeowner name (optional)" style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" id="cancel-appt-modal" class="ctrl-btn btn-nav" style="padding:0 14px;">Cancel</button>
+          <button type="submit" class="ctrl-btn btn-start" style="padding:0 16px;">Add to Route</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <main class="shell">
@@ -329,6 +355,18 @@
         cardBack.style.display = showingBack ? "block" : "none";
         flipBtn.textContent = showingBack ? "Appt Info" : "Scan Results";
       });
+    }
+
+    const openApptBtn = document.getElementById("open-appt-modal");
+    const closeApptBtn = document.getElementById("close-appt-modal");
+    const cancelApptBtn = document.getElementById("cancel-appt-modal");
+    const apptModal = document.getElementById("appt-modal-backdrop");
+    if (openApptBtn && apptModal) {
+      const setModal = (show) => { apptModal.style.display = show ? "flex" : "none"; };
+      openApptBtn.addEventListener("click", () => setModal(true));
+      if (closeApptBtn) closeApptBtn.addEventListener("click", () => setModal(false));
+      if (cancelApptBtn) cancelApptBtn.addEventListener("click", () => setModal(false));
+      apptModal.addEventListener("click", (e) => { if (e.target === apptModal) setModal(false); });
     }
 
     new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("route-map"));

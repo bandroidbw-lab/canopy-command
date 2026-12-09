@@ -1860,6 +1860,33 @@ def d2_d5_live():
                 appts.append(card)
                 d5["current_index"] = len(appts) - 1
                 flash_msg = f"Ad Hoc card added ({addr})."
+        elif act == "add_custom_appt":
+            addr = (request.form.get("custom_address") or "").strip()
+            appt_time = (request.form.get("custom_time") or "02:00 PM").strip()
+            homeowner = (request.form.get("custom_homeowner") or "Own Appointment").strip()
+            placement = (request.form.get("placement") or "next").strip()
+            if not addr:
+                flash_msg = "Please enter an address for the appointment."
+            else:
+                card = {
+                    "appt_id": f"OWN-{len(appts) + 101}",
+                    "is_our_lead": False,
+                    "is_adhoc": False,
+                    "time": appt_time,
+                    "spread_hours": t.get("appt_spread_hours", 1.5),
+                    "address": addr,
+                    "homeowner": homeowner,
+                    "phone": "-",
+                    "outcome": "Scheduled",
+                }
+                if placement == "next" and appts:
+                    ins_at = min(idx + 1, len(appts))
+                    appts.insert(ins_at, card)
+                    d5["current_index"] = ins_at
+                else:
+                    appts.append(card)
+                    d5["current_index"] = len(appts) - 1
+                flash_msg = f"Added appointment ({addr}) at {appt_time}."
 
     cur_idx = min(max(0, int(d5.get("current_index") or 0)), max(0, len(appts) - 1)) if appts else 0
     cur_appt = appts[cur_idx] if appts else None
