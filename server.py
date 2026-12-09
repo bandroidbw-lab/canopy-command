@@ -4805,6 +4805,7 @@ def d6_phone_pay(tenant_key):
                 cents = int(round(amount_val * 100))
                 base_url = request.host_url.rstrip("/")
                 session = stripe.checkout.Session.create(
+                    managed_payments={"enabled": False},
                     mode="payment",
                     line_items=[{
                         "price_data": {
