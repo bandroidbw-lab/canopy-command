@@ -1899,8 +1899,19 @@ def d2_d5_live():
             appt_time = (request.form.get("custom_time") or "02:00 PM").strip()
             homeowner = (request.form.get("custom_homeowner") or "Own Appointment").strip()
             placement = (request.form.get("placement") or "next").strip()
+            norm_new_time = " ".join(appt_time.upper().split())
+            conflict_appt = next(
+                (
+                    a for a in appts
+                    if not a.get("completed")
+                    and " ".join((a.get("time") or "").upper().split()) == norm_new_time
+                ),
+                None,
+            )
             if not addr:
                 flash_msg = "Please enter an address for the appointment."
+            elif conflict_appt:
+                flash_msg = f"Time conflict: {appt_time} is already scheduled ({conflict_appt.get('address') or 'Existing Appt'}). Pick an open time."
             else:
                 card = {
                     "appt_id": f"OWN-{len(appts) + 101}",

@@ -190,15 +190,35 @@
         <strong style="color:#86efac;font-size:1rem;">Add Own Appointment</strong>
         <button type="button" id="close-appt-modal" class="ham-btn" style="min-width:32px;min-height:32px;">&times;</button>
       </div>
-      <form method="POST" style="display:flex;flex-direction:column;gap:10px;">
+      {% set _booked_times = [] %}
+      {% for _a in (d5.appointments if d5 and d5.appointments else []) %}
+        {% if not _a.completed and _a.time %}
+          {% set _ = _booked_times.append(_a.time) %}
+        {% endif %}
+      {% endfor %}
+      <div id="appt-booked-list" style="margin-bottom:8px;padding:7px 9px;border-radius:8px;background:#0f172a;border:1px solid #334155;font-size:0.78rem;color:#cbd5e1;">
+        <strong style="color:#94a3b8;">Scheduled:</strong>
+        {% if _booked_times %}
+          <span style="color:#fbbf24;font-weight:700;">{{ _booked_times | join(', ') }}</span>
+        {% else %}
+          <span style="color:#86efac;">No times booked yet</span>
+        {% endif %}
+      </div>
+      <div id="appt-conflict-warn" style="display:none;margin-bottom:8px;padding:7px 9px;border-radius:8px;background:#451a03;border:1px solid #f59e0b;color:#fde68a;font-size:0.78rem;font-weight:700;"></div>
+      <form method="POST" id="custom-appt-form" style="display:flex;flex-direction:column;gap:10px;">
         <input type="hidden" name="action" value="add_custom_appt" />
         <input type="text" name="custom_address" placeholder="Street address, city, ZIP..." required style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <input type="text" name="custom_time" value="02:00 PM" placeholder="Time (e.g. 02:00 PM)" style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
+          <input type="text" id="custom-appt-time" name="custom_time" value="02:00 PM" placeholder="Time (e.g. 02:00 PM)" style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
           <select name="placement" style="min-height:38px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.85rem;">
             <option value="next">Insert Next</option>
             <option value="end">Add to End</option>
           </select>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+          <button type="button" id="appt-step-back" style="min-height:32px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:0.78rem;font-weight:700;cursor:pointer;">-30m</button>
+          <button type="button" id="appt-step-fwd" style="min-height:32px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:0.78rem;font-weight:700;cursor:pointer;">+30m</button>
+          <button type="button" id="appt-next-open" style="min-height:32px;border-radius:7px;border:1px solid #10b981;background:#064e3b;color:#ecfdf5;font-size:0.78rem;font-weight:700;cursor:pointer;">Next Open</button>
         </div>
         <input type="text" name="custom_homeowner" placeholder="Homeowner name (optional)" style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
@@ -389,5 +409,82 @@ function ccOpenHelp(title, body) {
 }
 </script>
 
+<script>
+(function() {
+  var booked = {{ _booked_times | tojson }};
+  var bookedNorm = booked.map(function(t) { return String(t || "").trim().toUpperCase().replace(/\s+/g, " "); });
+  var inp = document.getElementById("custom-appt-time");
+  var warn = document.getElementById("appt-conflict-warn");
+  var btnBack = document.getElementById("appt-step-back");
+  var btnFwd = document.getElementById("appt-step-fwd");
+  var btnOpen = document.getElementById("appt-next-open");
+  if (!inp) return;
+
+  function parseMinutes(str) {
+    var m = String(str || "").trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (!m) return 14 * 60;
+    var h = parseInt(m[1], 10) % 12;
+    var min = parseInt(m[2], 10);
+    if (m[3].toUpperCase() === "PM") h += 12;
+    return h * 60 + min;
+  }
+
+  function formatMinutes(total) {
+    total = ((total % (24 * 60)) + (24 * 60)) % (24 * 60);
+    var h24 = Math.floor(total / 60);
+    var min = total % 60;
+    var ampm = h24 >= 12 ? "PM" : "AM";
+    var h12 = h24 % 12;
+    if (h12 === 0) h12 = 12;
+    return (h12 < 10 ? "0" : "") + h12 + ":" + (min < 10 ? "0" : "") + min + " " + ampm;
+  }
+
+  function isTaken(label) {
+    var norm = String(label || "").trim().toUpperCase().replace(/\s+/g, " ");
+    return bookedNorm.indexOf(norm) !== -1;
+  }
+
+  function checkConflict() {
+    var cur = inp.value;
+    if (isTaken(cur)) {
+      warn.style.display = "block";
+      warn.textContent = "Already scheduled at " + cur + " — tap -30m, +30m, or Next Open.";
+      inp.style.borderColor = "#f59e0b";
+    } else {
+      warn.style.display = "none";
+      inp.style.borderColor = "#475569";
+    }
+  }
+
+  function jumpToOpen() {
+    var curMin = parseMinutes(inp.value);
+    for (var i = 0; i < 24; i++) {
+      var cand = formatMinutes(curMin + i * 30);
+      if (!isTaken(cand)) {
+        inp.value = cand;
+        break;
+      }
+    }
+    checkConflict();
+  }
+
+  if (btnBack) btnBack.addEventListener("click", function() {
+    inp.value = formatMinutes(parseMinutes(inp.value) - 30);
+    checkConflict();
+  });
+  if (btnFwd) btnFwd.addEventListener("click", function() {
+    inp.value = formatMinutes(parseMinutes(inp.value) + 30);
+    checkConflict();
+  });
+  if (btnOpen) btnOpen.addEventListener("click", jumpToOpen);
+  inp.addEventListener("input", checkConflict);
+
+  if (isTaken(inp.value)) {
+    jumpToOpen();
+  } else {
+    checkConflict();
+  }
+})();
+</script>
 </body>
 </html>
