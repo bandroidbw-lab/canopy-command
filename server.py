@@ -1874,7 +1874,35 @@ def d2_d5_live():
                 flash_msg = "Ad Hoc hazard cards require an active Member or Partner plan."
             else:
                 addr = (request.form.get("adhoc_address") or "104 W Marion St, Shelby, NC 28150").strip()
-                haz = (request.form.get("adhoc_hazard") or "Overhanging Limb / Structural Clearance").strip()
+                haz = (request.form.get("adhoc_hazard") or "").strip()
+                toc = (request.form.get("adhoc_trees_of_concern") or "").strip()
+                addr_key = " ".join(addr.lower().split())
+
+                bought_leads = t.get("bought_leads") or t.get("purchased_leads") or []
+                already_bought = any(
+                    " ".join(str((x.get("address") if isinstance(x, dict) else x) or "").lower().split()) == addr_key
+                    for x in bought_leads
+                )
+                scanned_addrs = set(
+                    " ".join(str(x or "").lower().split())
+                    for x in d5.setdefault("scanned_adhoc_addresses", [])
+                )
+                already_scanned = addr_key in scanned_addrs
+
+                if already_bought or already_scanned:
+                    adhoc_charge = 0.0
+                    charge_note = "No charge ($0.00 — already bought or scanned on D2)"
+                else:
+                    raw_charge = (5.0 if haz else 0.0) + (5.0 if toc else 0.0)
+                    adhoc_charge = min(10.0, max(5.0, raw_charge))
+                    charge_note = f"${adhoc_charge:.2f} Ad Hoc scan charge"
+                    scanned_addrs.add(addr_key)
+                    d5["scanned_adhoc_addresses"] = sorted(scanned_addrs)
+
+                haz_display = haz or "None flagged on scan"
+                toc_display = toc or "None flagged on scan"
+                d5["adhoc_charges_total"] = round(float(d5.get("adhoc_charges_total") or 0.0) + adhoc_charge, 2)
+
                 card = {
                     "appt_id": f"ADHOC-{len(d5.setdefault('ad_hoc_cards', [])) + 101}",
                     "is_our_lead": True,
@@ -1884,16 +1912,19 @@ def d2_d5_live():
                     "address": addr,
                     "homeowner": "Ad Hoc / Engine Lookup",
                     "phone": "-",
-                    "hazard": haz,
+                    "hazard": haz_display,
+                    "trees_of_concern": toc_display,
+                    "adhoc_charge": adhoc_charge,
+                    "charge_note": charge_note,
                     "species": "Visual / Lidar Scan Match",
                     "species_lifespan": "Confirm trunk flare & roof clearance on site",
-                    "scan_results": f"Hazard Flag: {haz}",
+                    "scan_results": f"Hazard Trees: {haz_display} | Trees of Concern: {toc_display} | {charge_note}",
                     "outcome": "Ad Hoc Scheduled",
                 }
                 d5.setdefault("ad_hoc_cards", []).append(card)
                 appts.append(card)
                 d5["current_index"] = len(appts) - 1
-                flash_msg = f"Ad Hoc card added ({addr})."
+                flash_msg = f"Ad Hoc saved ({addr}) — {charge_note}."
         elif act == "add_custom_appt":
             addr = (request.form.get("custom_address") or "").strip()
             appt_time = (request.form.get("custom_time") or "02:00 PM").strip()

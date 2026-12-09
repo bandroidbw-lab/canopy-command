@@ -158,7 +158,7 @@
     </div>
     <a class="ham-link" href="/d2/home" style="font-weight:700;">Home</a>
     <button type="button" onclick="var dr=document.getElementById('ham-drawer');var bg=document.getElementById('ham-backdrop');if(dr)dr.classList.remove('open');if(bg){bg.classList.remove('open');bg.style.display='none';}var m=document.getElementById('appt-modal-backdrop');if(m)m.style.display='flex';" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer;">+ Add Appt</button>
-    <button type="button" onclick="var dr=document.getElementById('ham-drawer');var bg=document.getElementById('ham-backdrop');if(dr)dr.classList.remove('open');if(bg){bg.classList.remove('open');bg.style.display='none';}var ab=document.getElementById('adhoc-drawer');if(ab){ab.style.display=(ab.style.display==='none'||!ab.style.display)?'flex':'none';var inp=ab.querySelector('input[name=adhoc_address]');if(inp&&ab.style.display==='flex')inp.focus();}" class="ham-link" style="text-align:left;background:#1e3a8a;border:1px solid #38bdf8;color:#e0f2fe;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer;">+ Ad Hoc</button>
+    <button type="button" onclick="var dr=document.getElementById('ham-drawer');var bg=document.getElementById('ham-backdrop');if(dr)dr.classList.remove('open');if(bg){bg.classList.remove('open');bg.style.display='none';}var am=document.getElementById('adhoc-modal-backdrop');if(am){am.style.display='flex';var inp=am.querySelector('input[name=adhoc_address]');if(inp)inp.focus();}" class="ham-link" style="text-align:left;background:#1e3a8a;border:1px solid #38bdf8;color:#e0f2fe;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer;">+ Ad Hoc</button>
     <div style="border-top:1px solid #334155;margin:6px 0 2px;padding-top:8px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Outcomes</div>
     <form method="POST" style="display:flex;flex-direction:column;gap:8px;">
       <button type="submit" name="action" value="missed_appt" class="ctrl-btn btn-missed" style="width:100%;min-height:44px;font-size:0.92rem;">Sorry We Missed You</button>
@@ -224,46 +224,66 @@
   </div>
 
   <main class="shell">
-    <form method="POST" id="adhoc-drawer" style="display:none;background:#1e293b;border:1px solid #38bdf8;border-radius:10px;padding:8px 12px;max-width:680px;width:100%;margin:0 auto;gap:6px;flex-wrap:wrap;align-items:center;flex-shrink:0;">
-      <input type="hidden" name="action" value="add_adhoc" />
-      <input type="text" name="adhoc_address" placeholder="Property address..." required style="flex:1;min-width:170px;min-height:34px;padding:0 9px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.82rem;" />
-      <input type="text" name="adhoc_hazard" placeholder="Hazard / Tree of concern..." style="flex:1;min-width:160px;min-height:34px;padding:0 9px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.82rem;" />
-      <button type="submit" class="ctrl-btn btn-start" style="min-height:34px;padding:0 12px;">Add Card</button>
-    </form>
-
-    {% set is_our_lead = (cur_appt and (cur_appt.is_our_lead or cur_appt.lead_id or cur_appt.id or cur_appt.hazard or cur_appt.species or cur_appt.scan_results or cur_appt.is_adhoc)) %}
-    <section class="lead-card" id="appt-flip-card">
-      <div class="lead-thumb" style="flex-direction:column;gap:4px;">
-        {% if cur_appt %}
-          <span>Appt #{{ (d5.current_index or 0) + 1 }}</span>
-          {% if is_our_lead %}
-            <button type="button" id="flip-appt-btn" style="padding:2px 6px;border-radius:5px;border:1px solid #38bdf8;background:#0f172a;color:#38bdf8;font-size:0.65rem;font-weight:700;cursor:pointer;">Scan Results</button>
-          {% endif %}
-        {% else %}
-          No Appt
-        {% endif %}
+    <div id="adhoc-modal-backdrop" onclick="if(event.target===this){this.style.display='none';}" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:1200;align-items:center;justify-content:center;padding:16px;">
+      <div onclick="event.stopPropagation();" style="background:#1e293b;border:1px solid #38bdf8;border-radius:12px;width:100%;max-width:400px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="color:#38bdf8;font-size:1rem;">Ad Hoc Scan</strong>
+          <button type="button" onclick="document.getElementById('adhoc-modal-backdrop').style.display='none';" class="ham-btn" aria-label="Close" style="min-width:34px;min-height:34px;font-size:1.15rem;line-height:1;cursor:pointer;">&times;</button>
+        </div>
+        <div style="margin-bottom:10px;padding:7px 9px;border-radius:8px;background:#0f172a;border:1px solid #334155;font-size:0.76rem;color:#cbd5e1;line-height:1.35;">
+          Unbought/new scan: <strong style="color:#86efac;">$5.00 min / $10.00 max</strong> ($5 Hazard, $5 Tree of Concern). Already bought/scanned: <strong style="color:#38bdf8;">$0.00</strong>.
+        </div>
+        <form method="POST" style="display:flex;flex-direction:column;gap:10px;">
+          <input type="hidden" name="action" value="add_adhoc" />
+          <input type="text" name="adhoc_address" placeholder="Property address..." required style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
+          <input type="text" name="adhoc_hazard" placeholder="Hazard trees (optional)..." style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
+          <input type="text" name="adhoc_trees_of_concern" placeholder="Trees of concern (optional)..." style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+            <button type="button" onclick="document.getElementById('adhoc-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 16px;cursor:pointer;">Cancel</button>
+            <button type="submit" class="ctrl-btn btn-start" style="padding:8px 16px;cursor:pointer;">Save</button>
+          </div>
+        </form>
       </div>
+    </div>
 
-      <div class="lead-info" id="appt-card-front" data-lead-locked="true">
-        <h2>{{ cur_appt.address if cur_appt else "No Scheduled Appointments" }}</h2>
-        <p>
-          {% if cur_appt %}
-            {{ cur_appt.homeowner or "Homeowner" }}{% if cur_appt.time %} &bull; {{ cur_appt.time }}{% endif %} &bull; {{ cur_appt.outcome or "Scheduled" }}
-          {% else %}
-            <span style="display:block;white-space:normal;overflow-wrap:anywhere;">Appointments set for the inspector will appear here to run.</span>
-          {% endif %}
-        </p>
-      </div>
-
-      {% if is_our_lead %}
-      <div class="lead-info" id="appt-card-back" data-lead-locked="true" style="display:none;">
-        <h2 style="color:#38bdf8;">Scan Results · {{ cur_appt.hazard or "Hazard Flagged" }}</h2>
-        <p>
-          <strong>Species:</strong> {{ cur_appt.species or cur_appt.tree_species or "Visual Check on Site" }} &bull;
-          <strong>Notes:</strong> {{ cur_appt.scan_results or cur_appt.species_lifespan or "Confirm structure clearance & storm exposure" }}
-        </p>
+    {% set is_our_lead = (cur_appt and (cur_appt.is_our_lead or cur_appt.lead_id or cur_appt.id or cur_appt.hazard or cur_appt.trees_of_concern or cur_appt.species or cur_appt.scan_results or cur_appt.is_adhoc)) %}
+    <section class="lead-card" id="appt-flip-card" style="flex-direction:column;align-items:stretch;gap:6px;">
+      {% if cur_appt and is_our_lead %}
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:4px;font-size:0.74rem;">
+        <span id="tree-flip-mode-label" style="color:#fbbf24;font-weight:800;">Hazard Trees</span>
+        <a href="javascript:void(0)" id="flip-tree-view-link" onclick="var h=document.getElementById('tree-view-hazard');var t=document.getElementById('tree-view-concern');var lbl=document.getElementById('tree-flip-mode-label');if(h&&t){var showConcern=(h.style.display!=='none');h.style.display=showConcern?'none':'block';t.style.display=showConcern?'block':'none';if(lbl){lbl.textContent=showConcern?'Trees of Concern':'Hazard Trees';lbl.style.color=showConcern?'#38bdf8':'#fbbf24';}}" style="color:#38bdf8;font-weight:700;text-decoration:underline;cursor:pointer;">Flip to Trees of Concern / Hazard Trees</a>
       </div>
       {% endif %}
+      <div style="display:flex;align-items:center;gap:12px;width:100%;">
+        <div class="lead-thumb" style="flex-direction:column;gap:4px;">
+          {% if cur_appt %}
+            <span>Appt #{{ (d5.current_index or 0) + 1 }}</span>
+          {% else %}
+            No Appt
+          {% endif %}
+        </div>
+
+        <div class="lead-info" id="appt-card-front" data-lead-locked="true" style="flex:1;min-width:0;">
+          <h2>{{ cur_appt.address if cur_appt else "No Scheduled Appointments" }}</h2>
+          {% if cur_appt and is_our_lead %}
+            <div id="tree-view-hazard" style="display:block;font-size:0.82rem;color:#fde68a;">
+              <strong>Hazard Trees:</strong> {{ cur_appt.hazard or "None flagged on scan" }}
+              {% if cur_appt.charge_note %} &bull; <span style="color:#86efac;">{{ cur_appt.charge_note }}</span>{% endif %}
+            </div>
+            <div id="tree-view-concern" style="display:none;font-size:0.82rem;color:#bae6fd;">
+              <strong>Trees of Concern:</strong> {{ cur_appt.trees_of_concern or "None flagged on scan" }}
+              {% if cur_appt.charge_note %} &bull; <span style="color:#86efac;">{{ cur_appt.charge_note }}</span>{% endif %}
+            </div>
+          {% endif %}
+          <p>
+            {% if cur_appt %}
+              {{ cur_appt.homeowner or "Homeowner" }}{% if cur_appt.time %} &bull; {{ cur_appt.time }}{% endif %} &bull; {{ cur_appt.outcome or "Scheduled" }}
+            {% else %}
+              <span style="display:block;white-space:normal;overflow-wrap:anywhere;">Appointments set for the inspector will appear here to run.</span>
+            {% endif %}
+          </p>
+        </div>
+      </div>
     </section>
 
     <form method="POST" class="controls-form" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;max-width:560px;margin:0 auto;">
