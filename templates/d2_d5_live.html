@@ -184,11 +184,11 @@
     Appointments Set: {{ total_appts }} &nbsp;&bull;&nbsp; Appointments Left: {{ left_appts }}{% if flash_msg %} &nbsp;&bull;&nbsp; <span style="color:#86efac;">{{ flash_msg }}</span>{% endif %}
   </div>
 
-  <div id="appt-modal-backdrop" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:1200;align-items:center;justify-content:center;padding:16px;">
-    <div style="background:#1e293b;border:1px solid #475569;border-radius:12px;width:100%;max-width:400px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+  <div id="appt-modal-backdrop" onclick="if(event.target===this){this.style.display='none';}" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:1200;align-items:center;justify-content:center;padding:16px;">
+    <div onclick="event.stopPropagation();" style="background:#1e293b;border:1px solid #475569;border-radius:12px;width:100%;max-width:380px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.5);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <strong style="color:#86efac;font-size:1rem;">Add Own Appointment</strong>
-        <button type="button" id="close-appt-modal" class="ham-btn" style="min-width:32px;min-height:32px;">&times;</button>
+        <button type="button" id="close-appt-modal" onclick="document.getElementById('appt-modal-backdrop').style.display='none';" class="ham-btn" aria-label="Close" style="min-width:34px;min-height:34px;font-size:1.15rem;line-height:1;cursor:pointer;">&times;</button>
       </div>
       {% set _booked_times = [] %}
       {% for _a in (d5.appointments if d5 and d5.appointments else []) %}
@@ -207,23 +207,17 @@
       <div id="appt-conflict-warn" style="display:none;margin-bottom:8px;padding:7px 9px;border-radius:8px;background:#451a03;border:1px solid #f59e0b;color:#fde68a;font-size:0.78rem;font-weight:700;"></div>
       <form method="POST" id="custom-appt-form" style="display:flex;flex-direction:column;gap:10px;">
         <input type="hidden" name="action" value="add_custom_appt" />
+        <input type="hidden" name="placement" value="next" />
         <input type="text" name="custom_address" placeholder="Street address, city, ZIP..." required style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <input type="text" id="custom-appt-time" name="custom_time" value="02:00 PM" placeholder="Time (e.g. 02:00 PM)" style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
-          <select name="placement" style="min-height:38px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.85rem;">
-            <option value="next">Insert Next</option>
-            <option value="end">Add to End</option>
-          </select>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-          <button type="button" id="appt-step-back" style="min-height:32px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:0.78rem;font-weight:700;cursor:pointer;">-30m</button>
-          <button type="button" id="appt-step-fwd" style="min-height:32px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:0.78rem;font-weight:700;cursor:pointer;">+30m</button>
-          <button type="button" id="appt-next-open" style="min-height:32px;border-radius:7px;border:1px solid #10b981;background:#064e3b;color:#ecfdf5;font-size:0.78rem;font-weight:700;cursor:pointer;">Next Open</button>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <input type="text" id="custom-appt-time" name="custom_time" value="02:00 PM" placeholder="Time (e.g. 02:00 PM)" style="flex:1;min-width:0;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.9rem;font-weight:700;" />
+          <button type="button" id="appt-counter-up" title="Next open time" style="min-width:44px;min-height:38px;border-radius:8px;border:1px solid #10b981;background:#064e3b;color:#ecfdf5;font-size:0.85rem;font-weight:800;cursor:pointer;">&#9650;</button>
+          <button type="button" id="appt-counter-down" title="Previous open time" style="min-width:44px;min-height:38px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-size:0.85rem;font-weight:800;cursor:pointer;">&#9660;</button>
         </div>
         <input type="text" name="custom_homeowner" placeholder="Homeowner name (optional)" style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
-          <button type="button" id="cancel-appt-modal" class="ctrl-btn btn-nav" style="padding:0 14px;">Cancel</button>
-          <button type="submit" class="ctrl-btn btn-start" style="padding:0 16px;">Add to Route</button>
+          <button type="button" id="cancel-appt-modal" onclick="document.getElementById('appt-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 16px;cursor:pointer;">Cancel</button>
+          <button type="submit" class="ctrl-btn btn-start" style="padding:8px 16px;cursor:pointer;">Save</button>
         </div>
       </form>
     </div>
@@ -409,15 +403,16 @@ function ccOpenHelp(title, body) {
 }
 </script>
 
+
 <script>
 (function() {
   var booked = {{ _booked_times | tojson }};
   var bookedNorm = booked.map(function(t) { return String(t || "").trim().toUpperCase().replace(/\s+/g, " "); });
   var inp = document.getElementById("custom-appt-time");
   var warn = document.getElementById("appt-conflict-warn");
-  var btnBack = document.getElementById("appt-step-back");
-  var btnFwd = document.getElementById("appt-step-fwd");
-  var btnOpen = document.getElementById("appt-next-open");
+  var btnUp = document.getElementById("appt-counter-up");
+  var btnDown = document.getElementById("appt-counter-down");
+  var form = document.getElementById("custom-appt-form");
   if (!inp) return;
 
   function parseMinutes(str) {
@@ -444,46 +439,50 @@ function ccOpenHelp(title, body) {
     return bookedNorm.indexOf(norm) !== -1;
   }
 
-  function checkConflict() {
-    var cur = inp.value;
-    if (isTaken(cur)) {
-      warn.style.display = "block";
-      warn.textContent = "Already scheduled at " + cur + " — tap -30m, +30m, or Next Open.";
-      inp.style.borderColor = "#f59e0b";
-    } else {
-      warn.style.display = "none";
-      inp.style.borderColor = "#475569";
-    }
-  }
-
-  function jumpToOpen() {
+  function stepHop(direction) {
     var curMin = parseMinutes(inp.value);
-    for (var i = 0; i < 24; i++) {
-      var cand = formatMinutes(curMin + i * 30);
+    for (var step = 1; step <= 48; step++) {
+      var cand = formatMinutes(curMin + direction * step * 30);
       if (!isTaken(cand)) {
         inp.value = cand;
         break;
       }
     }
-    checkConflict();
+    updateWarning();
   }
 
-  if (btnBack) btnBack.addEventListener("click", function() {
-    inp.value = formatMinutes(parseMinutes(inp.value) - 30);
-    checkConflict();
-  });
-  if (btnFwd) btnFwd.addEventListener("click", function() {
-    inp.value = formatMinutes(parseMinutes(inp.value) + 30);
-    checkConflict();
-  });
-  if (btnOpen) btnOpen.addEventListener("click", jumpToOpen);
-  inp.addEventListener("input", checkConflict);
-
-  if (isTaken(inp.value)) {
-    jumpToOpen();
-  } else {
-    checkConflict();
+  function ensureOpenOnCurrent() {
+    if (!isTaken(inp.value)) {
+      updateWarning();
+      return;
+    }
+    var curMin = parseMinutes(inp.value);
+    for (var step = 1; step <= 48; step++) {
+      var cand = formatMinutes(curMin + step * 30);
+      if (!isTaken(cand)) {
+        inp.value = cand;
+        break;
+      }
+    }
+    updateWarning();
   }
+
+  function updateWarning() {
+    if (!warn) return;
+    if (isTaken(inp.value)) {
+      warn.style.display = "block";
+      warn.textContent = "Time " + inp.value + " is unavailable — push ▲ or ▼ to hop to an open slot.";
+    } else {
+      warn.style.display = "none";
+    }
+  }
+
+  if (btnUp) btnUp.addEventListener("click", function() { stepHop(1); });
+  if (btnDown) btnDown.addEventListener("click", function() { stepHop(-1); });
+  inp.addEventListener("input", updateWarning);
+  if (form) form.addEventListener("submit", function() { ensureOpenOnCurrent(); });
+
+  ensureOpenOnCurrent();
 })();
 </script>
 </body>
