@@ -2,24 +2,25 @@
 {% block body %}
   <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;">
     <div class="card" style="max-width:440px;width:100%;padding:24px;border-radius:14px;">
-      <h2 style="margin:0 0 6px;">Canopy Control Portal</h2>
-      <p style="color:var(--muted);margin:0 0 16px;font-size:0.88rem;">Sign in as D6 Admin or D2 Tenant Operator.</p>
+      <h2 style="margin:0 0 18px;">Canopy Control Portal</h2>
       {% if error %}
-        <div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:9px 12px;border-radius:8px;margin-bottom:12px;font-size:0.85rem;">{{ error }}</div>
+        <div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;padding:9px 12px;border-radius:8px;margin-bottom:14px;font-size:0.85rem;">{{ error }}</div>
       {% endif %}
-      <form method="post" style="display:grid;gap:15px;">
+      <form method="post" style="display:grid;gap:14px;">
         <div>
-          <label style="font-size:0.8rem;font-weight:700;">Username</label><br/>
-          <input type="text" name="username" style="width:100%;min-height:48px;padding:10px 14px;font-size:1rem;border-radius:8px;" required />
+          <label style="font-size:0.82rem;font-weight:700;">Username</label><br/>
+          <input type="text" name="username" autocomplete="username" style="width:100%;min-height:48px;padding:10px 14px;font-size:1rem;border-radius:8px;" />
         </div>
         <div>
-          <label style="font-size:0.8rem;font-weight:700;">Password</label><br/>
-          <input type="password" name="password" style="width:100%;min-height:48px;padding:10px 14px;font-size:1rem;border-radius:8px;" required />
+          <label style="font-size:0.82rem;font-weight:700;">Password</label><br/>
+          <input type="password" name="password" autocomplete="current-password" style="width:100%;min-height:48px;padding:10px 14px;font-size:1rem;border-radius:8px;" />
         </div>
-        <button type="submit" class="btn btn-primary" style="width:100%;min-height:48px;padding:12px 16px;font-size:1rem;font-weight:800;border-radius:8px;margin-top:4px;" style="width:100%;margin-top:4px;">Sign In</button>
+        <div style="border-top:1px solid #334155;padding-top:12px;margin-top:2px;">
+          <label style="font-size:0.82rem;font-weight:700;color:#38bdf8;">Or 4-Digit Field Route PIN</label><br/>
+          <input type="text" name="route_pin" inputmode="numeric" maxlength="6" placeholder="e.g. 1811 or 6809" style="width:100%;min-height:48px;padding:10px 14px;font-size:1.05rem;letter-spacing:0.15em;border-radius:8px;" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;min-height:48px;padding:12px 16px;font-size:1rem;font-weight:800;border-radius:8px;margin-top:4px;">Sign In</button>
       </form>
-      <div style="margin-top:14px;padding-top:10px;border-top:1px solid var(--border);font-size:0.78rem;color:var(--muted);">
-      </div>
     </div>
   </div>
 {% endblock %}

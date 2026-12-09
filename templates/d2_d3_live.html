@@ -165,27 +165,19 @@
     <a href="/d2/d5-live" class="ham-link">Inspector Live</a>
     <a href="/d2/reports" class="ham-link">Daily Reports</a>
 <a href="/d2/account" class="ham-link">Account</a>
-    <a class="drawer-link" href="/d2/help">Help &amp; Field Guide</a>
+    <a class="ham-link" href="/d2/help">Help &amp; Field Guide</a>
+    <a class="ham-link" href="/logout" style="margin-top:auto;border-top:1px solid #334155;padding-top:12px;color:#fca5a5;font-weight:700;">Log Out</a>
   </nav>
   {% endif %}
 
   <header class="topbar">
     <div class="topbar-left">
-      {% if not is_d3_session %}
-        <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
-      {% endif %}
+      <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
       <div class="crew-title">{{ tenant.get("short_name") or "Bailey's" }} &middot; Canvasser</div>
     </div>
     <div class="brand-center">Canopy Command</div>
     <div class="topbar-right">
-      {% if is_d3_session %}
-        <form method="POST" action="/d3/sign-out" onsubmit="return confirm('End your 24-hour shift and sign out?');">
-          <button type="submit" class="btn-top btn-signout">Sign Out</button>
-        </form>
-      {% else %}
-        <button type="button" onclick="ccOpenHelp('Canvasser Live', 'Tap through active field stops, update statuses, and print route packets.')" class="btn-top" style="border-color:#38bdf8;color:#38bdf8;">? Help</button>
-      <a href="/logout" class="btn-top">Log Out</a>
-      {% endif %}
+      <button type="button" onclick="ccOpenHelp('Canvasser Live', 'Tap through active field stops, update statuses, and print route packets.')" class="btn-top" style="border-color:#38bdf8;color:#38bdf8;">? Help</button>
     </div>
   </header>
 

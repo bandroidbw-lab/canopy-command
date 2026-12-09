@@ -701,6 +701,28 @@ def login():
     if request.method == "POST":
         username = (request.form.get("username") or "").strip().lower()
         password = (request.form.get("password") or "").strip()
+        route_pin = (request.form.get("route_pin") or "").strip()
+
+        if route_pin:
+            for tid, t in TENANTS.items():
+                if not isinstance(t, dict):
+                    continue
+                for r in (t.get("d3_routes") or []):
+                    if isinstance(r, dict) and str(r.get("pin") or "").strip() == route_pin:
+                        session.clear()
+                        session["role"] = "d3"
+                        session["tenant_id"] = tid
+                        session["d3_route_id"] = r.get("id")
+                        return redirect(url_for("d2_d3_live"))
+                for r in (t.get("d5_routes") or []):
+                    if isinstance(r, dict) and str(r.get("pin") or "").strip() == route_pin:
+                        session.clear()
+                        session["role"] = "d5"
+                        session["tenant_id"] = tid
+                        session["d5_route_id"] = r.get("id")
+                        return redirect(url_for("d2_d5_live"))
+            error = "Invalid 4-digit route PIN."
+            return render_template("login.html", error=error)
 
         admin_user = (os.environ.get("CANOPY_ADMIN_USER") or "admin").strip().lower()
         admin_pass = (os.environ.get("CANOPY_ADMIN_PASSWORD") or "admin123").strip()
@@ -717,7 +739,7 @@ def login():
                 session["tenant_id"] = tid
                 return redirect(url_for("d2_home"))
 
-        error = "Invalid username or password for D2 or Admin role."
+        error = "Invalid username, password, or route PIN."
 
     return render_template("login.html", error=error)
 
