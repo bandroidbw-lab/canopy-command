@@ -183,13 +183,11 @@
           <button type="submit" class="btn-top btn-signout">Sign Out</button>
         </form>
       {% else %}
-        <a href="/logout" class="btn-top">Log Out</a>
+        <button type="button" onclick="ccOpenHelp('Canvasser Live', 'Tap through active field stops, update statuses, and print route packets.')" class="btn-top" style="border-color:#38bdf8;color:#38bdf8;">? Help</button>
+      <a href="/logout" class="btn-top">Log Out</a>
       {% endif %}
     </div>
   </header>
-<div style="width:100%;max-width:1200px;margin:8px auto 0;padding:0 clamp(12px,3vw,24px);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-  <div>
-    <div style="font-size:1.15rem;font-weight:800;color:#f8fafc;">Canvasser Live</div>
     <div style="font-size:0.82rem;color:#94a3b8;">Tap through active field stops, update statuses, and print route packets.</div>
   </div>
   <button type="button" onclick="ccOpenHelp('Canvasser Live', 'Tap through active field stops, update statuses, and print route packets.')" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;border-radius:999px;padding:6px 12px;font-weight:800;font-size:0.82rem;cursor:pointer;">? Help</button>
