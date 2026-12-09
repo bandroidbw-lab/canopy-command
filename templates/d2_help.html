@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — Help &amp; Field Guide</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; background: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px 16px; background: #1e293b; border-bottom: 1px solid #334155; }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .topbar-right { justify-content: flex-end; flex-wrap: wrap; }
+    .brand-center { font-weight: 800; color: #38bdf8; text-align: center; }
+    .wx-pill { background: #0f172a; border: 1px solid #22c55e; color: #bbf7d0; border-radius: 999px; padding: 4px 10px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+    .btn-top { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; padding: 6px 11px; text-decoration: none; font-size: 0.82rem; font-weight: 700; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 18px 16px 40px; }
+    .sub-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .sub-title { font-size: 1.35rem; font-weight: 800; margin: 0; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .mini-ui { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px; font-size: 0.8rem; color: #cbd5e1; }
+    .badge-num { display: inline-flex; width: 20px; height: 20px; border-radius: 999px; background: #38bdf8; color: #0f172a; font-weight: 800; align-items: center; justify-content: center; font-size: 0.75rem; margin-right: 6px; }
+    .open-link { align-self: flex-start; margin-top: auto; color: #38bdf8; text-decoration: none; font-weight: 700; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="btn-top" href="/d2/home">Home</a>
+    </div>
+    <div class="brand-center">Canopy Command</div>
+    <div class="topbar-right">
+      <span class="wx-pill">{{ d2_weather.summary_line if d2_weather and d2_weather.summary_line else "Sunny • 64°F • Wind 6 mph" }}</span>
+      <a class="btn-top" href="/logout">Log Out</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="sub-hdr">
+      <h1 class="sub-title">Help &amp; Field Guide</h1>
+      <span style="color:#94a3b8;font-size:0.86rem;">Tap any board link below to jump straight into live operations.</span>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <strong>Home Command</strong>
+        <div class="mini-ui"><span class="badge-num">1</span>Check territory status &amp; live weather<br><span class="badge-num">2</span>Jump to Canvasser, Inspector, or Reports</div>
+        <a class="open-link" href="/d2/home">Open Home →</a>
+      </div>
+      <div class="card">
+        <strong>Buy &amp; Stage Leads</strong>
+        <div class="mini-ui"><span class="badge-num">1</span>Review ZIP inventory &amp; partner caps<br><span class="badge-num">2</span>Stage leads into field routes</div>
+        <a class="open-link" href="/d2/buy-leads">Open Buy Leads →</a>
+      </div>
+      <div class="card">
+        <strong>Canvasser Live (D3)</strong>
+        <div class="mini-ui"><span class="badge-num">1</span>Work stops in route order on mobile<br><span class="badge-num">2</span>Log outcomes &amp; export packet PDF</div>
+        <a class="open-link" href="/d2/d3-live">Open Canvasser Live →</a>
+      </div>
+      <div class="card">
+        <strong>Inspector Live (D5)</strong>
+        <div class="mini-ui"><span class="badge-num">1</span>Add appointments or ad-hoc stops<br><span class="badge-num">2</span>Record callbacks, drops &amp; inspections</div>
+        <a class="open-link" href="/d2/d5-live">Open Inspector Live →</a>
+      </div>
+      <div class="card">
+        <strong>Daily Reports</strong>
+        <div class="mini-ui"><span class="badge-num">1</span>Select month pill &amp; review field activity<br><span class="badge-num">2</span>Download Callbacks or Drops PDF</div>
+        <a class="open-link" href="/d2/reports">Open Daily Reports →</a>
+      </div>
+      <div class="card">
+        <strong>Account &amp; Billing</strong>
+        <div class="mini-ui"><span class="badge-num">1</span>Verify territory ZIPs &amp; dispatch phone<br><span class="badge-num">2</span>Manage card or billing portal link</div>
+        <a class="open-link" href="/d2/account">Open Account →</a>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

@@ -135,6 +135,7 @@
     <a href="/d2/d5-live" class="ham-link">Inspector Live</a>
     <a href="/d2/reports" class="ham-link active">Daily Reports</a>
 <a href="/d2/account" class="ham-link">Account</a>
+    <a class="drawer-link" href="/d2/help">Help &amp; Field Guide</a>
   </nav>
 
   <header class="topbar">
@@ -147,6 +148,14 @@
       <a href="/logout" class="btn-top">Log Out</a>
     </div>
   </header>
+<div style="max-width:1100px;margin:12px auto 0;padding:0 clamp(12px,3vw,24px);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+  <div>
+    <div style="font-size:1.15rem;font-weight:800;color:#f8fafc;">Daily Reports</div>
+    <div style="font-size:0.82rem;color:#94a3b8;">Switch months, inspect field activity & rollups, and export PDFs.</div>
+  </div>
+  <button type="button" onclick="ccOpenHelp('Daily Reports', 'Switch months, inspect field activity & rollups, and export PDFs.')" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;border-radius:999px;padding:6px 12px;font-weight:800;font-size:0.82rem;cursor:pointer;">? Help</button>
+</div>
+
 
   <main class="shell">
       <section style="margin-top:14px;padding:12px 16px;border-radius:12px;background:#0f172a;border:1px solid #10b981;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
@@ -255,5 +264,26 @@
       hamBackdrop.addEventListener("click", () => toggleMenu(false));
     }
   </script>
+
+<div id="cc-help-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:2000;padding:16px;align-items:center;justify-content:center;">
+  <div style="max-width:440px;width:100%;background:#1e293b;border:1px solid #475569;border-radius:12px;padding:18px;color:#f8fafc;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong id="cc-help-title" style="font-size:1.05rem;color:#38bdf8;">Quick Help</strong>
+      <button type="button" onclick="document.getElementById('cc-help-modal').style.display='none'" style="background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:700;">✕</button>
+    </div>
+    <p id="cc-help-body" style="margin:0 0 12px;font-size:0.9rem;color:#cbd5e1;line-height:1.45;"></p>
+    <a href="/d2/help" style="display:inline-block;background:#38bdf8;color:#0f172a;font-weight:800;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:0.84rem;">Open Full Field Guide</a>
+  </div>
+</div>
+<script>
+function ccOpenHelp(title, body) {
+  var m = document.getElementById('cc-help-modal');
+  if (!m) return;
+  document.getElementById('cc-help-title').textContent = title || 'Quick Help';
+  document.getElementById('cc-help-body').textContent = body || 'Use the menu to switch boards or open the full field guide.';
+  m.style.display = 'flex';
+}
+</script>
+
 </body>
 </html>
