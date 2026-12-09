@@ -151,14 +151,14 @@
   {% set _tier_disp = "Founding Pre-Release Partner" if (_td.get("is_founding_partner") or (_td.get("tier")|string)|lower in ("pre-release partner", "founding partner", "founding pre-release partner")) else (_td.get("tier") or "Partner") %}
 
   <div class="ham-backdrop" id="ham-backdrop"></div>
-  <nav class="ham-drawer" id="ham-drawer" aria-label="Inspector Menu">
+  <nav class="ham-drawer" id="ham-drawer" aria-label="Inspector Actions">
     <div class="ham-drawer-head">
-      <span>Inspector Menu</span>
+      <span>Inspector Actions</span>
       <button type="button" class="ham-btn" id="ham-close" aria-label="Close menu">&times;</button>
     </div>
     <a class="ham-link" href="/d2/home" style="font-weight:700;">Home</a>
-    <button type="button" onclick="document.getElementById('ham-drawer').classList.remove('open');var b=document.getElementById('open-appt-modal');if(b)b.click();" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer;">+ Add Appt</button>
-    <button type="button" onclick="document.getElementById('ham-drawer').classList.remove('open');var b=document.getElementById('toggle-adhoc-bar');if(b)b.click();" class="ham-link" style="text-align:left;background:#1e3a8a;border:1px solid #38bdf8;color:#e0f2fe;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer;">+ Ad Hoc</button>
+    <button type="button" onclick="var dr=document.getElementById('ham-drawer');var bg=document.getElementById('ham-backdrop');if(dr)dr.classList.remove('open');if(bg){bg.classList.remove('open');bg.style.display='none';}var m=document.getElementById('appt-modal-backdrop');if(m)m.style.display='flex';" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer;">+ Add Appt</button>
+    <button type="button" onclick="var dr=document.getElementById('ham-drawer');var bg=document.getElementById('ham-backdrop');if(dr)dr.classList.remove('open');if(bg){bg.classList.remove('open');bg.style.display='none';}var b=document.getElementById('toggle-adhoc-bar');if(b)b.click();else{var ab=document.getElementById('adhoc-bar')||document.getElementById('ad-hoc-bar');if(ab)ab.style.display=(ab.style.display==='none'?'block':'none');}" class="ham-link" style="text-align:left;background:#1e3a8a;border:1px solid #38bdf8;color:#e0f2fe;border-radius:8px;padding:10px 12px;font-weight:700;cursor:pointer;">+ Ad Hoc</button>
     <div style="border-top:1px solid #334155;margin:6px 0 2px;padding-top:8px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Outcomes</div>
     <form method="POST" style="display:flex;flex-direction:column;gap:8px;">
       <button type="submit" name="action" value="missed_appt" class="ctrl-btn btn-missed" style="width:100%;min-height:44px;font-size:0.92rem;">Sorry We Missed You</button>
