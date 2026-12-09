@@ -4672,6 +4672,8 @@ def _compute_virtual_zip_seed_count(listed_zip):
 @app.route("/d2/help")
 def d2_help():
     tenant = _resolve_d2_tenant() if "_resolve_d2_tenant" in globals() else {}
+    if not tenant and session.get("tenant_id") and isinstance(globals().get("TENANTS"), dict):
+        tenant = TENANTS.get(session.get("tenant_id")) or {}
     td = tenant if isinstance(tenant, dict) else {}
     zips = _d6_tenant_zips(td) if "_d6_tenant_zips" in globals() else (td.get("zips") or [])
     d2_weather = _live_zip_weather(zips, td) if "_live_zip_weather" in globals() else {"summary_line": "Sunny • 64°F • Wind 6 mph"}

@@ -527,9 +527,7 @@
             <polygon points="11,1 2,13 9.5,13 8,23 18,10 10.5,10" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.2" stroke-linejoin="round"/>
           </svg>
         {% endif %}
-        {% if _clean_wx %}
-          <span class="wx-chip-label">{{ _clean_wx }}</span>
-        {% endif %}
+        <span class="wx-chip-label" style="display:inline-block;font-size:0.76rem;font-weight:700;color:#e2e8f0;white-space:nowrap;">{{ _clean_wx or "Sunny • 64°F" }}</span>
       </span>
       <button type="button" onclick="ccOpenHelp('D2 Home Command', 'Monitor territory weather, crew/canvasser status, and jump into Buy Leads, D3/D5 Live, Reports, or Account.')" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;border-radius:999px;padding:5px 10px;font-weight:800;font-size:0.8rem;cursor:pointer;">? Help</button>
       <a href="{{ url_for('logout') }}" class="logout-btn">Log Out</a>
