@@ -256,6 +256,8 @@
       </div>
     {% endif %}
 
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px;align-items:start;">
+  <div>
     <section class="card">
       <h1>Buy &amp; Stage Leads</h1>
       <div class="muted">24-hour rotating access PINs · Single-use per route dispatch</div>
@@ -277,7 +279,6 @@
         <button type="submit">Stage / Buy Leads</button>
       </form>
     </section>
-
     <section class="card" id="anchored-address-box">
       <h2>Anchored Address Leads ($5 Each — Separate Entities)</h2>
       <div class="muted">
@@ -309,8 +310,9 @@
           </form>
         </div>
       {% endif %}
-    </section>
-
+    </div></details>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:12px;">
     <section class="card">
       <h2>Canvasser Routes</h2>
       <div class="route-list">
@@ -335,7 +337,6 @@
         <button type="submit" class="secondary">+ Add Canvasser Route</button>
       </form>
     </section>
-
     <section class="card">
       <h2>Inspector Routes</h2>
       <div class="route-list">
@@ -360,7 +361,9 @@
         <button type="submit" class="secondary">+ Add Inspector Route</button>
       </form>
     </section>
-  </main>
+  </div>
+</div>
+</main>
 
 <div id="cc-help-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:2000;padding:16px;align-items:center;justify-content:center;">
   <div style="max-width:440px;width:100%;background:#1e293b;border:1px solid #475569;border-radius:12px;padding:18px;color:#f8fafc;">

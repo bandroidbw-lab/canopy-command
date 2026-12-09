@@ -176,7 +176,13 @@
 
     {% set _ts = today_stats if today_stats is defined and today_stats else {} %}
     <section class="panel">
-      <h2>Today&apos;s Live Field Activity</h2>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+  <h2 style="margin:0;">Today&apos;s Live Field Activity</h2>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="/d2/reports/callbacks.pdf?month={{ cur_month }}" style="background:#0ea5e9;color:#0f172a;font-weight:800;padding:5px 11px;border-radius:8px;text-decoration:none;font-size:0.8rem;">Callbacks PDF</a>
+    <a href="/d2/reports/drops.pdf?month={{ cur_month }}" style="background:#22c55e;color:#0f172a;font-weight:800;padding:5px 11px;border-radius:8px;text-decoration:none;font-size:0.8rem;">Drops PDF</a>
+  </div>
+</div>
       <div class="metrics-row">
         <span>Scheduled Appts: {{ _ts.appts_set or 0 }}</span>
         <span>Completed Appts: {{ _ts.appts_completed or 0 }}</span>
@@ -205,7 +211,7 @@
       </div>
     </section>
   
-      <section style="margin-top:18px;padding:14px 16px;border-radius:12px;background:#0f172a;border:1px solid #334155;">
+      <details class="panel" style="margin-top:10px;padding:12px 16px;border-radius:12px;background:#0f172a;border:1px solid #334155;"><summary style="cursor:pointer;font-weight:800;font-size:0.98rem;color:#38bdf8;">&#9656; D2 Callback List (PDF Export)</summary><div style="margin-top:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
           <div>
             <h3 style="margin:0;font-size:1rem;color:#38bdf8;">D2 Callback List (PDF Export)</h3>
@@ -246,7 +252,7 @@
             {% endif %}
           </tbody>
         </table>
-      </section>
+      </div></details>
     </main>
 
   <script>
