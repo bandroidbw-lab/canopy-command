@@ -220,7 +220,19 @@
         </div>
         <div class="vital-box">
           <div class="vital-label">Dispatch Phone</div>
-          <div class="vital-val">{{ tenant.phone if tenant and tenant.phone else '—' }}</div>
+          {% set _raw_ph = (tenant.phone if tenant and tenant.phone else '')|string %}
+          {% set _digits = _raw_ph|replace('(', '')|replace(')', '')|replace('-', '')|replace(' ', '')|replace('+', '') %}
+          <div class="vital-val">
+            {% if _digits|length == 10 and _digits.isdigit() %}
+              ({{ _digits[0:3] }}) {{ _digits[3:6] }}-{{ _digits[6:10] }}
+            {% elif _digits|length == 11 and _digits[0] == '1' and _digits.isdigit() %}
+              ({{ _digits[1:4] }}) {{ _digits[4:7] }}-{{ _digits[7:11] }}
+            {% elif _raw_ph %}
+              {{ _raw_ph }}
+            {% else %}
+              —
+            {% endif %}
+          </div>
         </div>
       </div>
     </section>
