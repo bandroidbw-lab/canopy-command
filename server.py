@@ -4773,7 +4773,8 @@ def d6_phone_pay(tenant_key):
             break
 
     if not tenant:
-        flash("Tenant not found for phone payment link.")
+        if "flash" in globals():
+            flash("Tenant not found for phone payment link.")
         return redirect(url_for("d6_switchboard"))
 
     company = tenant.get("company_name") or tenant.get("short_name") or tenant_key
