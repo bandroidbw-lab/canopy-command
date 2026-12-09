@@ -1773,8 +1773,6 @@ def d2_d3_packet_pdf():
     return send_file(pdf_buf, mimetype="application/pdf", as_attachment=True, download_name=filename)
 
 
-@app.route("/d2/d5-live", methods=["GET", "POST"])
-
 def _record_d5_outcome(tenant_obj, d5_obj, appt_item, outcome_label, extra_info=""):
     import datetime as _dt
     ts = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -1791,6 +1789,7 @@ def _record_d5_outcome(tenant_obj, d5_obj, appt_item, outcome_label, extra_info=
     tenant_obj.setdefault("inspector_activity_log", []).append(entry)
     return entry
 
+@app.route("/d2/d5-live", methods=["GET", "POST"])
 def d2_d5_live():
     t = current_tenant()
     if not t:
