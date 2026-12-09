@@ -4928,6 +4928,7 @@ def api_d6_create_pilot_checkout():
                 },
                 "quantity": 1
             }]
+        session_kwargs.setdefault("managed_payments", {"enabled": False})
         checkout = stripe.checkout.Session.create(**session_kwargs)
         return jsonify({"ok": True, "url": checkout.url})
     except Exception as exc:
