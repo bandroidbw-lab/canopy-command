@@ -212,18 +212,14 @@
   <header class="topbar">
     <div class="topbar-left">
       <button type="button" id="d2-ham-btn" class="ham-btn" aria-label="Toggle navigation menu" onclick="document.getElementById('d2-mobile-drawer').classList.toggle('open')">&#9776;</button>
-      <span class="tenant-short">{{ short_label }}</span>
+      <span class="tenant-short">{{ short_label }} &middot; Buy Leads</span>
     </div>
     <div class="brand-center">Canopy Command</div>
     <div class="topbar-right">
+      <button type="button" onclick="ccOpenHelp('Buy &amp; Stage Leads', 'Filter territory ZIPs, check lead caps, and stage leads for your crew.')" class="logout-btn" style="border-color:#38bdf8;color:#38bdf8;margin-right:6px;">? Help</button>
       <a class="logout-btn" href="/logout">Log Out</a>
     </div>
   </header>
-<div style="width:100%;max-width:1200px;margin:8px auto 0;padding:0 clamp(12px,3vw,24px);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-  <div>
-    <div style="font-size:1.1rem;font-weight:800;color:#f8fafc;text-align:left;">Bailey's · Buy Leads</div>
-    <div style="font-size:0.82rem;color:#94a3b8;">Filter territory ZIPs, check lead caps, and stage leads for your crew.</div>
-  </div>
   <button type="button" onclick="ccOpenHelp('Buy & Stage Leads', 'Filter territory ZIPs, check lead caps, and stage leads for your crew.')" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;border-radius:999px;padding:6px 12px;font-weight:800;font-size:0.82rem;cursor:pointer;">? Help</button>
 </div>
 

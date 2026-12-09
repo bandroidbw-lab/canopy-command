@@ -174,7 +174,7 @@
       {% if not is_d3_session %}
         <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
       {% endif %}
-      <div class="crew-title">{{ (route.runner_name if route and route.runner_name) or "Canvasser #1" }}</div>
+      <div class="crew-title">{{ tenant.get("short_name") or "Bailey's" }} &middot; Canvasser</div>
     </div>
     <div class="brand-center">Canopy Command</div>
     <div class="topbar-right">
@@ -188,10 +188,6 @@
       {% endif %}
     </div>
   </header>
-    <div style="font-size:0.82rem;color:#94a3b8;">Tap through active field stops, update statuses, and print route packets.</div>
-  </div>
-  <button type="button" onclick="ccOpenHelp('Canvasser Live', 'Tap through active field stops, update statuses, and print route packets.')" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;border-radius:999px;padding:6px 12px;font-weight:800;font-size:0.82rem;cursor:pointer;">? Help</button>
-</div>
 
 
   <div class="counter-strip">

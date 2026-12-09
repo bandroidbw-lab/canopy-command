@@ -167,18 +167,14 @@
   <header class="topbar">
     <div class="topbar-left">
       <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
-      <div class="page-title">{{ tenant.get("short_name") or tenant.get("name") or "Partner" }}</div>
+      <div class="page-title">{{ tenant.get("short_name") or tenant.get("name") or "Partner" }} &middot; Account</div>
     </div>
     <div class="brand-center">Canopy Command</div>
     <div class="topbar-right">
+      <button type="button" onclick="ccOpenHelp('Account &amp; Billing', 'View partner status, assigned ZIPs, dispatch phone, and Stripe billing.')" class="btn-top" style="border-color:#38bdf8;color:#38bdf8;">? Help</button>
       <a href="/logout" class="btn-top">Log Out</a>
     </div>
   </header>
-<div style="width:100%;max-width:1200px;margin:8px auto 0;padding:0 clamp(12px,3vw,24px);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-  <div>
-    <div style="font-size:1.1rem;font-weight:800;color:#f8fafc;text-align:left;">Bailey's · Account</div>
-    <div style="font-size:0.82rem;color:#94a3b8;">View partner status, assigned ZIPs, dispatch phone, and Stripe billing.</div>
-  </div>
   <button type="button" onclick="ccOpenHelp('Account & Billing', 'View partner status, assigned ZIPs, dispatch phone, and Stripe billing.')" style="background:#0f172a;color:#38bdf8;border:1px solid #38bdf8;border-radius:999px;padding:6px 12px;font-weight:800;font-size:0.82rem;cursor:pointer;">? Help</button>
 </div>
 
