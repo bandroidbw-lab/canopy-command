@@ -2016,9 +2016,10 @@ def d2_reports():
         "open_followups": sum(1 for r in d2_callbacks if not r.get("done")),
     }
 
+    completed_d5_appts = sum(1 for a in d5_appts if isinstance(a, dict) and a.get("completed"))
     totals = {
         "leads_run": sum(int(x.get("leads_run") or 0) for x in history) + len(d5_appts),
-        "appointments_set": max(len(d5_appts), sum(int(x.get("appointments_set") or 0) for x in history)),
+        "appointments_set": max(completed_d5_appts, sum(int(x.get("appointments_set") or 0) for x in history)),
         "callbacks": max(len(d2_callbacks), sum(int(x.get("callbacks") or 0) for x in history)),
         "revenue": sum(float(x.get("revenue") or 0) for x in history),
     }
