@@ -149,23 +149,18 @@
 
   {% if not is_d3_session %}
   <div class="ham-backdrop" id="ham-backdrop"></div>
-  <nav class="ham-drawer" id="ham-drawer" aria-label="Primary Navigation">
+  <nav class="ham-drawer" id="ham-drawer" aria-label="Canvasser Actions">
     <div class="ham-drawer-head">
-      <span>Canopy Command</span>
+      <span>Canvasser Actions</span>
       <button type="button" class="ham-btn" id="ham-close" aria-label="Close menu">&times;</button>
     </div>
-    {% set _td = tenant if tenant is defined and tenant else {} %}
-    {% set _tier_disp = "Founding Pre-Release Partner" if (_td.get("is_founding_partner") or (_td.get("tier")|string)|lower in ("pre-release partner", "founding partner", "founding pre-release partner")) else (_td.get("tier") or "Partner") %}
-    {% if is_d2_admin %}
-      <div style="padding:8px 10px;border-radius:8px;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;font-size:0.78rem;font-weight:700;margin-bottom:6px;">D2 Admin · Tier: {{ _tier_disp }}</div>
-    {% endif %}
-    <a href="/d2/home" class="ham-link">Home</a>
-    <a href="/d2/buy-leads" class="ham-link">Buy Leads</a>
-    <a href="/d2/d3-live" class="ham-link active">Canvasser Live</a>
-    <a href="/d2/d5-live" class="ham-link">Inspector Live</a>
-    <a href="/d2/reports" class="ham-link">Daily Reports</a>
-<a href="/d2/account" class="ham-link">Account</a>
-    <a class="ham-link" href="/d2/help">Help &amp; Field Guide</a>
+    <a href="/d2/home" class="ham-link" style="font-weight:700;">Home</a>
+    <div style="border-top:1px solid #334155;margin:6px 0 2px;padding-top:8px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Outcomes</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button type="button" onclick="ccOpenD3Popup('callback')" class="ctrl-btn btn-nav" style="width:100%;min-height:42px;font-size:0.9rem;border-color:#38bdf8;color:#e0f2fe;cursor:pointer;">Call Back</button>
+      <button type="button" onclick="ccOpenD3Popup('appt')" class="ctrl-btn btn-start" style="width:100%;min-height:42px;font-size:0.9rem;cursor:pointer;">Appointment Set</button>
+      <button type="button" onclick="ccOpenD3Popup('packet')" class="ctrl-btn btn-stop" style="width:100%;min-height:42px;font-size:0.9rem;cursor:pointer;">Dropped Packet</button>
+    </div>
     <a class="ham-link" href="/logout" style="margin-top:auto;border-top:1px solid #334155;padding-top:12px;color:#fca5a5;font-weight:700;">Log Out</a>
   </nav>
   {% endif %}
@@ -341,5 +336,114 @@ function ccOpenHelp(title, body) {
 }
 </script>
 
+<div id="d3-outcome-modal-backdrop" onclick="if(event.target===this){this.style.display='none';}" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.78);z-index:1300;align-items:center;justify-content:center;padding:16px;">
+    <div onclick="event.stopPropagation();" style="background:#1e293b;border:1px solid #475569;border-radius:12px;width:100%;max-width:390px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.55);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong id="d3-outcome-title" style="color:#f8fafc;font-size:1rem;">Confirm Action</strong>
+        <button type="button" onclick="document.getElementById('d3-outcome-modal-backdrop').style.display='none';" class="ham-btn" aria-label="Close" style="min-width:34px;min-height:34px;font-size:1.15rem;line-height:1;cursor:pointer;">&times;</button>
+      </div>
+
+      <!-- 1. Call Back (time + mandatory phone + double verification) -->
+      <form method="POST" id="d3-form-callback" style="display:none;flex-direction:column;gap:10px;">
+        <input type="hidden" name="action" value="d3_callback" />
+        <label style="font-size:0.78rem;color:#cbd5e1;">Callback Time
+          <input type="text" name="callback_time" value="04:00 PM" required style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+        </label>
+        <label style="font-size:0.78rem;color:#cbd5e1;">Confirm Phone Number (Required)
+          <input type="text" name="callback_phone" value="{{ cur_stop.phone if cur_stop is defined and cur_stop and cur_stop.phone else '' }}" placeholder="(704) 555-0199" required style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+        </label>
+        <div id="d3-cb-verify-msg" style="display:none;font-size:0.78rem;color:#fde68a;font-weight:700;">Tap Confirm Call Back once more to double-verify.</div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" onclick="document.getElementById('d3-outcome-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
+          <button type="submit" id="d3-cb-double-btn" class="ctrl-btn btn-start" style="padding:8px 16px;cursor:pointer;">Confirm Call Back</button>
+        </div>
+      </form>
+
+      <!-- 2. Appointment Set (date/time + mandatory phone) -->
+      <form method="POST" id="d3-form-appt" style="display:none;flex-direction:column;gap:10px;">
+        <input type="hidden" name="action" value="d3_appt_set" />
+        <label style="font-size:0.78rem;color:#cbd5e1;">Appointment Date &amp; Time
+          <input type="text" name="appt_when" value="Tomorrow 10:00 AM" required style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+        </label>
+        <label style="font-size:0.78rem;color:#cbd5e1;">Confirm Phone Number (Required)
+          <input type="text" name="appt_phone" value="{{ cur_stop.phone if cur_stop is defined and cur_stop and cur_stop.phone else '' }}" placeholder="(704) 555-0199" required style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" onclick="document.getElementById('d3-outcome-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
+          <button type="submit" class="ctrl-btn btn-start" style="padding:8px 16px;cursor:pointer;">Confirm Appointment</button>
+        </div>
+      </form>
+
+      <!-- 3. Dropped Packet -->
+      <form method="POST" id="d3-form-packet" style="display:none;flex-direction:column;gap:10px;">
+        <input type="hidden" name="action" value="d3_dropped_packet" />
+        <p style="margin:0;font-size:0.86rem;color:#cbd5e1;">Confirm a packet was <strong>dropped</strong> for this stop?</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" onclick="document.getElementById('d3-outcome-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
+          <button type="submit" class="ctrl-btn btn-stop" style="padding:8px 16px;cursor:pointer;">Confirm Dropped Packet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+(function() {
+  var d3CbVerified = false;
+
+  window.ccOpenD3Popup = function(kind) {
+    var dr = document.getElementById("ham-drawer");
+    var bg = document.getElementById("ham-backdrop");
+    if (dr) dr.classList.remove("open");
+    if (bg) { bg.classList.remove("open"); bg.style.display = "none"; }
+
+    var backdrop = document.getElementById("d3-outcome-modal-backdrop");
+    var titleEl = document.getElementById("d3-outcome-title");
+    var forms = {
+      callback: document.getElementById("d3-form-callback"),
+      appt: document.getElementById("d3-form-appt"),
+      packet: document.getElementById("d3-form-packet")
+    };
+    Object.keys(forms).forEach(function(k) {
+      if (forms[k]) forms[k].style.display = (k === kind) ? "flex" : "none";
+    });
+    var titles = {
+      callback: "Confirm Call Back",
+      appt: "Confirm Appointment Set",
+      packet: "Confirm Dropped Packet"
+    };
+    if (titleEl) titleEl.textContent = titles[kind] || "Confirm Action";
+
+    if (kind === "callback") {
+      d3CbVerified = false;
+      var msgEl = document.getElementById("d3-cb-verify-msg");
+      var btnEl = document.getElementById("d3-cb-double-btn");
+      if (msgEl) msgEl.style.display = "none";
+      if (btnEl) btnEl.textContent = "Confirm Call Back";
+    }
+    if (backdrop) backdrop.style.display = "flex";
+  };
+
+  var d3CbForm = document.getElementById("d3-form-callback");
+  if (d3CbForm) {
+    d3CbForm.addEventListener("submit", function(ev) {
+      if (!d3CbVerified) {
+        ev.preventDefault();
+        d3CbVerified = true;
+        var msgEl = document.getElementById("d3-cb-verify-msg");
+        var btnEl = document.getElementById("d3-cb-double-btn");
+        if (msgEl) msgEl.style.display = "block";
+        if (btnEl) btnEl.textContent = "Double-Verify Call Back";
+      }
+    });
+  }
+
+  document.addEventListener("keydown", function(e) {
+    if (e.key === "Escape") {
+      var bm = document.getElementById("d3-outcome-modal-backdrop");
+      if (bm) bm.style.display = "none";
+    }
+  });
+})();
+</script>
 </body>
 </html>

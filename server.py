@@ -1545,6 +1545,28 @@ def d2_buy_leads():
         voip_status=voip_status,
     )
 @app.route("/d2/d3-live", methods=["GET", "POST"])
+
+def _record_d3_outcome(tenant_obj, route_obj, stop_item, outcome_label, extra_info=""):
+    import datetime as _dt
+    ts = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+    entry = {
+        "timestamp": ts,
+        "role": "d3_canvasser",
+        "outcome": outcome_label,
+        "address": (stop_item.get("address") if isinstance(stop_item, dict) else "Active Stop") or "Stop",
+        "homeowner": (stop_item.get("homeowner") if isinstance(stop_item, dict) else "") or "",
+        "phone": (stop_item.get("phone") if isinstance(stop_item, dict) else "-") or "-",
+        "details": str(extra_info or ""),
+    }
+    if isinstance(route_obj, dict):
+        route_obj.setdefault("outcome_log", []).append(entry)
+    if isinstance(tenant_obj, dict):
+        tenant_obj.setdefault("canvasser_activity_log", []).append(entry)
+    if isinstance(stop_item, dict):
+        stop_item.setdefault("d3_outcomes", []).append(entry)
+        stop_item["d3_outcome"] = outcome_label
+    return entry
+
 def d2_d3_live():
     t = current_tenant()
     if not t:
@@ -1640,6 +1662,74 @@ def d2_d3_live():
                 if idx + 1 < len(stops):
                     route["current_index"] = idx + 1
                 flash_msg = f"Stop #{stops[idx]['stop_number']} marked Complete."
+        elif act == "d3_callback":
+            cb_time = (request.form.get("callback_time") or "").strip()
+            cb_phone = (request.form.get("callback_phone") or "").strip()
+            stops = route.get("stops") or []
+            idx = route.get("current_index") or 0
+            cur_s = stops[idx] if (stops and 0 <= idx < len(stops)) else None
+            parts = []
+            if cb_time:
+                parts.append(f"Callback: {cb_time}")
+            if cb_phone:
+                parts.append(f"Phone: {cb_phone}")
+            info = " | ".join(parts)
+            if isinstance(cur_s, dict):
+                if cb_time:
+                    cur_s["callback_time"] = cb_time
+                if cb_phone:
+                    cur_s["phone"] = cb_phone
+                    cur_s["d3_confirm_count"] = int(cur_s.get("d3_confirm_count") or 0) + 1
+            route["callbacks_today"] = int(route.get("callbacks_today") or 0) + 1
+            t["callbacks_today"] = int(t.get("callbacks_today") or 0) + 1
+            _record_d3_outcome(t, route, cur_s, "Call Back", info)
+            flash_msg = f"Confirmed D3 Call Back{(' (' + info + ')') if info else ''}."
+        elif act == "d3_appt_set":
+            appt_when = (request.form.get("appt_when") or "").strip()
+            appt_phone = (request.form.get("appt_phone") or "").strip()
+            stops = route.get("stops") or []
+            idx = route.get("current_index") or 0
+            cur_s = stops[idx] if (stops and 0 <= idx < len(stops)) else None
+            if isinstance(cur_s, dict):
+                cur_s["appt_set"] = True
+                if appt_when:
+                    cur_s["appt_scheduled_for"] = appt_when
+                if appt_phone:
+                    cur_s["phone"] = appt_phone
+                    cur_s["d3_confirm_count"] = int(cur_s.get("d3_confirm_count") or 0) + 1
+                d5_state = t.setdefault("d5_inspector", {})
+                d5_appts = d5_state.setdefault("appointments", [])
+                d5_appts.append({
+                    "appt_id": f"D3APPT-{len(d5_appts) + 101}",
+                    "is_our_lead": True,
+                    "time": appt_when or "Scheduled",
+                    "spread_hours": t.get("appt_spread_hours", 1.5),
+                    "address": cur_s.get("address") or "Scheduled Stop",
+                    "homeowner": cur_s.get("homeowner") or "Homeowner",
+                    "phone": appt_phone or cur_s.get("phone") or "-",
+                    "hazard": cur_s.get("hazard") or "",
+                    "trees_of_concern": cur_s.get("trees_of_concern") or "",
+                    "outcome": "Appointment Set (D3)",
+                })
+            route["appts_set_today"] = int(route.get("appts_set_today") or 0) + 1
+            t["appts_set_today"] = int(t.get("appts_set_today") or 0) + 1
+            info_parts = []
+            if appt_when:
+                info_parts.append(f"When: {appt_when}")
+            if appt_phone:
+                info_parts.append(f"Phone: {appt_phone}")
+            _record_d3_outcome(t, route, cur_s, "Appointment Set", " | ".join(info_parts) or "Appointment Set")
+            flash_msg = f"Confirmed Appointment Set{(' (' + appt_when + ')') if appt_when else ''}."
+        elif act == "d3_dropped_packet":
+            stops = route.get("stops") or []
+            idx = route.get("current_index") or 0
+            cur_s = stops[idx] if (stops and 0 <= idx < len(stops)) else None
+            if isinstance(cur_s, dict):
+                cur_s["packet_dropped"] = True
+            route["packets_dropped_today"] = int(route.get("packets_dropped_today") or 0) + 1
+            t["packets_dropped_today"] = int(t.get("packets_dropped_today") or 0) + 1
+            _record_d3_outcome(t, route, cur_s, "Dropped Packet", "Packet dropped at stop")
+            flash_msg = "Confirmed Dropped Packet."
         elif act == "simulate_talk_dwell":
             stops = route.get("stops", [])
             idx = route.get("current_index", 0)
