@@ -526,16 +526,27 @@ document.addEventListener("keydown", function(e) {
         </div>
       </form>
 
-      <!-- 2. Call Back (time + phone + double verification) -->
+      <!-- 2. Call Back (Up/Down Date & Time checking existing appts/callbacks + mandatory phone + double verification) -->
       <form method="POST" id="outcome-form-callback" style="display:none;flex-direction:column;gap:10px;">
         <input type="hidden" name="action" value="callback_appt" />
-        <label style="font-size:0.78rem;color:#cbd5e1;">Callback Time
-          <input type="text" id="cb-time-input" name="callback_time" value="04:00 PM" style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+        <div style="font-size:0.78rem;color:#cbd5e1;">Callback Date
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+            <button type="button" onclick="ccD5StepDate(-1)" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9660;</button>
+            <input type="text" id="cb-date-input" name="callback_date" readonly style="flex:1;text-align:center;min-height:38px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;font-weight:700;" />
+            <button type="button" onclick="ccD5StepDate(1)" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9650;</button>
+          </div>
+        </div>
+        <div style="font-size:0.78rem;color:#cbd5e1;">Callback Time (skips booked slots)
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+            <button type="button" onclick="ccD5StepTime(-1)" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9660;</button>
+            <input type="text" id="cb-time-input" name="callback_time" readonly style="flex:1;text-align:center;min-height:38px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;font-weight:700;" />
+            <button type="button" onclick="ccD5StepTime(1)" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9650;</button>
+          </div>
+          <div id="d5-cb-slot-status" style="margin-top:4px;font-size:0.75rem;color:#86efac;">Open slot</div>
+        </div>
+        <label id="cb-phone-row" style="font-size:0.78rem;color:#cbd5e1;">Confirm Phone Number (Required)
+          <input type="text" id="cb-phone-input" name="callback_phone" value="{{ cur_appt.phone if cur_appt and cur_appt.phone else '' }}" placeholder="(704) 555-0199" required style="width:100%;margin-top:4px;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
         </label>
-        <label id="cb-phone-row" style="font-size:0.78rem;color:#cbd5e1;">Confirm Phone Number
-          <input type="text" id="cb-phone-input" name="callback_phone" value="{{ cur_appt.phone if cur_appt and cur_appt.phone else '' }}" placeholder="(704) 555-0199" style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
-        </label>
-        <div id="cb-d3-note" style="display:none;font-size:0.76rem;color:#86efac;">Confirmed twice by D3 — change above only if needed.</div>
         <div id="cb-verify-msg" style="display:none;font-size:0.78rem;color:#fde68a;font-weight:700;">Tap Confirm Call Back once more to double-verify.</div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
           <button type="button" onclick="document.getElementById('outcome-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
@@ -570,6 +581,73 @@ document.addEventListener("keydown", function(e) {
 <script>
 (function() {
   var d3ConfirmedCount = {{ (cur_appt.d3_confirm_count if cur_appt and cur_appt.d3_confirm_count else (1 if cur_appt and cur_appt.d3_confirmed else 0)) | int }};
+
+  var d5BookedSlots = {{ (booked_slots if booked_slots is defined else []) | tojson }};
+  var d5TimeOptions = [
+    "08:00 AM","08:30 AM","09:00 AM","09:30 AM","10:00 AM","10:30 AM",
+    "11:00 AM","11:30 AM","12:00 PM","12:30 PM","01:00 PM","01:30 PM",
+    "02:00 PM","02:30 PM","03:00 PM","03:30 PM","04:00 PM","04:30 PM",
+    "05:00 PM","05:30 PM","06:00 PM","06:30 PM","07:00 PM"
+  ];
+  function d5FmtDate(offsetDays) {
+    var d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function d5IsBooked(dateStr, timeStr) {
+    var tLow = String(timeStr || "").toLowerCase();
+    var dStr = String(dateStr || "");
+    var full = (dStr + " " + tLow).trim();
+    return d5BookedSlots.some(function(b) {
+      var bt = String(b.time || "").toLowerCase();
+      var bd = String(b.date || "");
+      var bl = String(b.label || "").toLowerCase();
+      return (bt === tLow && (!bd || bd === dStr)) || (full && bl.indexOf(full) !== -1);
+    });
+  }
+  function d5FindOpenTime(dateStr, startIdx, dir) {
+    var step = dir >= 0 ? 1 : -1;
+    var n = d5TimeOptions.length;
+    for (var i = 0; i < n; i++) {
+      var idx = (startIdx + i * step + n * 4) % n;
+      if (!d5IsBooked(dateStr, d5TimeOptions[idx])) return d5TimeOptions[idx];
+    }
+    return d5TimeOptions[startIdx % n];
+  }
+  function d5UpdateStatus(dateStr, timeStr) {
+    var el = document.getElementById("d5-cb-slot-status");
+    if (!el) return;
+    if (d5IsBooked(dateStr, timeStr)) {
+      el.style.color = "#fca5a5";
+      el.textContent = "Conflict: slot already booked";
+    } else {
+      el.style.color = "#86efac";
+      el.textContent = d5BookedSlots.length ? ("Open slot (" + d5BookedSlots.length + " existing slot(s) checked)") : "Open slot";
+    }
+  }
+  window.ccD5StepDate = function(delta) {
+    var dEl = document.getElementById("cb-date-input");
+    var tEl = document.getElementById("cb-time-input");
+    if (!dEl) return;
+    var cur = Math.max(0, Math.min(60, Number(dEl.dataset.offset || "0") + delta));
+    dEl.dataset.offset = String(cur);
+    dEl.value = d5FmtDate(cur);
+    if (tEl) {
+      var idx = Math.max(0, d5TimeOptions.indexOf(tEl.value));
+      tEl.value = d5FindOpenTime(dEl.value, idx, 1);
+      d5UpdateStatus(dEl.value, tEl.value);
+    }
+  };
+  window.ccD5StepTime = function(delta) {
+    var dEl = document.getElementById("cb-date-input");
+    var tEl = document.getElementById("cb-time-input");
+    if (!dEl || !tEl) return;
+    var idx = Math.max(0, d5TimeOptions.indexOf(tEl.value));
+    var nextStart = (idx + (delta >= 0 ? 1 : -1) + d5TimeOptions.length) % d5TimeOptions.length;
+    tEl.value = d5FindOpenTime(dEl.value, nextStart, delta);
+    d5UpdateStatus(dEl.value, tEl.value);
+  };
+
   var cbVerifiedOnce = false;
 
   window.ccOpenOutcomePopup = function(kind) {
@@ -603,7 +681,7 @@ document.addEventListener("keydown", function(e) {
       var noteEl = document.getElementById("cb-d3-note");
       var verifyMsg = document.getElementById("cb-verify-msg");
       var btnEl = document.getElementById("cb-double-verify-btn");
-      if (noteEl) noteEl.style.display = (d3ConfirmedCount >= 2) ? "block" : "none";
+      var d5d = document.getElementById("cb-date-input"); var d5t = document.getElementById("cb-time-input"); if (d5d && d5t) { d5d.dataset.offset = "0"; d5d.value = d5FmtDate(0); d5t.value = d5FindOpenTime(d5d.value, 16, 1); d5UpdateStatus(d5d.value, d5t.value); }
       if (verifyMsg) verifyMsg.style.display = "none";
       if (btnEl) btnEl.textContent = "Confirm Call Back";
       var now = new Date();

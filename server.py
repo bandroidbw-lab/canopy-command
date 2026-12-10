@@ -1662,63 +1662,81 @@ def d2_d3_live():
                     route["current_index"] = idx + 1
                 flash_msg = f"Stop #{stops[idx]['stop_number']} marked Complete."
         elif act == "d3_callback":
+            cb_date = (request.form.get("callback_date") or "").strip()
             cb_time = (request.form.get("callback_time") or "").strip()
             cb_phone = (request.form.get("callback_phone") or "").strip()
-            stops = route.get("stops") or []
-            idx = route.get("current_index") or 0
-            cur_s = stops[idx] if (stops and 0 <= idx < len(stops)) else None
-            parts = []
-            if cb_time:
-                parts.append(f"Callback: {cb_time}")
-            if cb_phone:
-                parts.append(f"Phone: {cb_phone}")
-            info = " | ".join(parts)
-            if isinstance(cur_s, dict):
+            cb_when = f"{cb_date} {cb_time}".strip()
+            booked = _collect_booked_slots(t)
+            if any((b.get("time", "").lower() == cb_time.lower() and (not b.get("date") or not cb_date or b.get("date") == cb_date)) or (cb_when and cb_when.lower() in b.get("label", "").lower()) for b in booked):
+                flash_msg = f"Slot {cb_when} is already booked. Choose an open date/time."
+            elif not cb_phone:
+                flash_msg = "Phone number confirmation is required."
+            else:
+                cb_time = cb_when
+                stops = route.get("stops") or []
+                idx = route.get("current_index") or 0
+                cur_s = stops[idx] if (stops and 0 <= idx < len(stops)) else None
+                parts = []
                 if cb_time:
-                    cur_s["callback_time"] = cb_time
+                    parts.append(f"Callback: {cb_time}")
                 if cb_phone:
-                    cur_s["phone"] = cb_phone
-                    cur_s["d3_confirm_count"] = int(cur_s.get("d3_confirm_count") or 0) + 1
-            route["callbacks_today"] = int(route.get("callbacks_today") or 0) + 1
-            t["callbacks_today"] = int(t.get("callbacks_today") or 0) + 1
-            _record_d3_outcome(t, route, cur_s, "Call Back", info)
-            flash_msg = f"Confirmed D3 Call Back{(' (' + info + ')') if info else ''}."
+                    parts.append(f"Phone: {cb_phone}")
+                info = " | ".join(parts)
+                if isinstance(cur_s, dict):
+                    if cb_time:
+                        cur_s["callback_time"] = cb_time
+                    if cb_phone:
+                        cur_s["phone"] = cb_phone
+                        cur_s["d3_confirm_count"] = int(cur_s.get("d3_confirm_count") or 0) + 1
+                route["callbacks_today"] = int(route.get("callbacks_today") or 0) + 1
+                t["callbacks_today"] = int(t.get("callbacks_today") or 0) + 1
+                _record_d3_outcome(t, route, cur_s, "Call Back", info)
+                flash_msg = f"Confirmed D3 Call Back{(' (' + info + ')') if info else ''}."
         elif act == "d3_appt_set":
-            appt_when = (request.form.get("appt_when") or "").strip()
+            appt_date = (request.form.get("appt_date") or "").strip()
+            appt_time = (request.form.get("appt_time") or "").strip()
+            appt_when = f"{appt_date} {appt_time}".strip() or (request.form.get("appt_when") or "").strip()
             appt_phone = (request.form.get("appt_phone") or "").strip()
-            stops = route.get("stops") or []
-            idx = route.get("current_index") or 0
-            cur_s = stops[idx] if (stops and 0 <= idx < len(stops)) else None
-            if isinstance(cur_s, dict):
-                cur_s["appt_set"] = True
+            booked = _collect_booked_slots(t)
+            if any((b.get("time", "").lower() == appt_time.lower() and (not b.get("date") or not appt_date or b.get("date") == appt_date)) or (appt_when and appt_when.lower() in b.get("label", "").lower()) for b in booked):
+                flash_msg = f"Slot {appt_when} conflicts with an existing appointment or callback. Pick another slot."
+            elif not appt_phone:
+                flash_msg = "Phone number confirmation is required."
+            else:
+                stops = route.get("stops") or []
+                idx = route.get("current_index") or 0
+                cur_s = stops[idx] if (stops and 0 <= idx < len(stops)) else None
+                if isinstance(cur_s, dict):
+                    cur_s["appt_set"] = True
+                    if appt_when:
+                        cur_s["appt_scheduled_for"] = appt_when
+                    if appt_phone:
+                        cur_s["phone"] = appt_phone
+                        cur_s["d3_confirm_count"] = int(cur_s.get("d3_confirm_count") or 0) + 1
+                    d5_state = t.setdefault("d5_inspector", {})
+                    d5_appts = d5_state.setdefault("appointments", [])
+                    d5_appts.append({
+                        "appt_id": f"D3APPT-{len(d5_appts) + 101}",
+                        "is_our_lead": True,
+                        "date": appt_date,
+                        "time": appt_time or appt_when or "Scheduled",
+                        "spread_hours": t.get("appt_spread_hours", 1.5),
+                        "address": cur_s.get("address") or "Scheduled Stop",
+                        "homeowner": cur_s.get("homeowner") or "Homeowner",
+                        "phone": appt_phone or cur_s.get("phone") or "-",
+                        "hazard": cur_s.get("hazard") or "",
+                        "trees_of_concern": cur_s.get("trees_of_concern") or "",
+                        "outcome": "Appointment Set (D3)",
+                    })
+                route["appts_set_today"] = int(route.get("appts_set_today") or 0) + 1
+                t["appts_set_today"] = int(t.get("appts_set_today") or 0) + 1
+                info_parts = []
                 if appt_when:
-                    cur_s["appt_scheduled_for"] = appt_when
+                    info_parts.append(f"When: {appt_when}")
                 if appt_phone:
-                    cur_s["phone"] = appt_phone
-                    cur_s["d3_confirm_count"] = int(cur_s.get("d3_confirm_count") or 0) + 1
-                d5_state = t.setdefault("d5_inspector", {})
-                d5_appts = d5_state.setdefault("appointments", [])
-                d5_appts.append({
-                    "appt_id": f"D3APPT-{len(d5_appts) + 101}",
-                    "is_our_lead": True,
-                    "time": appt_when or "Scheduled",
-                    "spread_hours": t.get("appt_spread_hours", 1.5),
-                    "address": cur_s.get("address") or "Scheduled Stop",
-                    "homeowner": cur_s.get("homeowner") or "Homeowner",
-                    "phone": appt_phone or cur_s.get("phone") or "-",
-                    "hazard": cur_s.get("hazard") or "",
-                    "trees_of_concern": cur_s.get("trees_of_concern") or "",
-                    "outcome": "Appointment Set (D3)",
-                })
-            route["appts_set_today"] = int(route.get("appts_set_today") or 0) + 1
-            t["appts_set_today"] = int(t.get("appts_set_today") or 0) + 1
-            info_parts = []
-            if appt_when:
-                info_parts.append(f"When: {appt_when}")
-            if appt_phone:
-                info_parts.append(f"Phone: {appt_phone}")
-            _record_d3_outcome(t, route, cur_s, "Appointment Set", " | ".join(info_parts) or "Appointment Set")
-            flash_msg = f"Confirmed Appointment Set{(' (' + appt_when + ')') if appt_when else ''}."
+                    info_parts.append(f"Phone: {appt_phone}")
+                _record_d3_outcome(t, route, cur_s, "Appointment Set", " | ".join(info_parts) or "Appointment Set")
+                flash_msg = f"Confirmed Appointment Set{(' (' + appt_when + ')') if appt_when else ''}."
         elif act == "d3_dropped_packet":
             stops = route.get("stops") or []
             idx = route.get("current_index") or 0
@@ -1778,6 +1796,7 @@ def d2_d3_live():
     return render_template(
         "d2_d3_live.html",
         tenant=t,
+        booked_slots=_collect_booked_slots(t),
         active_nav="d3",
         active_storms=active_storms_for_tenant(t),
         route=route,
@@ -1879,6 +1898,37 @@ def _record_d5_outcome(tenant_obj, d5_obj, appt_item, outcome_label, extra_info=
     return entry
 
 @app.route("/d2/d5-live", methods=["GET", "POST"])
+
+def _collect_booked_slots(tenant_obj):
+    slots = []
+    if not isinstance(tenant_obj, dict):
+        return slots
+    d5_obj = tenant_obj.get("d5_inspector") or {}
+    for a in (d5_obj.get("appointments") or []):
+        if isinstance(a, dict) and not a.get("completed"):
+            t_str = str(a.get("time") or "").strip()
+            d_str = str(a.get("date") or "").strip()
+            if t_str:
+                slots.append({"date": d_str, "time": t_str, "label": f"{(d_str + ' ') if d_str else ''}{t_str} ({a.get('address') or 'Appt'})"})
+            cb_t = str(a.get("callback_time") or "").strip()
+            cb_d = str(a.get("callback_date") or "").strip()
+            if cb_t:
+                slots.append({"date": cb_d, "time": cb_t, "label": f"{(cb_d + ' ') if cb_d else ''}{cb_t} (Callback)"})
+    for log_key in ("outcome_log",):
+        for entry in (d5_obj.get(log_key) or []):
+            if isinstance(entry, dict) and entry.get("outcome") in ("Call Back", "Appointment Set"):
+                det = str(entry.get("details") or "").strip()
+                if det:
+                    slots.append({"date": "", "time": det, "label": f"{det} ({entry.get('outcome')})"})
+    route_obj = tenant_obj.get("active_route") or {}
+    for st in (route_obj.get("stops") or []):
+        if isinstance(st, dict):
+            if st.get("appt_scheduled_for"):
+                slots.append({"date": str(st.get("appt_date") or ""), "time": str(st.get("appt_scheduled_for")), "label": f"{st.get('appt_scheduled_for')} ({st.get('address') or 'D3 Appt'})"})
+            if st.get("callback_time"):
+                slots.append({"date": str(st.get("callback_date") or ""), "time": str(st.get("callback_time")), "label": f"{st.get('callback_time')} (D3 Callback)"})
+    return slots
+
 def d2_d5_live():
     t = current_tenant()
     if not t:
@@ -1944,30 +1994,42 @@ def d2_d5_live():
                 _record_d5_outcome(t, d5, None, "Sorry We Missed You", "No scheduled appointment selected")
                 flash_msg = "Logged 'Sorry We Missed You' (no scheduled appointment)."
         elif act == "callback_appt":
+            cb_date = (request.form.get("callback_date") or "").strip()
             cb_time = (request.form.get("callback_time") or "").strip()
             cb_phone = (request.form.get("callback_phone") or "").strip()
-            info_parts = []
-            if cb_time:
-                info_parts.append(f"Callback: {cb_time}")
-            if cb_phone:
-                info_parts.append(f"Phone: {cb_phone}")
-            info_str = " | ".join(info_parts)
-            d5["callbacks_today"] = int(d5.get("callbacks_today") or 0) + 1
-            t["callbacks_today"] = int(t.get("callbacks_today") or 0) + 1
-            if appts:
-                item = appts[idx]
-                item["completed"] = True
-                item["outcome"] = "Call Back"
-                if cb_time:
-                    item["callback_time"] = cb_time
-                if cb_phone:
-                    item["phone"] = cb_phone
-                _record_d5_outcome(t, d5, item, "Call Back", info_str)
-                _advance_appt(idx)
-                flash_msg = f"Confirmed 'Call Back' for {item.get('address') or 'Appointment'}{(' (' + info_str + ')') if info_str else ''}."
+            cb_when = f"{cb_date} {cb_time}".strip()
+            booked = _collect_booked_slots(t)
+            conflict = any(
+                (b.get("time", "").lower() == cb_time.lower() and (not b.get("date") or not cb_date or b.get("date") == cb_date))
+                or (cb_when and cb_when.lower() in b.get("label", "").lower())
+                for b in booked
+            )
+            if conflict:
+                flash_msg = f"Slot {cb_when} conflicts with an existing appointment or callback. Pick another time."
             else:
-                _record_d5_outcome(t, d5, None, "Call Back", info_str)
-                flash_msg = f"Logged 'Call Back'{(' (' + info_str + ')') if info_str else ''}."
+                info_parts = []
+                if cb_when:
+                    info_parts.append(f"Callback: {cb_when}")
+                if cb_phone:
+                    info_parts.append(f"Phone: {cb_phone}")
+                info_str = " | ".join(info_parts)
+                d5["callbacks_today"] = int(d5.get("callbacks_today") or 0) + 1
+                t["callbacks_today"] = int(t.get("callbacks_today") or 0) + 1
+                if appts:
+                    item = appts[idx]
+                    item["completed"] = True
+                    item["outcome"] = "Call Back"
+                    if cb_time:
+                        item["callback_date"] = cb_date
+                    item["callback_time"] = cb_time
+                    if cb_phone:
+                        item["phone"] = cb_phone
+                    _record_d5_outcome(t, d5, item, "Call Back", info_str)
+                    _advance_appt(idx)
+                    flash_msg = f"Confirmed 'Call Back' for {item.get('address') or 'Appointment'}{(' (' + info_str + ')') if info_str else ''}."
+                else:
+                    _record_d5_outcome(t, d5, None, "Call Back", info_str)
+                    flash_msg = f"Logged 'Call Back'{(' (' + info_str + ')') if info_str else ''}."
         elif act == "pitched_appt":
             d5["pitched_today"] = int(d5.get("pitched_today") or 0) + 1
             t["pitched_today"] = int(t.get("pitched_today") or 0) + 1
@@ -2114,6 +2176,7 @@ def d2_d5_live():
     return render_template(
         "d2_d5_live.html",
         tenant=t,
+        booked_slots=_collect_booked_slots(t),
         active_nav="d5",
         active_storms=active_storms_for_tenant(t),
         d5=d5,

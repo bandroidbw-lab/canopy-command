@@ -337,20 +337,32 @@ function ccOpenHelp(title, body) {
 </script>
 
 <div id="d3-outcome-modal-backdrop" onclick="if(event.target===this){this.style.display='none';}" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.78);z-index:1300;align-items:center;justify-content:center;padding:16px;">
-    <div onclick="event.stopPropagation();" style="background:#1e293b;border:1px solid #475569;border-radius:12px;width:100%;max-width:390px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.55);">
+    <div onclick="event.stopPropagation();" style="background:#1e293b;border:1px solid #475569;border-radius:12px;width:100%;max-width:400px;padding:16px;box-shadow:0 20px 40px rgba(0,0,0,0.55);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <strong id="d3-outcome-title" style="color:#f8fafc;font-size:1rem;">Confirm Action</strong>
         <button type="button" onclick="document.getElementById('d3-outcome-modal-backdrop').style.display='none';" class="ham-btn" aria-label="Close" style="min-width:34px;min-height:34px;font-size:1.15rem;line-height:1;cursor:pointer;">&times;</button>
       </div>
 
-      <!-- 1. Call Back (time + mandatory phone + double verification) -->
+      <!-- 1. Call Back (Up/Down Date & Time checking existing appts/callbacks + mandatory phone + double verification) -->
       <form method="POST" id="d3-form-callback" style="display:none;flex-direction:column;gap:10px;">
         <input type="hidden" name="action" value="d3_callback" />
-        <label style="font-size:0.78rem;color:#cbd5e1;">Callback Time
-          <input type="text" name="callback_time" value="04:00 PM" required style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
-        </label>
+        <div style="font-size:0.78rem;color:#cbd5e1;">Callback Date
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+            <button type="button" onclick="ccStepDate('d3-cb-date', -1, 'd3-cb-time', 'd3-cb-slot-status')" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9660;</button>
+            <input type="text" id="d3-cb-date" name="callback_date" readonly style="flex:1;text-align:center;min-height:38px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;font-weight:700;" />
+            <button type="button" onclick="ccStepDate('d3-cb-date', 1, 'd3-cb-time', 'd3-cb-slot-status')" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9650;</button>
+          </div>
+        </div>
+        <div style="font-size:0.78rem;color:#cbd5e1;">Callback Time (skips booked slots)
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+            <button type="button" onclick="ccStepTime('d3-cb-date', 'd3-cb-time', -1, 'd3-cb-slot-status')" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9660;</button>
+            <input type="text" id="d3-cb-time" name="callback_time" readonly style="flex:1;text-align:center;min-height:38px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;font-weight:700;" />
+            <button type="button" onclick="ccStepTime('d3-cb-date', 'd3-cb-time', 1, 'd3-cb-slot-status')" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9650;</button>
+          </div>
+          <div id="d3-cb-slot-status" style="margin-top:4px;font-size:0.75rem;color:#86efac;">Open slot</div>
+        </div>
         <label style="font-size:0.78rem;color:#cbd5e1;">Confirm Phone Number (Required)
-          <input type="text" name="callback_phone" value="{{ cur_stop.phone if cur_stop is defined and cur_stop and cur_stop.phone else '' }}" placeholder="(704) 555-0199" required style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+          <input type="text" name="callback_phone" value="{{ cur_stop.phone if cur_stop is defined and cur_stop and cur_stop.phone else '' }}" placeholder="(704) 555-0199" required style="width:100%;margin-top:4px;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
         </label>
         <div id="d3-cb-verify-msg" style="display:none;font-size:0.78rem;color:#fde68a;font-weight:700;">Tap Confirm Call Back once more to double-verify.</div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
@@ -359,14 +371,26 @@ function ccOpenHelp(title, body) {
         </div>
       </form>
 
-      <!-- 2. Appointment Set (date/time + mandatory phone) -->
+      <!-- 2. Appointment Set (Up/Down Date & Time checking existing appts/callbacks + mandatory phone) -->
       <form method="POST" id="d3-form-appt" style="display:none;flex-direction:column;gap:10px;">
         <input type="hidden" name="action" value="d3_appt_set" />
-        <label style="font-size:0.78rem;color:#cbd5e1;">Appointment Date &amp; Time
-          <input type="text" name="appt_when" value="Tomorrow 10:00 AM" required style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
-        </label>
+        <div style="font-size:0.78rem;color:#cbd5e1;">Appointment Date
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+            <button type="button" onclick="ccStepDate('d3-ap-date', -1, 'd3-ap-time', 'd3-ap-slot-status')" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9660;</button>
+            <input type="text" id="d3-ap-date" name="appt_date" readonly style="flex:1;text-align:center;min-height:38px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;font-weight:700;" />
+            <button type="button" onclick="ccStepDate('d3-ap-date', 1, 'd3-ap-time', 'd3-ap-slot-status')" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9650;</button>
+          </div>
+        </div>
+        <div style="font-size:0.78rem;color:#cbd5e1;">Appointment Time (skips booked slots)
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
+            <button type="button" onclick="ccStepTime('d3-ap-date', 'd3-ap-time', -1, 'd3-ap-slot-status')" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9660;</button>
+            <input type="text" id="d3-ap-time" name="appt_time" readonly style="flex:1;text-align:center;min-height:38px;padding:0 8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;font-weight:700;" />
+            <button type="button" onclick="ccStepTime('d3-ap-date', 'd3-ap-time', 1, 'd3-ap-slot-status')" class="ctrl-btn btn-nav" style="min-width:44px;min-height:38px;font-weight:800;cursor:pointer;">&#9650;</button>
+          </div>
+          <div id="d3-ap-slot-status" style="margin-top:4px;font-size:0.75rem;color:#86efac;">Open slot</div>
+        </div>
         <label style="font-size:0.78rem;color:#cbd5e1;">Confirm Phone Number (Required)
-          <input type="text" name="appt_phone" value="{{ cur_stop.phone if cur_stop is defined and cur_stop and cur_stop.phone else '' }}" placeholder="(704) 555-0199" required style="width:100%;margin-top:4px;min-height:36px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+          <input type="text" name="appt_phone" value="{{ cur_stop.phone if cur_stop is defined and cur_stop and cur_stop.phone else '' }}" placeholder="(704) 555-0199" required style="width:100%;margin-top:4px;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
         </label>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
           <button type="button" onclick="document.getElementById('d3-outcome-modal-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
@@ -388,7 +412,87 @@ function ccOpenHelp(title, body) {
 
 <script>
 (function() {
+  var bookedSlots = {{ (booked_slots if booked_slots is defined else []) | tojson }};
+  var timeOptions = [
+    "08:00 AM","08:30 AM","09:00 AM","09:30 AM","10:00 AM","10:30 AM",
+    "11:00 AM","11:30 AM","12:00 PM","12:30 PM","01:00 PM","01:30 PM",
+    "02:00 PM","02:30 PM","03:00 PM","03:30 PM","04:00 PM","04:30 PM",
+    "05:00 PM","05:30 PM","06:00 PM","06:30 PM","07:00 PM"
+  ];
   var d3CbVerified = false;
+
+  function fmtDateOffset(offsetDays) {
+    var d = new Date();
+    d.setDate(d.getDate() + offsetDays);
+    var yyyy = d.getFullYear();
+    var mm = String(d.getMonth() + 1).padStart(2, "0");
+    var dd = String(d.getDate()).padStart(2, "0");
+    return yyyy + "-" + mm + "-" + dd;
+  }
+
+  function isBooked(dateStr, timeStr) {
+    var tLow = String(timeStr || "").toLowerCase();
+    var dStr = String(dateStr || "");
+    var full = (dStr + " " + tLow).trim();
+    return bookedSlots.some(function(b) {
+      var bt = String(b.time || "").toLowerCase();
+      var bd = String(b.date || "");
+      var bl = String(b.label || "").toLowerCase();
+      if (bt === tLow && (!bd || bd === dStr)) return true;
+      if (full && bl.indexOf(full) !== -1) return true;
+      return false;
+    });
+  }
+
+  function findFirstOpenTime(dateStr, startIdx, dir) {
+    var step = dir >= 0 ? 1 : -1;
+    var n = timeOptions.length;
+    for (var i = 0; i < n; i++) {
+      var idx = (startIdx + i * step + n * 4) % n;
+      if (!isBooked(dateStr, timeOptions[idx])) return timeOptions[idx];
+    }
+    return timeOptions[startIdx % n];
+  }
+
+  function updateStatus(dateStr, timeStr, statusId) {
+    var el = document.getElementById(statusId);
+    if (!el) return;
+    if (isBooked(dateStr, timeStr)) {
+      el.style.color = "#fca5a5";
+      el.textContent = "Conflict: slot already booked";
+    } else {
+      el.style.color = "#86efac";
+      el.textContent = bookedSlots.length
+        ? ("Open slot (" + bookedSlots.length + " existing slot(s) checked)")
+        : "Open slot";
+    }
+  }
+
+  window.ccStepDate = function(dateId, delta, timeId, statusId) {
+    var dEl = document.getElementById(dateId);
+    var tEl = document.getElementById(timeId);
+    if (!dEl) return;
+    var cur = Number(dEl.dataset.offset || "0") + delta;
+    if (cur < 0) cur = 0;
+    if (cur > 60) cur = 60;
+    dEl.dataset.offset = String(cur);
+    dEl.value = fmtDateOffset(cur);
+    if (tEl) {
+      var curIdx = Math.max(0, timeOptions.indexOf(tEl.value));
+      tEl.value = findFirstOpenTime(dEl.value, curIdx, 1);
+      updateStatus(dEl.value, tEl.value, statusId);
+    }
+  };
+
+  window.ccStepTime = function(dateId, timeId, delta, statusId) {
+    var dEl = document.getElementById(dateId);
+    var tEl = document.getElementById(timeId);
+    if (!dEl || !tEl) return;
+    var idx = Math.max(0, timeOptions.indexOf(tEl.value));
+    var nextStart = (idx + (delta >= 0 ? 1 : -1) + timeOptions.length) % timeOptions.length;
+    tEl.value = findFirstOpenTime(dEl.value, nextStart, delta);
+    updateStatus(dEl.value, tEl.value, statusId);
+  };
 
   window.ccOpenD3Popup = function(kind) {
     var dr = document.getElementById("ham-drawer");
@@ -419,6 +523,23 @@ function ccOpenHelp(title, body) {
       var btnEl = document.getElementById("d3-cb-double-btn");
       if (msgEl) msgEl.style.display = "none";
       if (btnEl) btnEl.textContent = "Confirm Call Back";
+      var dEl = document.getElementById("d3-cb-date");
+      var tEl = document.getElementById("d3-cb-time");
+      if (dEl && tEl) {
+        dEl.dataset.offset = "0";
+        dEl.value = fmtDateOffset(0);
+        tEl.value = findFirstOpenTime(dEl.value, 16, 1);
+        updateStatus(dEl.value, tEl.value, "d3-cb-slot-status");
+      }
+    } else if (kind === "appt") {
+      var adEl = document.getElementById("d3-ap-date");
+      var atEl = document.getElementById("d3-ap-time");
+      if (adEl && atEl) {
+        adEl.dataset.offset = "1";
+        adEl.value = fmtDateOffset(1);
+        atEl.value = findFirstOpenTime(adEl.value, 4, 1);
+        updateStatus(adEl.value, atEl.value, "d3-ap-slot-status");
+      }
     }
     if (backdrop) backdrop.style.display = "flex";
   };
@@ -446,4 +567,3 @@ function ccOpenHelp(title, body) {
 })();
 </script>
 </body>
-</html>
