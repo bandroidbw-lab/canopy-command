@@ -1544,8 +1544,6 @@ def d2_buy_leads():
         flash_msg=flash_msg,
         voip_status=voip_status,
     )
-@app.route("/d2/d3-live", methods=["GET", "POST"])
-
 def _record_d3_outcome(tenant_obj, route_obj, stop_item, outcome_label, extra_info=""):
     import datetime as _dt
     ts = _dt.datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -1567,6 +1565,7 @@ def _record_d3_outcome(tenant_obj, route_obj, stop_item, outcome_label, extra_in
         stop_item["d3_outcome"] = outcome_label
     return entry
 
+@app.route("/d2/d3-live", methods=["GET", "POST"])
 def d2_d3_live():
     t = current_tenant()
     if not t:
