@@ -256,6 +256,22 @@ def ensure_demo_and_partner_defaults(tenants_dict):
 
 
 app = Flask(__name__)
+
+import re as _re
+
+def format_phone_number(raw_val):
+    txt = str(raw_val or "").strip()
+    if not txt:
+        return ""
+    digits = _re.sub(r"\D+", "", txt)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    if len(digits) == 10:
+        return f"({digits[0:3]}) {digits[3:6]}-{digits[6:10]}"
+    return txt
+
+app.jinja_env.globals['fmt_phone'] = format_phone_number
+
 app.secret_key = "canopy-command-local-dev-key-change-in-prod"
 app.config["SESSION_COOKIE_NAME"] = "canopy_command_session"
 
@@ -1664,7 +1680,7 @@ def d2_d3_live():
         elif act == "d3_callback":
             cb_date = (request.form.get("callback_date") or "").strip()
             cb_time = (request.form.get("callback_time") or "").strip()
-            cb_phone = (request.form.get("callback_phone") or "").strip()
+            cb_phone = format_phone_number(request.form.get("callback_phone") or "")
             cb_when = f"{cb_date} {cb_time}".strip()
             booked = _collect_booked_slots(t)
             if any((b.get("time", "").lower() == cb_time.lower() and (not b.get("date") or not cb_date or b.get("date") == cb_date)) or (cb_when and cb_when.lower() in b.get("label", "").lower()) for b in booked):
@@ -1696,7 +1712,7 @@ def d2_d3_live():
             appt_date = (request.form.get("appt_date") or "").strip()
             appt_time = (request.form.get("appt_time") or "").strip()
             appt_when = f"{appt_date} {appt_time}".strip() or (request.form.get("appt_when") or "").strip()
-            appt_phone = (request.form.get("appt_phone") or "").strip()
+            appt_phone = format_phone_number(request.form.get("appt_phone") or "")
             booked = _collect_booked_slots(t)
             if any((b.get("time", "").lower() == appt_time.lower() and (not b.get("date") or not appt_date or b.get("date") == appt_date)) or (appt_when and appt_when.lower() in b.get("label", "").lower()) for b in booked):
                 flash_msg = f"Slot {appt_when} conflicts with an existing appointment or callback. Pick another slot."
@@ -1996,7 +2012,7 @@ def d2_d5_live():
         elif act == "callback_appt":
             cb_date = (request.form.get("callback_date") or "").strip()
             cb_time = (request.form.get("callback_time") or "").strip()
-            cb_phone = (request.form.get("callback_phone") or "").strip()
+            cb_phone = format_phone_number(request.form.get("callback_phone") or "")
             cb_when = f"{cb_date} {cb_time}".strip()
             booked = _collect_booked_slots(t)
             conflict = any(
@@ -2589,7 +2605,7 @@ def d2_admin_workspace(tenant_id):
             short_name = (request.form.get("short_name") or "").strip()
             city = (request.form.get("city") or "").strip()
             state = (request.form.get("state") or "").strip()
-            phone = (request.form.get("phone") or "").strip()
+            phone = format_phone_number(request.form.get("phone") or "")
             zips_raw = (request.form.get("zips") or "").strip()
             if company:
                 t["company_legal_name"] = company
@@ -2645,7 +2661,7 @@ def d6_switchboard():
         target_key = (request.form.get("tenant_key") or requested_tid or "").strip()
         company = (request.form.get("company_legal_name") or "").strip()
         short_name = (request.form.get("short_name") or "").strip()
-        phone = (request.form.get("phone") or "").strip()
+        phone = format_phone_number(request.form.get("phone") or "")
         address = (request.form.get("vitals_address") or "").strip()
         city = (request.form.get("city") or "").strip()
         state = (request.form.get("state") or "").strip()

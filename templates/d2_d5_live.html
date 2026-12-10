@@ -545,7 +545,7 @@ document.addEventListener("keydown", function(e) {
           <div id="d5-cb-slot-status" style="margin-top:4px;font-size:0.75rem;color:#86efac;">Open slot</div>
         </div>
         <label id="cb-phone-row" style="font-size:0.78rem;color:#cbd5e1;">Confirm Phone Number (Required)
-          <input type="text" id="cb-phone-input" name="callback_phone" value="{{ cur_appt.phone if cur_appt and cur_appt.phone else '' }}" placeholder="(704) 555-0199" required style="width:100%;margin-top:4px;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
+          <input type="text" id="cb-phone-input" name="callback_phone" value="{{ cur_appt.phone | fmt_phone if cur_appt and cur_appt.phone else '' }}" placeholder="(704) 555-0199" required style="width:100%;margin-top:4px;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.86rem;box-sizing:border-box;" />
         </label>
         <div id="cb-verify-msg" style="display:none;font-size:0.78rem;color:#fde68a;font-weight:700;">Tap Confirm Call Back once more to double-verify.</div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
@@ -722,6 +722,29 @@ document.addEventListener("keydown", function(e) {
     }
   });
 })();
+
+  function ccFormatPhoneInput(el) {
+    if (!el) return;
+    var digits = String(el.value || "").replace(/\D+/g, "");
+    if (digits.length === 11 && digits.charAt(0) === "1") digits = digits.slice(1);
+    if (digits.length > 10) digits = digits.slice(0, 10);
+    if (digits.length >= 7) {
+      el.value = "(" + digits.slice(0, 3) + ") " + digits.slice(3, 6) + "-" + digits.slice(6);
+    } else if (digits.length >= 4) {
+      el.value = "(" + digits.slice(0, 3) + ") " + digits.slice(3);
+    } else if (digits.length > 0) {
+      el.value = "(" + digits;
+    }
+  }
+  document.addEventListener("input", function(e) {
+    var el = e.target;
+    if (!el || el.tagName !== "INPUT") return;
+    var nm = (el.name || "").toLowerCase();
+    var id = (el.id || "").toLowerCase();
+    if (nm.indexOf("phone") !== -1 || id.indexOf("phone") !== -1) {
+      ccFormatPhoneInput(el);
+    }
+  });
 </script>
 </body>
 </html>
