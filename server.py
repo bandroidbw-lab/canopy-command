@@ -271,6 +271,7 @@ def format_phone_number(raw_val):
     return txt
 
 app.jinja_env.globals['fmt_phone'] = format_phone_number
+app.jinja_env.globals['billing_rules'] = AGREED_BILLING_RULES
 
 app.secret_key = "canopy-command-local-dev-key-change-in-prod"
 app.config["SESSION_COOKIE_NAME"] = "canopy_command_session"
@@ -556,6 +557,8 @@ def current_tenant():
     if req_tid and req_tid in TENANTS:
         session["active_d2_tenant"] = req_tid
         if session.get("role") == "admin" or session.get("admin_logged_in"):
+            if isinstance(TENANTS[req_tid], dict):
+                _ensure_billing_and_voip_prerelease(TENANTS[req_tid])
             return TENANTS[req_tid]
         session["tenant_id"] = req_tid
         return TENANTS[req_tid]
@@ -1914,6 +1917,66 @@ def _record_d5_outcome(tenant_obj, d5_obj, appt_item, outcome_label, extra_info=
     return entry
 
 @app.route("/d2/d5-live", methods=["GET", "POST"])
+
+
+AGREED_BILLING_RULES = {
+    "trial_days": 30,
+    "trial_free_leads": 20,
+    "upfront_charge_usd": 0.0,
+    "cancel_anytime": True,
+    "included_inventory_bank": 950,
+    "homeowner_occupied_only": True,
+    "solo_active_zip_monthly_usd": 50.0,
+    "multi_zip_active_monthly_usd": 35.0,
+    "reserved_extra_zip_monthly_usd": 5.0,
+    "founding_partner_base_monthly_usd": 0.0,
+    "sms_unit_cod_usd": 1.0,
+    "sms_queue_batch_trigger_usd": 25.0,
+    "leads_adhoc_queue_batch_trigger_usd": 35.0,
+    "adhoc_min_usd": 5.0,
+    "adhoc_max_usd": 10.0,
+    "adhoc_already_paid_usd": 0.0,
+    "month_end_combined_floor_usd": 35.0,
+    "voip_monthly_rate_usd": 19.0,
+    "pause_and_release_zips_on_unreachable_low_usage_trial": True,
+}
+
+
+def _ensure_billing_and_voip_prerelease(tenant_obj):
+    if not isinstance(tenant_obj, dict):
+        return {}
+    if "_ensure_voip_sms_state" in globals():
+        voip = _ensure_voip_sms_state(tenant_obj)
+    else:
+        voip = tenant_obj.setdefault("voip_sms", {})
+        voip.setdefault("dispatch_phone", "(704) 689-5798")
+        voip.setdefault("monthly_rate_usd", 19.0)
+        voip.setdefault("per_sms_rate_usd", 1.0)
+        voip.setdefault("billing_enabled", False)
+        voip.setdefault("live_provider_enabled", False)
+        voip.setdefault("mode", "standby_unbilled")
+        tenant_obj.setdefault("sms_outbox_queue", [])
+
+    voip["prerelease_ready"] = True
+    voip["live_cutover_deferred"] = True
+
+    tier_name = str(tenant_obj.get("tier") or tenant_obj.get("plan") or "").lower()
+    short_name = str(tenant_obj.get("short_name") or "").lower()
+    is_founding = ("founding" in tier_name or "pre-release" in tier_name or "bailey" in short_name)
+
+    billing = tenant_obj.setdefault("billing_state", {})
+    billing["rules"] = dict(AGREED_BILLING_RULES)
+    billing["is_founding_partner"] = is_founding
+    billing["base_monthly_usd"] = 0.0 if is_founding else billing.get("base_monthly_usd", 35.0)
+    billing["status"] = billing.get("status") or ("founding_prerelease_standby" if is_founding else "trial_standby")
+    billing["live_billing_active"] = False
+    billing.setdefault("queues", {
+        "texts_cod_usd": 0.0,
+        "leads_adhoc_usd": 0.0,
+        "zip_territory_usd": 0.0,
+    })
+    billing.setdefault("month_end_estimated_usd", 0.0)
+    return {"voip_sms": voip, "billing_state": billing}
 
 def _collect_booked_slots(tenant_obj):
     slots = []
