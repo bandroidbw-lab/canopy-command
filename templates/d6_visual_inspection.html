@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>D6 Visual Inspection</title>
+</head>
+<body>
+  <h1>D6 Visual Inspection</h1>
+  <p>Separate D6 admin visual inspection queue ({{ total_leads }} verified leads loaded; showing first {{ leads | length }}).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Lead</th>
+        <th>ZIP</th>
+        <th>Address</th>
+        <th>Label</th>
+        <th>Phone</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in leads %}
+      <tr>
+        <td>{{ r.lead_number or r.id or loop.index }}</td>
+        <td>{{ r.zip }}</td>
+        <td>{{ r.address or r.property_address }}</td>
+        <td>{{ r.investigated_label or r.tier_label or "Concern - Investigated" }}</td>
+        <td>{{ r.phone or "" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5">No leads available for inspection.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

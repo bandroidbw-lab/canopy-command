@@ -5379,27 +5379,34 @@ def get_virtual_possible_zips_summary(surrounding_zips=None, candidates_path="da
             if isinstance(rows, dict):
                 rows = rows.get("leads") or rows.get("imported_leads") or []
             allowed = {str(z).strip() for z in (surrounding_zips or []) if str(z).strip()}
+            seen_addrs = set()
             for r in rows:
-                z = str(r.get("zip") or r.get("postal_code") or "").strip()
-                if not z or (allowed and z not in allowed):
+                if not isinstance(r, dict):
                     continue
-                entry = counts.setdefault(z, {"zip": z, "virtual_leads": 0, "hazard": 0, "concern": 0, "leads": []})
-                entry["virtual_leads"] += 1
-                if r.get("hazard_flags"):
-                    entry["hazard"] += 1
-                else:
-                    entry["concern"] += 1
-                entry["leads"].append(r)
+                if r.get("sell_ready") is False:
+                    continue
+                z = str(r.get("zip") or r.get("postal_code") or "").strip()
+                addr = str(r.get("address") or r.get("property_address") or "").strip().lower()
+                owner = str(r.get("homeowner") or r.get("owner") or "").strip()
+                scan = str(r.get("scan_date") or "").strip()
+                if not (z and addr and owner and scan):
+                    continue
+                if allowed and z not in allowed:
+                    continue
+                dedup_key = (z, addr)
+                if dedup_key in seen_addrs:
+                    continue
+                seen_addrs.add(dedup_key)
+                counts[z] = counts.get(z, 0) + 1
         except Exception:
             pass
-    breakdown = [v for v in sorted(counts.values(), key=lambda x: x["zip"]) if v["virtual_leads"] >= min_req]
-    flat_leads = [item for b in breakdown for item in b["leads"]]
-    total = sum(x["virtual_leads"] for x in breakdown)
+    strong_zips = [z for z, cnt in sorted(counts.items()) if cnt >= min_req]
+    total_virtual = sum(counts[z] for z in strong_zips)
     return {
-        "surrounding_zips": [x["zip"] for x in breakdown],
-        "surrounding_virtual_leads": total,
-        "breakdown": [{k: v for k, v in b.items() if k != "leads"} for b in breakdown],
-        "leads": flat_leads,
+        "surrounding_zips": strong_zips,
+        "surrounding_virtual_leads": int(total_virtual),
+        "virtual_lead_count": int(total_virtual),
+        "zip_counts": {z: int(counts[z]) for z in strong_zips},
     }
 
 def compute_d2_pricing(active_zip_count: int, reserved_zip_count: int = 0) -> int:
@@ -5449,6 +5456,27 @@ def d2_reserved_virtual_leads():
         active_nav="reserved_virtual_leads",
         virtual_summary=summary,
         virtual_leads=summary.get("leads") or [],
+    )
+
+
+
+@app.route("/d6/visual-inspection", methods=["GET"])
+def d6_visual_inspection():
+    if "role" in session and session.get("role") not in ("d6", "admin"):
+        return redirect(url_for("login"))
+    import json, os
+    leads = []
+    if os.path.exists("data/report_state.json"):
+        try:
+            st = json.load(open("data/report_state.json", encoding="utf-8"))
+            leads = st.get("imported_leads") or []
+        except Exception:
+            leads = []
+    return render_template(
+        "d6_visual_inspection.html",
+        active_nav="visual_inspection",
+        leads=leads[:200],
+        total_leads=len(leads),
     )
 
 if __name__ == "__main__":
