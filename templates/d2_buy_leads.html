@@ -212,7 +212,7 @@
   <header class="topbar">
     <div class="topbar-left">
       <button type="button" id="d2-ham-btn" class="ham-btn" aria-label="Toggle navigation menu" onclick="document.getElementById('d2-mobile-drawer').classList.toggle('open')">&#9776;</button>
-      <span class="tenant-short">{{ short_label }} &middot; Buy Leads</span>
+      <span class="tenant-short">{{ short_label }} &middot; {% if quarantined_zip %}ZIP {{ quarantined_zip }}{% else %}Buy Leads{% endif %}</span>
     </div>
     <div class="brand-center">Canopy Command</div>
     <div class="topbar-right">
@@ -229,7 +229,6 @@
     <a class="drawer-link" href="/d2/home">Home</a>
     <div class="drawer-link" style="font-weight:700;color:#e2e8f0;cursor:default;">Buy Leads</div>
 {% for hz in hamstack_zips %}<a class="drawer-link" href="{{ hz.url }}" style="padding-left:26px;font-size:13px;color:#cbd5e1;">&#8627; ZIP {{ hz.zip }} &middot; H: {{ hz.hazard_count }} | C: {{ hz.concern_count }}</a>{% endfor %}
-    {% for hz in hamstack_zips %}<a class="drawer-link" href="{{ hz.url }}" style="padding-left:26px;font-size:13px;color:#cbd5e1;">&#8627; ZIP {{ hz.zip }} · H: {{ hz.hazard_count }}</a>{% endfor %}
     <a class="drawer-link" href="/d2/adjoining-zips">Adjoining ZIPs</a>
     <a class="drawer-link" href="/d2/d3-live">Canvasser Live</a>
     <a class="drawer-link" href="/d2/d5-live">Inspector Live</a>

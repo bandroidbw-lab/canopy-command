@@ -1323,8 +1323,23 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
             if rec.get(k)
         )
 
+    def _has_hazard(rec):
+        if not isinstance(rec, dict) or rec.get("concern_only"):
+            return False
+        hf = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
+        lbl = _rec_lbl(rec)
+        if "concern" in lbl and "hazard" not in lbl:
+            return False
+        return bool(
+            hf
+            or rec.get("hazard")
+            or rec.get("hazard_tree")
+            or rec.get("has_hazard_tree")
+            or "hazard" in lbl
+        )
+
     def _has_concern(rec):
-        if not isinstance(rec, dict):
+        if not isinstance(rec, dict) or _has_hazard(rec):
             return False
         cf = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
         lbl = _rec_lbl(rec)
@@ -1335,19 +1350,6 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
             or rec.get("tree_of_concern")
             or rec.get("has_tree_of_concern")
             or "concern" in lbl
-        )
-
-    def _has_hazard(rec):
-        if not isinstance(rec, dict) or rec.get("concern_only") or _has_concern(rec):
-            return False
-        hf = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
-        lbl = _rec_lbl(rec)
-        return bool(
-            hf
-            or rec.get("hazard")
-            or rec.get("hazard_tree")
-            or rec.get("has_hazard_tree")
-            or "hazard" in lbl
         )
 
     def _add_rec(rec, fallback_zip="", is_seed=False):
@@ -1589,6 +1591,8 @@ def d2_buy_leads_quarantined_zip(zip_code):
     zc = str(zip_code or "").strip()
     adj_recs = _load_adjoining_candidate_records()
     h_cnt = int(_d2_hazard_only_counts([zc], extra_records=adj_recs).get(zc) or 0)
+    b_list = _d2_zip_breakdown([zc], min_bank=0, extra_records=adj_recs)
+    c_cnt = int(b_list[0]["concern_count"]) if b_list else 0
     q_pools = t.setdefault("quarantined_zip_pools", {})
     z_state = q_pools.setdefault(zc, {"pool_qty": 0, "staged_qty": 0})
     flash_msg = None
@@ -1604,7 +1608,7 @@ def d2_buy_leads_quarantined_zip(zip_code):
         tenant=t,
         quarantined_zip=zc,
         available_pool_qty=h_cnt,
-        available_concern_qty=0,
+        available_concern_qty=c_cnt,
         active_pool_qty=z_state.get("pool_qty") or 0,
         staged_qty=z_state.get("staged_qty") or 0,
         route={"pool_qty": z_state.get("pool_qty") or 0},
