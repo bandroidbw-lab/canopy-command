@@ -458,7 +458,8 @@
       <div style="padding:8px 10px;border-radius:8px;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;font-size:0.78rem;font-weight:700;margin-bottom:6px;">D2 Admin · Tier: {{ _tier_disp }}</div>
     {% endif %}
     <a href="/d2/home">Home</a>
-    <a href="/d2/buy-leads">Buy Leads</a>
+    <div style="font-weight:700;color:#e2e8f0;padding:8px 14px;cursor:default;">Buy Leads</div>
+{% for hz in hamstack_zips %}<a href="{{ hz.url }}" style="padding-left:26px;font-size:13px;color:#cbd5e1;">&#8627; ZIP {{ hz.zip }} &middot; H: {{ hz.hazard_count }} | C: {{ hz.concern_count }}</a>{% endfor %}
     <a href="/d2/d3-live">Canvasser Live</a>
     <a href="/d2/d5-live">Inspector Live</a>
     <a href="/d2/reports">Reports</a>
