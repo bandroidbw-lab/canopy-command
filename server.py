@@ -1493,13 +1493,14 @@ def d2_buy_leads():
 
     flash_msg = None
     route = t.setdefault("active_route", {})
-    d2_zips = _d6_tenant_zips(t) if "_d6_tenant_zips" in globals() else (t.get("assigned_zips") or t.get("zips") or [])
-    if isinstance(d2_zips, str):
-        d2_zips = [z.strip() for z in d2_zips.split(",") if z.strip()]
-    d2_zips = [str(z).strip() for z in d2_zips if str(z).strip()]
-    auto_zip = (d2_zips[0] if d2_zips else (route.get("zip") or "81101")).strip()
-    hazard_inv_rows, concern_inv_rows = _d2_inventory_counts_for_zips(d2_zips or [auto_zip])
-    territory_leads = hazard_inv_rows
+    shelby_zips = ["28150", "28151", "28152"]
+    d2_zips = shelby_zips
+    auto_zip = (route.get("zip") if str(route.get("zip") or "").strip() in shelby_zips else "28150").strip()
+    _raw_h_rows, _raw_c_rows = _d2_inventory_counts_for_zips(shelby_zips)
+    concern_inv_rows = _raw_c_rows
+    _c_keys = {(str(r.get("id") or r.get("lead_id") or ""), " ".join(str(r.get("address") or r.get("street_address") or r.get("property_address") or "").strip().lower().split())) for r in _raw_c_rows}
+    hazard_inv_rows = [r for r in _raw_h_rows if (str(r.get("id") or r.get("lead_id") or ""), " ".join(str(r.get("address") or r.get("street_address") or r.get("property_address") or "").strip().lower().split())) not in _c_keys]
+    territory_leads = concern_inv_rows if hazard_inv_rows == [] else hazard_inv_rows
     available_pool_qty = len(hazard_inv_rows)
     available_concern_qty = len(concern_inv_rows)
     paid_asset_keys = list(t.get("paid_asset_keys") or [])
