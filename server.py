@@ -5349,5 +5349,38 @@ def d6_virtual_leads():
         verified_concern_count=len(verified_con),
     )
 
+
+# --- Canopy Command D2 Pricing ($35 base + $5/additional or reserved ZIP) & Autodialer Order ---
+def compute_d2_pricing(active_zip_count: int, reserved_zip_count: int = 0) -> int:
+    active = max(0, int(active_zip_count or 0))
+    reserved = max(0, int(reserved_zip_count or 0))
+    if active == 0:
+        return 5 * reserved
+    return 35 + 5 * max(0, active - 1) + 5 * reserved
+
+def build_dialing_queue(leads: list, primary_zips: list, surrounding_zips: list | None = None) -> list:
+    primary_order = {str(z).strip(): idx for idx, z in enumerate(primary_zips or []) if str(z).strip()}
+    surr_order = {str(z).strip(): idx for idx, z in enumerate(surrounding_zips or []) if str(z).strip()}
+    def _rank(item: dict):
+        z = str(item.get("zip") or item.get("postal_code") or "").strip()
+        if z in primary_order:
+            return (0, primary_order[z], str(item.get("id") or ""))
+        if z in surr_order:
+            return (1, surr_order[z], str(item.get("id") or ""))
+        return (2, 999, str(item.get("id") or ""))
+    ordered = sorted(list(leads or []), key=_rank)
+    return [
+        {
+            "id": r.get("id"),
+            "lead_number": r.get("lead_number") or r.get("id"),
+            "zip": r.get("zip") or r.get("postal_code"),
+            "address": r.get("address") or r.get("property_address"),
+            "homeowner": r.get("homeowner") or "",
+            "status": r.get("status") or "available",
+            "dialing_only": True,
+        }
+        for r in ordered
+    ]
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
