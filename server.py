@@ -5369,6 +5369,39 @@ def d6_virtual_leads():
 
 
 # --- Canopy Command D2 Pricing ($35 base + $5/additional or reserved ZIP) & Autodialer Order ---
+def get_virtual_possible_zips_summary(surrounding_zips=None, candidates_path="data/shelby_surrounding_candidates.json", min_zip_leads=25):
+    import json, os
+    min_req = max(25, int(min_zip_leads or 25))
+    counts = {}
+    if os.path.exists(candidates_path):
+        try:
+            rows = json.load(open(candidates_path, encoding="utf-8"))
+            if isinstance(rows, dict):
+                rows = rows.get("leads") or rows.get("imported_leads") or []
+            allowed = {str(z).strip() for z in (surrounding_zips or []) if str(z).strip()}
+            for r in rows:
+                z = str(r.get("zip") or r.get("postal_code") or "").strip()
+                if not z or (allowed and z not in allowed):
+                    continue
+                entry = counts.setdefault(z, {"zip": z, "virtual_leads": 0, "hazard": 0, "concern": 0, "leads": []})
+                entry["virtual_leads"] += 1
+                if r.get("hazard_flags"):
+                    entry["hazard"] += 1
+                else:
+                    entry["concern"] += 1
+                entry["leads"].append(r)
+        except Exception:
+            pass
+    breakdown = [v for v in sorted(counts.values(), key=lambda x: x["zip"]) if v["virtual_leads"] >= min_req]
+    flat_leads = [item for b in breakdown for item in b["leads"]]
+    total = sum(x["virtual_leads"] for x in breakdown)
+    return {
+        "surrounding_zips": [x["zip"] for x in breakdown],
+        "surrounding_virtual_leads": total,
+        "breakdown": [{k: v for k, v in b.items() if k != "leads"} for b in breakdown],
+        "leads": flat_leads,
+    }
+
 def compute_d2_pricing(active_zip_count: int, reserved_zip_count: int = 0) -> int:
     active = max(0, int(active_zip_count or 0))
     reserved = max(0, int(reserved_zip_count or 0))
@@ -5399,6 +5432,24 @@ def build_dialing_queue(leads: list, primary_zips: list, surrounding_zips: list 
         }
         for r in ordered
     ]
+
+
+
+@app.route("/d2/reserved-virtual-leads", methods=["GET"])
+def d2_reserved_virtual_leads():
+    if "role" in session and session.get("role") not in ("d2", "d5", "admin"):
+        return redirect(url_for("login"))
+    t = globals().get("_active_d2_tenant")() if "_active_d2_tenant" in globals() else {}
+    t_dict = t if isinstance(t, dict) else {}
+    s_zips = list(t_dict.get("surrounding_zips") or ["28073", "28086", "28090"])
+    summary = get_virtual_possible_zips_summary(s_zips, min_zip_leads=25)
+    return render_template(
+        "d2_reserved_virtual_leads.html",
+        tenant=t_dict,
+        active_nav="reserved_virtual_leads",
+        virtual_summary=summary,
+        virtual_leads=summary.get("leads") or [],
+    )
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)

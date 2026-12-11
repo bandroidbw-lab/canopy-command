@@ -137,7 +137,8 @@ function updatePilotCalc(raw) {
           <a href="{{ url_for('d2_d5_live', tenant=tid_q) }}" class="{% if active_nav == 'd5' %}active{% endif %}">Live D5</a>
         </div>
       </details>
-    </nav>
+      <a href="{{ url_for('d2_reserved_virtual_leads') }}" class="nav-link{% if active_nav == 'reserved_virtual_leads' %} active{% endif %}">Reserved &amp; Virtual Leads</a>
+</nav>
   </aside>
   <main class="main">
     {% if flash_msg %}
