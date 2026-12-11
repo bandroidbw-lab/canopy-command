@@ -5304,5 +5304,46 @@ def api_d6_create_pilot_checkout():
 # --- END_CANOPY_STRIPE_PILOT_ROUTES ---
 
 
+
+@app.route("/d2/agreement", methods=["GET", "POST"])
+def d2_agreement():
+    import datetime as _dt
+    t = current_tenant() if "current_tenant" in globals() else {}
+    if not isinstance(t, dict):
+        t = {}
+    if "_ensure_billing_and_voip_prerelease" in globals():
+        _ensure_billing_and_voip_prerelease(t)
+    ag = t.get("user_agreement") if isinstance(t.get("user_agreement"), dict) else {}
+    msg = ""
+    if request.method == "POST":
+        raw_signer = (request.form.get("signer_name") or "").strip()
+        signer = format_phone_number(raw_signer) or raw_signer
+        accepted = bool(request.form.get("accept_terms"))
+        if accepted and signer:
+            ag = {
+                "accepted": True,
+                "signer_name": signer,
+                "accepted_at": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+            }
+            t["user_agreement"] = ag
+            msg = "First-Time User Agreement saved."
+    return render_template("d2_agreement.html", tenant=t, agreement=ag, agreement_flash=msg)
+
+
+@app.route("/pilot", methods=["GET", "POST"])
+def pilot_recruitment():
+    import datetime as _dt
+    submitted = None
+    if request.method == "POST":
+        submitted = {
+            "company": (request.form.get("company_name") or "").strip(),
+            "phone": format_phone_number(request.form.get("contact_phone") or ""),
+            "zips": (request.form.get("target_zips") or "").strip(),
+            "email": (request.form.get("contact_email") or "").strip(),
+            "submitted_at": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
+        }
+        app.config.setdefault("PILOT_APPLICATIONS", []).append(submitted)
+    return render_template("pilot_recruitment.html", pilot_submitted=submitted)
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)

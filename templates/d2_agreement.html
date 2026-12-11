@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — First-Time User Agreement</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; background: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px clamp(12px, 3vw, 24px); background: #1e293b; border-bottom: 1px solid #334155; flex-wrap: wrap; }
+    .brand { font-weight: 800; color: #38bdf8; }
+    .btn { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; padding: 7px 14px; font-size: 0.85rem; font-weight: 600; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; min-height: 36px; }
+    .btn-primary { background: #16a34a; border-color: #22c55e; color: #ffffff; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    h2 { margin: 6px 0 0; font-size: 1.02rem; color: #38bdf8; }
+    p, li { color: #cbd5e1; font-size: 0.9rem; line-height: 1.55; margin: 0; }
+    ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+    .flash { background: #14532d; border: 1px solid #22c55e; color: #dcfce7; padding: 10px 14px; border-radius: 8px; font-size: 0.88rem; }
+    .accept-box { background: #0f172a; border: 1px solid #475569; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    input[type="text"] { width: 100%; min-height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <a class="btn" href="/d2/home">&larr; Home</a>
+      <span class="brand">Canopy Command</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a class="btn" href="/d2/help">Help Guide</a>
+      <a class="btn" href="/logout">Log Out</a>
+    </div>
+  </header>
+  <main class="wrap">
+    {% if agreement_flash %}
+    <div class="flash">{{ agreement_flash }}</div>
+    {% endif %}
+    <div class="panel">
+      <h1>First-Time User Agreement</h1>
+      <p>Effective for <strong>{{ tenant.get("short_name") or "D2 Partner" }}</strong> (Dispatch: <strong>{{ (tenant.get("voip_sms") or {}).get("dispatch_phone") or "(704) 689-5798" }}</strong>). By using Canopy Command, you agree to the following operating and billing terms:</p>
+
+      <h2>1. Trial, Homeowner-Only Sweeps &amp; Cancel Anytime</h2>
+      <ul>
+        <li>New territories start with a <strong>30-day ZIP trial</strong> and <strong>20 complimentary starter leads</strong> with <strong>$0 upfront</strong> and the ability to <strong>cancel at any time</strong>.</li>
+        <li>Sweeps focus on <strong>homeowner-occupied</strong> properties; virtual ZIPs allow appending or removing ZIPs before transferring into Actual Inventory while keeping the 950-lead Included Inventory bank visible.</li>
+      </ul>
+
+      <h2>2. Territory Pricing &amp; Non-Stacking Ad Hoc Scans</h2>
+      <ul>
+        <li><strong>Solo Active ZIP</strong> (no added reserved ZIPs): <strong>$50.00/month</strong>.</li>
+        <li><strong>Active ZIP with Reserved Extra ZIPs</strong>: <strong>$35.00/month</strong> per active ZIP plus <strong>$5.00/month</strong> per added reserved ZIP (Founding Pre-Release Partner base tier: <strong>$0.00/month</strong>).</li>
+        <li><strong>Ad Hoc Scans</strong>: <strong>$5.00</strong> minimum (one/blank) to <strong>$10.00</strong> maximum (both hazard and trees of concern), non-stacking, and <strong>$0.00</strong> if already paid/scanned.</li>
+      </ul>
+
+      <h2>3. COD Texting, Rollover Queues, Month-End Settlement &amp; Non-Usage Pause</h2>
+      <ul>
+        <li>Outbound SMS notifications/copies are <strong>$1.00</strong> each (COD billed to D2), and VoIP line service is <strong>$19.00/month</strong> once live VoIP is activated (currently in <strong>standby_unbilled</strong> mode).</li>
+        <li>Text and lead/Ad Hoc balances roll forward and combine at <strong>month-end</strong> into a single settlement with a <strong>$35.00/month</strong> minimum floor. Declined payments pause outbound texts/scans while preserving owed balances.</li>
+        <li>If a trial D2 has little or no usage and cannot be reached on the non-usage check-in callback at trial end, the account pauses at <strong>$0.00</strong> charged and held ZIPs release to the open pool.</li>
+      </ul>
+
+      <form method="POST" class="accept-box">
+        <label style="font-size:0.84rem;color:#cbd5e1;">Authorized Signer / Contact Name &amp; Phone ((XXX) XXX-XXXX)
+          <input type="text" name="signer_name" value="{{ agreement.get('signer_name', '') if agreement is defined and agreement else '' }}" placeholder="Full Name &bull; (704) 689-5798" required />
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.88rem;color:#f8fafc;cursor:pointer;">
+          <input type="checkbox" name="accept_terms" value="1" required />
+          <span>I have read and accept the Canopy Command First-Time User Agreement.</span>
+        </label>
+        {% if agreement is defined and agreement and agreement.get("accepted_at") %}
+        <p style="font-size:0.82rem;color:#86efac;">Accepted on <strong>{{ agreement.get("accepted_at") }}</strong> by <strong>{{ agreement.get("signer_name") }}</strong>.</p>
+        {% endif %}
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button type="submit" class="btn btn-primary">Accept &amp; Save Agreement</button>
+        </div>
+      </form>
+    </div>
+  </main>
+</body>
+</html>

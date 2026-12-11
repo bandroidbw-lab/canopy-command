@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — Pilot Recruitment</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; background: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px clamp(14px, 4vw, 32px); background: #1e293b; border-bottom: 1px solid #334155; flex-wrap: wrap; }
+    .brand { font-weight: 800; font-size: 1.1rem; color: #38bdf8; }
+    .btn { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; padding: 8px 14px; font-size: 0.86rem; font-weight: 600; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; }
+    .btn-accent { background: #16a34a; border-color: #22c55e; color: #ffffff; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 24px 16px 52px; display: flex; flex-direction: column; gap: 20px; }
+    .hero { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 24px; }
+    .hero h1 { margin: 0 0 10px; font-size: clamp(1.45rem, 3.5vw, 2.1rem); }
+    .hero p { margin: 0; color: #cbd5e1; font-size: 0.96rem; line-height: 1.55; max-width: 72ch; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; }
+    .card h2 { margin: 0 0 8px; font-size: 1rem; color: #38bdf8; }
+    .card p { margin: 0; color: #cbd5e1; font-size: 0.88rem; line-height: 1.5; }
+    .signup { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem; color: #cbd5e1; }
+    input { min-height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.9rem; }
+    .msg { background: #14532d; border: 1px solid #22c55e; color: #dcfce7; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">Canopy Command &middot; Tree Service Pilot</span>
+    <div style="display:flex;gap:8px;">
+      <a class="btn" href="/login">Member Login</a>
+      <a class="btn btn-accent" href="#apply">Apply for Pilot</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Homeowner-Occupied Tree Leads, Field Routes &amp; Live Inspection Outcomes</h1>
+      <p>Built with real tree-service field operations—starting with Founding Pre-Release Partner <strong>Baileys Complete Tree Service</strong> across ZIPs <strong>28150, 28151, 28152</strong>—Canopy Command helps crews stage homeowner-occupied leads, run D3 canvassing routes, and close D5 inspections without clutter.</p>
+    </section>
+
+    <section class="cards">
+      <div class="card">
+        <h2>30-Day Trial + 20 Free Leads</h2>
+        <p>$0 upfront to test your territory with 20 starter leads, build a virtual ZIP bank of homeowner-occupied properties, and cancel anytime.</p>
+      </div>
+      <div class="card">
+        <h2>Fair Territory &amp; Rollover Billing</h2>
+        <p>$50/mo for a solo active ZIP or $35/mo per active ZIP + $5/mo per reserved extra ZIP, with usage rolling up to a single $35/mo minimum month-end settlement.</p>
+      </div>
+      <div class="card">
+        <h2>Built for Canvassers &amp; Inspectors</h2>
+        <p>Conflict-aware date/time steppers, mandatory phone confirmation in (XXX) XXX-XXXX format, and clear outcome logging from first knock to sold job.</p>
+      </div>
+    </section>
+
+    <section id="apply" class="signup">
+      <h2 style="margin:0 0 6px;font-size:1.15rem;">Request Pilot Territory Access</h2>
+      <p style="margin:0;color:#94a3b8;font-size:0.88rem;">Reserve your target homeowner ZIP codes for the 30-day pilot trial.</p>
+      {% if pilot_submitted %}
+      <div class="msg" style="margin-top:12px;">Pilot request received for <strong>{{ pilot_submitted.company }}</strong> ({{ pilot_submitted.zips }} &bull; {{ pilot_submitted.phone }}).</div>
+      {% endif %}
+      <form method="POST">
+        <div class="grid-2">
+          <label>Company Name
+            <input type="text" name="company_name" placeholder="Baileys Complete Tree Service" required />
+          </label>
+          <label>Contact Phone ((XXX) XXX-XXXX)
+            <input type="text" name="contact_phone" placeholder="(704) 689-5798" required />
+          </label>
+          <label>Target ZIP Codes
+            <input type="text" name="target_zips" placeholder="28150, 28151, 28152" required />
+          </label>
+          <label>Contact Email
+            <input type="email" name="contact_email" placeholder="dispatch@example.com" />
+          </label>
+        </div>
+        <div style="margin-top:14px;display:flex;justify-content:flex-end;">
+          <button type="submit" class="btn btn-accent">Submit Pilot Request</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
