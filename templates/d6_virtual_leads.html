@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>D6 Admin — Virtual Lead Preview (Unverified Staging)</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; font-family: system-ui, sans-serif; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: #1e293b; border-bottom: 1px solid #334155; }
+    .btn { background: #0f172a; color: #f8fafc; border: 1px solid #475569; border-radius: 8px; padding: 7px 14px; text-decoration: none; font-size: 0.85rem; font-weight: 600; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; display: flex; flex-direction: column; gap: 16px; }
+    .banner { background: #1e293b; border: 1px solid #f59e0b; border-radius: 12px; padding: 14px 16px; color: #fde68a; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 10px; overflow: hidden; font-size: 0.85rem; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid #334155; text-align: left; }
+    th { background: #0f172a; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <strong>D6 Admin &middot; Virtual Lead Staging Preview</strong>
+    <a class="btn" href="/d6/tenants">&larr; Back to D6 Tenants</a>
+  </header>
+  <main class="wrap">
+    <div class="banner">
+      <strong>Protected View:</strong> Synthetic/unverified seed rows are quarantined from Baileys Complete Tree Service.
+      Live verified counts released to D2: <strong>{{ verified_hazard_count }} Hazard</strong> / <strong>{{ verified_concern_count }} Concern</strong>.
+      Staging pool below: <strong>{{ hazard_rows|length }} Hazard</strong> / <strong>{{ concern_rows|length }} Concern</strong>.
+    </div>
+    <table>
+      <thead><tr><th>ZIP</th><th>Type</th><th>Address</th><th>Homeowner</th><th>Flags</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for r in hazard_rows[:50] %}
+        <tr>
+          <td>{{ r.get("zip") }}</td>
+          <td>Hazard</td>
+          <td>{{ r.get("address") or r.get("street_address") }}</td>
+          <td>{{ r.get("homeowner") or r.get("owner") or "Unverified" }}</td>
+          <td>{{ (r.get("hazard_flags") or [r.get("hazard") or ""])|join(", ") }}</td>
+          <td>{{ "Verified" if r.get("verified") else "Quarantined Seed" }}</td>
+        </tr>
+        {% endfor %}
+        {% for r in concern_rows[:50] %}
+        <tr>
+          <td>{{ r.get("zip") }}</td>
+          <td>Concern</td>
+          <td>{{ r.get("address") or r.get("street_address") }}</td>
+          <td>{{ r.get("homeowner") or r.get("owner") or "Unverified" }}</td>
+          <td>{{ (r.get("tree_of_concerns_flags") or [r.get("hazard") or ""])|join(", ") }}</td>
+          <td>{{ "Verified" if r.get("verified") else "Quarantined Seed" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

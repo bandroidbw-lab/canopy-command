@@ -1309,7 +1309,7 @@ def d2_home():
         active_nav="home",
         flash_msg=None,
     )
-def _d2_inventory_counts_for_zips(zips):
+def _d2_inventory_counts_for_zips(zips, include_unverified=False):
     wanted = {str(z).strip() for z in (zips or []) if str(z).strip()}
     seen_h = set()
     seen_c = set()
@@ -1341,8 +1341,10 @@ def _d2_inventory_counts_for_zips(zips):
             or str(rec.get("category") or rec.get("lead_type") or "").strip().lower() in ("tree_of_concern", "concern", "tree of concern")
         )
 
-    def _add_rec(rec, fallback_zip=""):
+    def _add_rec(rec, fallback_zip="", is_seed=False):
         if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock"):
+            return
+        if is_seed and not rec.get("verified") and not include_unverified:
             return
         rz = str(rec.get("zip") or rec.get("postal_code") or fallback_zip or "").strip()
         if wanted and rz and rz not in wanted:
@@ -1372,7 +1374,7 @@ def _d2_inventory_counts_for_zips(zips):
             if isinstance(zv, dict):
                 zcode = str(zv.get("zip") or zk or "").strip()
                 for item in (zv.get("leads") or []):
-                    _add_rec(item, zcode)
+                    _add_rec(item, zcode, is_seed=True)
 
     try:
         import json as _json, os as _os
@@ -5329,6 +5331,23 @@ def d2_agreement():
             msg = "First-Time User Agreement saved."
     return render_template("d2_agreement.html", tenant=t, agreement=ag, agreement_flash=msg)
 
+
+
+@app.route("/d6/virtual-leads", methods=["GET", "POST"])
+def d6_virtual_leads():
+    if session.get("role") not in ("d6", "admin"):
+        return redirect(url_for("login"))
+    zips = ["28150", "28151", "28152"]
+    haz, con = _d2_inventory_counts_for_zips(zips, include_unverified=True)
+    verified_haz, verified_con = _d2_inventory_counts_for_zips(zips, include_unverified=False)
+    return render_template(
+        "d6_virtual_leads.html",
+        zips=zips,
+        hazard_rows=haz,
+        concern_rows=con,
+        verified_hazard_count=len(verified_haz),
+        verified_concern_count=len(verified_con),
+    )
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
