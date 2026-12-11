@@ -1559,9 +1559,11 @@ def _d2_hamstack_zip_context():
     for z in all_zips:
         tot = int(b_map.get(z) or 0)
         if tot >= min_bank:
+            c_cnt = max(0, tot - int(h_map.get(z) or 0))
             items.append({
                 "zip": z,
                 "hazard_count": int(h_map.get(z) or 0),
+                "concern_count": c_cnt,
                 "total_count": tot,
                 "url": f"/d2/buy-leads/zip/{z}",
             })
