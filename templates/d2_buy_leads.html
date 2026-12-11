@@ -211,24 +211,12 @@
 
   <header class="topbar">
     <div class="topbar-left">
-      <button type="button" id="d2-ham-btn" class="ham-btn" aria-label="Toggle navigation menu" onclick="document.getElementById('d2-mobile-drawer').classList.toggle('open')">&#9776;</button>
-      <span class="tenant-short">{{ short_label }} &middot; {% if quarantined_zip %}ZIP {{ quarantined_zip }}{% else %}Buy Leads{% endif %}</span>
-    </div>
-    <div class="brand-center">Canopy Command</div>
-    <div class="topbar-right">
-      <button type="button" onclick="ccOpenHelp('Buy &amp; Stage Leads', 'Filter territory ZIPs, check lead caps, and stage leads for your crew.')" class="logout-btn" style="border-color:#38bdf8;color:#38bdf8;margin-right:6px;">? Help</button>
-    </div>
-  </header>
-</div>
-
-
-  <nav id="d2-mobile-drawer" class="drawer" aria-label="D2 Navigation">
-    {% if is_d2_admin %}
-      <div class="admin-tier-box">D2 Admin · Tier: {{ tier_display }}</div>
-    {% endif %}
-    <a class="drawer-link" href="/d2/home">Home</a>
-    <button type="button" class="drawer-link" onclick="var el=document.getElementById('ham-buy-leads-sub');var ar=document.getElementById('ham-buy-leads-arr');if(el){var open=el.style.display==='block';el.style.display=open?'none':'block';if(ar)ar.textContent=open?'▸':'▾';}" style="width:100%;text-align:left;background:none;border:none;font-weight:700;color:#e2e8f0;cursor:pointer;display:flex;justify-content:space-between;align-items:center;"><span>Buy Leads</span><span id="ham-buy-leads-arr">▸</span></button>
-<div id="ham-buy-leads-sub" style="display:none;">{% for hz in hamstack_zips %}<a class="drawer-link" href="{{ hz.url }}" style="padding-left:26px;font-size:13px;color:#cbd5e1;">&#8627; ZIP {{ hz.zip }} &middot; H: {{ hz.hazard_count }} | C: {{ hz.concern_count }}</a>{% endfor %}</div>
+      <details id="ham-buy-leads-details" style="margin:0;padding:0;">
+  <summary style="list-style:none;cursor:pointer;padding:10px 14px;font-weight:700;color:#e2e8f0;display:flex;justify-content:space-between;align-items:center;user-select:none;"><span>Buy Leads</span><span style="font-size:12px;color:#94a3b8;">&#9662;</span></summary>
+  <div style="padding:2px 0 6px 0;">
+    {% for hz in hamstack_zips %}<a href="{{ hz.url }}" style="display:block !important;padding:6px 12px 6px 24px;font-size:12.5px;line-height:1.35;color:#cbd5e1;white-space:nowrap;">&#8627; {{ hz.zip }} &middot; H:{{ hz.hazard_count }} | C:{{ hz.concern_count }}</a>{% endfor %}
+  </div>
+</details>
     <a class="drawer-link" href="/d2/adjoining-zips">Adjoining ZIPs</a>
     <a class="drawer-link" href="/d2/d3-live">Canvasser Live</a>
     <a class="drawer-link" href="/d2/d5-live">Inspector Live</a>

@@ -450,17 +450,12 @@
   <nav id="ham-drawer" class="ham-drawer" aria-label="D2 Navigation">
     <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid #334155;font-weight:800;color:#38bdf8;">
       <span>Menu</span>
-      <button type="button" id="ham-close" class="ham-btn">&times;</button>
-    </div>
-        {% set _td = tenant if tenant is defined and tenant else {} %}
-    {% set _tier_disp = "Founding Pre-Release Partner" if (_td.get("is_founding_partner") or (_td.get("tier")|string)|lower in ("pre-release partner", "founding partner", "founding pre-release partner")) else (_td.get("tier") or "Partner") %}
-    {% if is_d2_admin %}
-      <div style="padding:8px 10px;border-radius:8px;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;font-size:0.78rem;font-weight:700;margin-bottom:6px;">D2 Admin · Tier: {{ _tier_disp }}</div>
-    {% endif %}
-    <a href="/d2/home">Home</a>
-    <button type="button" id="ham-buy-leads-btn" aria-expanded="false" style="width:100%;text-align:left;background:none;border:none;padding:8px 14px;font-weight:700;color:#e2e8f0;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-family:inherit;font-size:inherit;"><span>Buy Leads</span><span id="ham-buy-leads-arr">&#9656;</span></button>
-<div id="ham-buy-leads-sub" style="display:none;">{% for hz in hamstack_zips %}<a href="{{ hz.url }}" style="padding-left:26px;font-size:13px;color:#cbd5e1;">&#8627; ZIP {{ hz.zip }} &middot; H: {{ hz.hazard_count }} | C: {{ hz.concern_count }}</a>{% endfor %}</div>
-<script>(function(){var b=document.getElementById("ham-buy-leads-btn"),s=document.getElementById("ham-buy-leads-sub"),a=document.getElementById("ham-buy-leads-arr");if(!b||!s)return;var open=false;s.style.setProperty("display","none","important");b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();open=!open;s.style.setProperty("display",open?"block":"none","important");b.setAttribute("aria-expanded",open?"true":"false");if(a)a.innerHTML=open?"&#9662;":"&#9656;";});})();</script>
+      <details id="ham-buy-leads-details" style="margin:0;padding:0;">
+  <summary style="list-style:none;cursor:pointer;padding:10px 14px;font-weight:700;color:#e2e8f0;display:flex;justify-content:space-between;align-items:center;user-select:none;"><span>Buy Leads</span><span style="font-size:12px;color:#94a3b8;">&#9662;</span></summary>
+  <div style="padding:2px 0 6px 0;">
+    {% for hz in hamstack_zips %}<a href="{{ hz.url }}" style="display:block !important;padding:6px 12px 6px 24px;font-size:12.5px;line-height:1.35;color:#cbd5e1;white-space:nowrap;">&#8627; {{ hz.zip }} &middot; H:{{ hz.hazard_count }} | C:{{ hz.concern_count }}</a>{% endfor %}
+  </div>
+</details>
     <a href="/d2/d3-live">Canvasser Live</a>
     <a href="/d2/d5-live">Inspector Live</a>
     <a href="/d2/reports">Reports</a>
