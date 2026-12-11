@@ -2252,8 +2252,12 @@ def d2_d5_live():
         )
     completed_count = sum(1 for a in appts if isinstance(a, dict) and a.get("completed"))
 
+    p_zips = list(t.get("zips") or []) if isinstance(t, dict) else []
+    s_zips = list(t.get("surrounding_zips") or []) if isinstance(t, dict) else []
+    dial_queue = build_dialing_queue(appts, p_zips, s_zips) if "build_dialing_queue" in globals() else appts
     return render_template(
         "d2_d5_live.html",
+        dial_queue=dial_queue,
         tenant=t,
         booked_slots=_collect_booked_slots(t),
         active_nav="d5",
@@ -5337,7 +5341,21 @@ def d2_agreement():
 def d6_virtual_leads():
     if session.get("role") not in ("d6", "admin"):
         return redirect(url_for("login"))
-    zips = ["28150", "28151", "28152"]
+    johnny_zips = {"28150", "28151", "28152"}
+    other_zips = []
+    tenants_obj = globals().get("TENANTS")
+    if isinstance(tenants_obj, dict):
+        for tid, tdata in tenants_obj.items():
+            if not isinstance(tdata, dict):
+                continue
+            name_l = str(tdata.get("name") or tdata.get("company") or tid or "").lower()
+            if "baileys" in name_l or "johnny" in name_l:
+                continue
+            for z in (tdata.get("zips") or []):
+                zs = str(z).strip()
+                if zs and zs not in johnny_zips and zs not in other_zips:
+                    other_zips.append(zs)
+    zips = other_zips
     haz, con = _d2_inventory_counts_for_zips(zips, include_unverified=True)
     verified_haz, verified_con = _d2_inventory_counts_for_zips(zips, include_unverified=False)
     return render_template(
