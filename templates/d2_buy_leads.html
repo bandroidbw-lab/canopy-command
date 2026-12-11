@@ -228,6 +228,7 @@
     {% endif %}
     <a class="drawer-link" href="/d2/home">Home</a>
     <a class="drawer-link active" href="/d2/buy-leads">Buy Leads</a>
+    {% for hz in hamstack_zips %}<a class="drawer-link" href="{{ hz.url }}" style="padding-left:26px;font-size:13px;color:#cbd5e1;">&#8627; ZIP {{ hz.zip }} · H: {{ hz.hazard_count }}</a>{% endfor %}
     <a class="drawer-link" href="/d2/adjoining-zips">Adjoining ZIPs</a>
     <a class="drawer-link" href="/d2/d3-live">Canvasser Live</a>
     <a class="drawer-link" href="/d2/d5-live">Inspector Live</a>

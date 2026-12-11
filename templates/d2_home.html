@@ -610,6 +610,7 @@
       </p>
       <form method="GET" action="/d2/home" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <input type="text" name="anchor_address" value="{{ anchor_address or '' }}" placeholder="Enter Anchor Address (street / area)" aria-label="Anchor Address" style="flex:1;min-width:220px;padding:7px 10px;border-radius:8px;background:#0f172a;border:1px solid #475569;color:#f8fafc;font-size:0.82rem;">
+        <select name="radius_mi" aria-label="Radius Miles" style="padding:7px 10px;border-radius:8px;background:#0f172a;border:1px solid #475569;color:#f8fafc;font-size:0.82rem;">{% for rm in ["1", "1.5", "2", "2.5", "3", "5"] %}<option value="{{ rm }}" {% if (request.args.get("radius_mi") or "1") == rm %}selected{% endif %}>{{ rm }} mi radius</option>{% endfor %}</select>
         <button type="submit" style="padding:7px 13px;border-radius:8px;background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;font-size:0.8rem;font-weight:800;cursor:pointer;">
           Check Counts ($0 Lookup)
         </button>
