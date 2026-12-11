@@ -458,8 +458,9 @@
       <div style="padding:8px 10px;border-radius:8px;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;font-size:0.78rem;font-weight:700;margin-bottom:6px;">D2 Admin · Tier: {{ _tier_disp }}</div>
     {% endif %}
     <a href="/d2/home">Home</a>
-    <button type="button" onclick="var el=document.getElementById('ham-buy-leads-sub');var ar=document.getElementById('ham-buy-leads-arr');if(el){var open=el.style.display==='block';el.style.display=open?'none':'block';if(ar)ar.textContent=open?'▸':'▾';}" style="width:100%;text-align:left;background:none;border:none;padding:8px 14px;font-weight:700;color:#e2e8f0;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-family:inherit;font-size:inherit;"><span>Buy Leads</span><span id="ham-buy-leads-arr">▸</span></button>
+    <button type="button" id="ham-buy-leads-btn" aria-expanded="false" style="width:100%;text-align:left;background:none;border:none;padding:8px 14px;font-weight:700;color:#e2e8f0;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-family:inherit;font-size:inherit;"><span>Buy Leads</span><span id="ham-buy-leads-arr">&#9656;</span></button>
 <div id="ham-buy-leads-sub" style="display:none;">{% for hz in hamstack_zips %}<a href="{{ hz.url }}" style="padding-left:26px;font-size:13px;color:#cbd5e1;">&#8627; ZIP {{ hz.zip }} &middot; H: {{ hz.hazard_count }} | C: {{ hz.concern_count }}</a>{% endfor %}</div>
+<script>(function(){var b=document.getElementById("ham-buy-leads-btn"),s=document.getElementById("ham-buy-leads-sub"),a=document.getElementById("ham-buy-leads-arr");if(!b||!s)return;var open=false;s.style.setProperty("display","none","important");b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();open=!open;s.style.setProperty("display",open?"block":"none","important");b.setAttribute("aria-expanded",open?"true":"false");if(a)a.innerHTML=open?"&#9662;":"&#9656;";});})();</script>
     <a href="/d2/d3-live">Canvasser Live</a>
     <a href="/d2/d5-live">Inspector Live</a>
     <a href="/d2/reports">Reports</a>
