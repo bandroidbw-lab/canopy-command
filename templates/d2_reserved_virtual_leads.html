@@ -1,6 +1,6 @@
 {% extends "d2_base.html" %}
 {% block title %}Reserved & Virtual Leads{% endblock %}
-{% block content %}
+{% block body %}
 <div class="d2-page">
   <h2>Reserved &amp; Virtual Leads</h2>
   <p>Separate strong-bank surrounding virtual inventory (minimum 25 verified leads per ZIP; low-inventory ZIPs excluded).</p>
@@ -15,20 +15,16 @@
       <tr>
         <th>ZIP</th>
         <th>Verified Leads</th>
-        <th>Hazard</th>
-        <th>Concern</th>
       </tr>
     </thead>
     <tbody>
-      {% for row in virtual_summary.breakdown %}
+      {% for z, cnt in (virtual_summary.zip_counts or {}).items() %}
       <tr>
-        <td>{{ row.zip }}</td>
-        <td>{{ row.virtual_leads }}</td>
-        <td>{{ row.hazard }}</td>
-        <td>{{ row.concern }}</td>
+        <td>{{ z }}</td>
+        <td>{{ cnt }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="4">No strong-bank virtual ZIPs available.</td></tr>
+      <tr><td colspan="2">No strong-bank virtual ZIPs available.</td></tr>
       {% endfor %}
     </tbody>
   </table>
