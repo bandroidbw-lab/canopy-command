@@ -1395,6 +1395,12 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
             for k_list in ("imported_leads", "prerelease_leads"):
                 for item in (st_data.get(k_list) or []):
                     _add_rec(item)
+        adj_path = _os.path.join("data", "shelby_surrounding_candidates.json")
+        if _os.path.exists(adj_path):
+            adj_raw = _json.loads(open(adj_path, encoding="utf-8").read())
+            adj_items = adj_raw if isinstance(adj_raw, list) else (adj_raw.get("leads") or adj_raw.get("candidates") or [])
+            for item in adj_items:
+                _add_rec(item)
     except Exception:
         pass
 

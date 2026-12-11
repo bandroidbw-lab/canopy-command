@@ -599,11 +599,9 @@
       <div class="panel-head" style="margin-bottom:8px;">
         <h2>Anchor Address — Nearby Trees</h2>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-          {% if assigned_zips %}
-            {% for z in assigned_zips %}
-              <span style="padding:2px 8px;border-radius:999px;background:#1e293b;border:1px solid #334155;font-size:0.74rem;font-weight:700;color:#bae6fd;">{{ z }}</span>
-            {% endfor %}
-          {% endif %}
+          {% for hz in hamstack_zips %}
+            <a href="{{ hz.url }}" style="padding:2px 8px;border-radius:999px;background:#1e293b;border:1px solid #334155;font-size:0.74rem;font-weight:700;color:#bae6fd;text-decoration:none;">{{ hz.zip }}</a>
+          {% endfor %}
         </div>
       </div>
       <p style="margin:0 0 8px 0;font-size:0.78rem;color:#94a3b8;">
