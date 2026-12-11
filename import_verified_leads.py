@@ -133,6 +133,7 @@ def main():
     ap.add_argument("--state-file", default=os.path.join("data", "report_state.json"))
     ap.add_argument("--max-age-days", type=int, default=180)
     ap.add_argument("--replace-existing", action="store_true", help="Replace existing rows for imported ZIPs (and purge test sweeps)")
+    ap.add_argument("--min-zip-leads", type=int, default=25, help="Exclude LOW INVENTORY ZIPs below this count")
     ap.add_argument("--apply", action="store_true", help="Write verified leads to report_state.json (default is dry-run)")
     args = ap.parse_args()
 

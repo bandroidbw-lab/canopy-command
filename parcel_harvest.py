@@ -97,8 +97,8 @@ def harvest_nc_onemap(zips, limit_per_zip=400):
         zip_rows = []
         seen_parcels = set()
         where_clause = f"(szip = '{z}' OR (mzip = '{z}' AND (szip IS NULL OR szip = ''))) AND improvval > 25000"
-        while len(zip_rows) < limit_per_zip:
-            batch_sz = min(500, max(200, (limit_per_zip - len(zip_rows)) * 2))
+        while not limit_per_zip or len(zip_rows) < limit_per_zip:
+            batch_sz = 1000 if not limit_per_zip else min(1000, max(200, (limit_per_zip - len(zip_rows)) * 2))
             params = {
                 "where": where_clause,
                 "outFields": "parno,nparno,siteadd,saddno,scity,sstate,szip,ownname,mailadd,mcity,mzip,improvval,gisacres,parusedesc,cntyname",
@@ -116,7 +116,7 @@ def harvest_nc_onemap(zips, limit_per_zip=400):
             if not feats:
                 break
             for f in feats:
-                if len(zip_rows) >= limit_per_zip:
+                if limit_per_zip and len(zip_rows) >= limit_per_zip:
                     break
                 a = f.get("attributes") or {}
                 pid = str(a.get("nparno") or a.get("parno") or "").strip()
@@ -192,7 +192,7 @@ def main():
     ap = argparse.ArgumentParser(description="Multi-state parcel & canopy harvester.")
     ap.add_argument("--adapter", default="nc", choices=sorted(ADAPTERS.keys()))
     ap.add_argument("--zips", default="28150,28151,28152")
-    ap.add_argument("--limit-per-zip", type=int, default=400)
+    ap.add_argument("--limit-per-zip", type=int, default=0, help="0 = unlimited (pull every matching parcel)")
     ap.add_argument("--out", default=os.path.join("data", "shelby_verified_candidates.json"))
     args = ap.parse_args()
 
