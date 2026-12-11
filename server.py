@@ -1332,13 +1332,15 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
         if _has_hazard(rec) and not rec.get("concern_only"):
             return False
         cf = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
+        lbl = str(rec.get("category") or rec.get("lead_type") or rec.get("status") or rec.get("label") or rec.get("risk_label") or "").strip().lower()
         return bool(
             cf
             or rec.get("concern_only")
             or rec.get("concern_flag")
             or rec.get("tree_of_concern")
             or rec.get("has_tree_of_concern")
-            or str(rec.get("category") or rec.get("lead_type") or "").strip().lower() in ("tree_of_concern", "concern", "tree of concern")
+            or lbl in ("tree_of_concern", "concern", "tree of concern", "concern - investigated")
+            or "concern" in lbl
         )
 
     def _add_rec(rec, fallback_zip="", is_seed=False):
@@ -2008,6 +2010,7 @@ def _collect_booked_slots(tenant_obj):
                 slots.append({"date": str(st.get("callback_date") or ""), "time": str(st.get("callback_time")), "label": f"{st.get('callback_time')} (D3 Callback)"})
     return slots
 
+@app.route("/d2/d5-live", methods=["GET", "POST"])
 def d2_d5_live():
     t = current_tenant()
     if not t:
@@ -5404,6 +5407,7 @@ def get_virtual_possible_zips_summary(surrounding_zips=None, candidates_path="da
     total_virtual = sum(counts[z] for z in strong_zips)
     return {
         "surrounding_zips": strong_zips,
+        "adjoining_zips": strong_zips,
         "surrounding_virtual_leads": int(total_virtual),
         "virtual_lead_count": int(total_virtual),
         "zip_counts": {z: int(counts[z]) for z in strong_zips},
@@ -5443,18 +5447,29 @@ def build_dialing_queue(leads: list, primary_zips: list, surrounding_zips: list 
 
 
 @app.route("/d2/reserved-virtual-leads", methods=["GET"])
+@app.route("/d2/virtual-adjoining", methods=["GET"])
+@app.route("/d2/tied-zips", methods=["GET"])
 def d2_reserved_virtual_leads():
     if "role" in session and session.get("role") not in ("d2", "d5", "admin"):
         return redirect(url_for("login"))
     t = globals().get("_active_d2_tenant")() if "_active_d2_tenant" in globals() else {}
     t_dict = t if isinstance(t, dict) else {}
     s_zips = list(t_dict.get("surrounding_zips") or ["28073", "28086", "28090"])
+    reserved_zips = list(
+        t_dict.get("reserved_zips")
+        or t_dict.get("tied_zips")
+        or s_zips
+    )
     summary = get_virtual_possible_zips_summary(s_zips, min_zip_leads=25)
+    summary["reserved_zips"] = [str(z).strip() for z in reserved_zips if str(z).strip()]
+    summary["tied_zips"] = list(summary.get("surrounding_zips") or [])
     return render_template(
         "d2_reserved_virtual_leads.html",
         tenant=t_dict,
         active_nav="reserved_virtual_leads",
         virtual_summary=summary,
+        reserved_zips=summary["reserved_zips"],
+        tied_zips=summary["tied_zips"],
         virtual_leads=summary.get("leads") or [],
     )
 
