@@ -1329,8 +1329,6 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
         )
 
     def _has_concern(rec):
-        if _has_hazard(rec) and not rec.get("concern_only"):
-            return False
         cf = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
         lbl = str(rec.get("category") or rec.get("lead_type") or rec.get("status") or rec.get("label") or rec.get("risk_label") or "").strip().lower()
         return bool(
@@ -1395,6 +1393,66 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
 def _d2_available_leads_for_zips(zips):
     hazard_rows, _ = _d2_inventory_counts_for_zips(zips)
     return hazard_rows
+
+
+def _d2_zip_breakdown(zips, min_bank=25, extra_records=None):
+    threshold = max(0, int(min_bank or 0))
+    ordered = []
+    for z in (zips or []):
+        zs = str(z or "").strip()
+        if zs and zs not in ordered:
+            ordered.append(zs)
+    out = []
+    for zs in ordered:
+        h_rows, c_rows = _d2_inventory_counts_for_zips([zs])
+        c_keys = {
+            (str(r.get("id") or r.get("lead_id") or ""), " ".join(str(r.get("address") or r.get("street_address") or r.get("property_address") or "").strip().lower().split()))
+            for r in c_rows
+        }
+        h_cnt = 0
+        for r in h_rows:
+            k = (str(r.get("id") or r.get("lead_id") or ""), " ".join(str(r.get("address") or r.get("street_address") or r.get("property_address") or "").strip().lower().split()))
+            if k not in c_keys:
+                h_cnt += 1
+        c_cnt = len(c_rows)
+        seen_extra = set()
+        for rec in (extra_records or []):
+            if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock") or rec.get("verified") is False:
+                continue
+            if str(rec.get("zip") or rec.get("postal_code") or "").strip() != zs:
+                continue
+            k = (str(rec.get("id") or rec.get("lead_id") or ""), " ".join(str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip().lower().split()))
+            if k in seen_extra:
+                continue
+            seen_extra.add(k)
+            lbl = str(rec.get("category") or rec.get("lead_type") or rec.get("status") or rec.get("label") or "").strip().lower()
+            is_c = bool(rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or rec.get("concern_only") or rec.get("concern_flag") or rec.get("tree_of_concern") or "concern" in lbl)
+            if is_c:
+                c_cnt += 1
+            else:
+                h_cnt += 1
+        tot = h_cnt + c_cnt
+        if tot >= threshold:
+            out.append({"zip": zs, "hazard_count": h_cnt, "concern_count": c_cnt, "total_count": tot})
+    return out
+
+def _load_adjoining_candidate_records():
+    import json as _json, os as _os
+    recs = []
+    for rel in (_os.path.join("data", "shelby_surrounding_candidates.json"), _os.path.join("data", "adjoining_candidates.json")):
+        if _os.path.exists(rel):
+            try:
+                raw = _json.loads(open(rel, encoding="utf-8").read())
+                if isinstance(raw, list):
+                    recs.extend([x for x in raw if isinstance(x, dict)])
+                elif isinstance(raw, dict):
+                    for k in ("leads", "candidates", "records", "items", "imported_leads"):
+                        if isinstance(raw.get(k), list):
+                            recs.extend([x for x in raw[k] if isinstance(x, dict)])
+            except Exception:
+                pass
+    return recs
+
 
     zc_map = globals().get("ZIP_CLUSTERS")
     if isinstance(zc_map, dict):
@@ -1603,8 +1661,12 @@ def d2_buy_leads():
         "hazard_price": 5.0,
         "concern_price": 5.0,
     }
+    shelby_min_bank = int(t.get("min_zip_bank") or 25)
+    shelby_zip_cards = _d2_zip_breakdown(["28150", "28151", "28152"], min_bank=shelby_min_bank)
     return render_template(
         "d2_buy_leads.html",
+        shelby_zip_cards=shelby_zip_cards,
+        shelby_min_bank=shelby_min_bank,
         available_pool_qty=available_pool_qty,
         available_concern_qty=available_concern_qty,
         anchor_box=anchor_box,
@@ -2009,6 +2071,22 @@ def _collect_booked_slots(tenant_obj):
             if st.get("callback_time"):
                 slots.append({"date": str(st.get("callback_date") or ""), "time": str(st.get("callback_time")), "label": f"{st.get('callback_time')} (D3 Callback)"})
     return slots
+
+@app.route("/d2/adjoining-zips", methods=["GET"])
+def d2_adjoining_zips():
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+    min_bank = int(t.get("min_zip_bank") or 25)
+    adj_records = _load_adjoining_candidate_records()
+    zips = ["28073", "28086", "28090"]
+    for r in adj_records:
+        rz = str(r.get("zip") or r.get("postal_code") or "").strip()
+        if rz and rz not in ("28150", "28151", "28152") and rz not in zips:
+            zips.append(rz)
+    cards = _d2_zip_breakdown(zips, min_bank=min_bank, extra_records=adj_records)
+    return render_template("d2_adjoining_zips.html", tenant=t, adjoining_zip_cards=cards, min_bank=min_bank, active_nav="adjoining_zips")
+
 
 @app.route("/d2/d5-live", methods=["GET", "POST"])
 def d2_d5_live():

@@ -271,8 +271,8 @@
         <button type="submit">Stage / Buy Leads</button>
       </form>
     </section>
-    <section class="card" id="anchored-address-box">
-      <h2>Anchored Address Leads ($5 Each — Separate Entities)</h2>
+    <section class="card" id="shelby-zip-totals"><h2>Shelby ZIP Totals</h2><div class="muted">Separate counts per ZIP (min bank: {{ shelby_min_bank or 25 }}).</div>{% if shelby_zip_cards %}<div class="stats" style="margin-top:12px;">{% for zc in shelby_zip_cards %}<div class="stat"><div class="stat-label">ZIP {{ zc.zip }}</div><div class="stat-val">{{ zc.total_count }}</div><div class="muted" style="font-size:12px;">Hazard: {{ zc.hazard_count }} · Concern: {{ zc.concern_count }}</div></div>{% endfor %}</div>{% else %}<div class="muted" style="margin-top:10px;">No Shelby ZIPs meet the {{ shelby_min_bank or 25 }}-lead minimum bank.</div>{% endif %}</section><section class="card" id="anchored-address-box">
+      <h2>Anchored Address Leads</h2>
       <div class="muted">
         {% if anchor_box is defined and anchor_box.anchor_address %}
           Anchor: <strong>{{ anchor_box.anchor_address }}</strong> · Deduplicated against original inventory &amp; already-paid assets
@@ -285,7 +285,7 @@
           <div class="stat"><div class="stat-label">Anchor Hazard Trees</div><div class="stat-val">{{ anchor_box.hazard_count or 0 }}</div></div>
           <div class="stat"><div class="stat-label">Anchor Trees of Concern</div><div class="stat-val">{{ anchor_box.concern_count or 0 }}</div></div>
           <div class="stat"><div class="stat-label">Already Paid (D3)</div><div class="stat-val">{{ anchor_box.dup_paid_count or 0 }}</div></div>
-          <div class="stat"><div class="stat-label">Unit Price</div><div class="stat-val">$5.00 ea</div></div>
+          
         </div>
         <div class="form-row">
           <form method="post" style="margin:0;">
