@@ -1,1 +1,280 @@
-<!doctype html><html><head><meta charset="utf-8"><title>Adjoining ZIPs · Canopy Command</title><style>body{font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e2e8f0;margin:0;padding:20px;}.wrap{max-width:1080px;margin:0 auto;}.card{background:#111c30;border:1px solid #1e293b;border-radius:12px;padding:18px;margin-top:14px;}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:12px;}.stat{background:#0b1220;border:1px solid #1e293b;border-radius:10px;padding:14px;}.stat-label{font-size:12px;text-transform:uppercase;color:#94a3b8;}.stat-val{font-size:26px;font-weight:700;margin-top:6px;}</style></head><body><div class="wrap"><div style="display:flex;justify-content:space-between;align-items:center;"><h1 style="margin:0;font-size:22px;">Adjoining ZIPs</h1><div><a href="/d2/home" style="color:#38bdf8;margin-right:12px;">Home</a><a href="/d2/buy-leads" style="color:#38bdf8;">Buy Leads</a></div></div><section class="card"><div style="color:#94a3b8;font-size:14px;">Separate totals per adjoining ZIP (minimum bank: {{ min_bank or 25 }} leads).</div>{% if adjoining_zip_cards %}<div class="stats">{% for zc in adjoining_zip_cards %}<div class="stat"><div class="stat-label">ZIP {{ zc.zip }}</div><div class="stat-val">{{ zc.total_count }}</div></div>{% endfor %}</div>{% else %}<div style="color:#94a3b8;margin-top:10px;">No adjoining ZIPs meet the {{ min_bank or 25 }}-lead minimum bank.</div>{% endif %}</section></div></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — Buy &amp; Stage Leads</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .topbar {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      padding: 10px clamp(12px, 3vw, 24px);
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      position: relative;
+      z-index: 30;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .ham-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      font-size: 1.15rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .tenant-short {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .brand-center {
+      grid-column: 2;
+      justify-self: center;
+      text-align: center;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      font-size: clamp(0.95rem, 2.5vw, 1.12rem);
+      color: #38bdf8;
+      white-space: nowrap;
+    }
+    .topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .logout-btn {
+      padding: 6px 12px;
+      border-radius: 7px;
+      background: #334155;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .drawer {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 12px 16px 16px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+    }
+    .drawer.open { display: flex; }
+    .drawer-link {
+      padding: 8px 12px;
+      border-radius: 7px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .drawer-link.active { background: #1d4ed8; border-color: #3b82f6; color: #ffffff; }
+    .admin-tier-box {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #064e3b;
+      border: 1px solid #10b981;
+      color: #ecfdf5;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .wrap {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 14px clamp(12px, 3vw, 24px) 32px;
+      display: grid;
+      gap: 14px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .card h1, .card h2 { margin: 0 0 8px; font-size: 1.06rem; }
+    .muted { color: #94a3b8; font-size: 0.84rem; }
+    .flash {
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #064e3b;
+      border: 1px solid #10b981;
+      color: #ecfdf5;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .warn {
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: #451a03;
+      border: 1px solid #d97706;
+      color: #fef3c7;
+      font-size: 0.86rem;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .stats.stats-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .stat {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 8px 10px;
+      min-width: 0;
+    }
+    .stat-label {
+      font-size: 0.66rem;
+      color: #94a3b8;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stat-val {
+      font-size: 1.08rem;
+      font-weight: 800;
+      margin-top: 2px;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+    .form-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    label.inline-lbl { font-size: 0.8rem; color: #cbd5e1; font-weight: 600; }
+    input[type="number"], input[type="text"] {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.9rem;
+    }
+    button {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid #3b82f6;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; border-color: #475569; }
+    .route-list { display: grid; gap: 10px; margin-top: 10px; }
+    .route-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 9px;
+      padding: 10px 12px;
+    }
+    @media (max-width: 720px) {
+      .brand-center { font-size: 0.94rem; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-row > *, .route-item > * { width: 100%; }
+      input[type="number"], input[type="text"], button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  {% set short_label = tenant.get("short_name") or tenant.get("name") or "Partner" %}
+  {% set tier_display = "Founding Pre-Release Partner" if is_founding_partner or (tenant.get("tier")|string)|lower in ("pre-release partner", "founding partner", "founding pre-release partner") else (tenant.get("tier") or "Partner") %}
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" id="d2-ham-btn" class="ham-btn" aria-label="Toggle navigation menu" onclick="document.getElementById('d2-mobile-drawer').classList.toggle('open')">&#9776;</button>
+      <span class="tenant-short">{{ short_label }} &middot; Adjoining ZIPs</span>
+    </div>
+    <div class="brand-center">Canopy Command</div>
+    <div class="topbar-right">
+      <button type="button" onclick="ccOpenHelp('Buy &amp; Stage Leads', 'Filter territory ZIPs, check lead caps, and stage leads for your crew.')" class="logout-btn" style="border-color:#38bdf8;color:#38bdf8;margin-right:6px;">? Help</button>
+    </div>
+  </header>
+</div>
+
+
+  <nav id="d2-mobile-drawer" class="drawer" aria-label="D2 Navigation">
+    {% if is_d2_admin %}
+      <div class="admin-tier-box">D2 Admin · Tier: {{ tier_display }}</div>
+    {% endif %}
+    <a class="drawer-link" href="/d2/home">Home</a>
+    <a class="drawer-link" href="/d2/buy-leads">Buy Leads</a>
+    <a class="drawer-link active" href="/d2/adjoining-zips">Adjoining ZIPs</a>
+    <a class="drawer-link" href="/d2/d3-live">Canvasser Live</a>
+    <a class="drawer-link" href="/d2/d5-live">Inspector Live</a>
+<a class="drawer-link" href="/d2/reports">Reports</a>
+    <a class="drawer-link" href="/d2/account">Account</a>
+    <a class="drawer-link" href="/d2/help">Help &amp; Field Guide</a>
+    <a class="drawer-link" href="/logout" style="margin-top:auto;border-top:1px solid #334155;padding-top:12px;color:#fca5a5;font-weight:700;">Log Out</a>
+  </nav>
+
+  <main class="wrap">
+  <section class="card">
+    <h2 style="margin-top:0;">Adjoining ZIPs</h2>
+    <div class="muted">Separate totals per adjoining ZIP (minimum bank: {{ min_bank or 25 }} leads).</div>
+    {% if adjoining_zip_cards %}
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px;">
+        {% for zc in adjoining_zip_cards %}
+          <div class="stat" style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;">
+            <div class="stat-label" style="font-size:14px;margin:0;">ZIP {{ zc.zip }}</div>
+            <div class="stat-val" style="font-size:24px;margin:0;">{{ zc.total_count }}</div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="muted" style="margin-top:12px;">No adjoining ZIPs meet the {{ min_bank or 25 }}-lead minimum bank.</div>
+    {% endif %}
+  </section>
+</main>
+
+<div id="cc-help-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:2000;padding:16px;align-items:center;justify-content:center;">
+  <div style="max-width:440px;width:100%;background:#1e293b;border:1px solid #475569;border-radius:12px;padding:18px;color:#f8fafc;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong id="cc-help-title" style="font-size:1.05rem;color:#38bdf8;">Quick Help</strong>
+      <button type="button" onclick="document.getElementById('cc-help-modal').style.display='none'" style="background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:700;">✕</button>
+    </div>
+    <p id="cc-help-body" style="margin:0 0 12px;font-size:0.9rem;color:#cbd5e1;line-height:1.45;"></p>
+    <a href="/d2/help" style="display:inline-block;background:#38bdf8;color:#0f172a;font-weight:800;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:0.84rem;">Open Full Field Guide</a>
+  </div>
+</div>
+<script>
+function ccOpenHelp(title, body) {
+  var m = document.getElementById('cc-help-modal');
+  if (!m) return;
+  document.getElementById('cc-help-title').textContent = title || 'Quick Help';
+  document.getElementById('cc-help-body').textContent = body || 'Use the menu to switch boards or open the full field guide.';
+  m.style.display = 'flex';
+}
+</script>
+
+</body>
+</html>

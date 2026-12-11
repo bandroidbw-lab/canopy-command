@@ -272,7 +272,7 @@
         <button type="submit">Stage / Buy Leads</button>
       </form>
     </section>
-    <section class="card" id="shelby-zip-totals"><h2>Shelby ZIP Totals</h2><div class="muted">Separate totals per Shelby ZIP (minimum bank: {{ shelby_min_bank or 25 }} leads).</div>{% if shelby_zip_cards %}<div class="stats" style="margin-top:12px;">{% for zc in shelby_zip_cards %}<div class="stat"><div class="stat-label">ZIP {{ zc.zip }}</div><div class="stat-val">{{ zc.total_count }}</div></div>{% endfor %}</div>{% else %}<div class="muted" style="margin-top:10px;">No Shelby ZIPs meet the {{ shelby_min_bank or 25 }}-lead minimum bank.</div>{% endif %}</section><section class="card" id="anchored-address-box">
+    <section class="card" id="anchored-address-box">
       <h2>Anchored Address Leads</h2>
       <div class="muted">
         {% if anchor_box is defined and anchor_box.anchor_address %}
