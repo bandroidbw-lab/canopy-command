@@ -227,8 +227,8 @@
       <div class="admin-tier-box">D2 Admin · Tier: {{ tier_display }}</div>
     {% endif %}
     <a class="drawer-link" href="/d2/home">Home</a>
-    <a class="drawer-link" href="/d2/buy-leads">Buy Leads</a>
-    <a class="drawer-link active" href="/d2/adjoining-zips">Adjoining ZIPs</a>
+    <a class="drawer-link active" href="/d2/buy-leads">Adjoining ZIPs</a>
+    <a class="drawer-link" href="/d2/adjoining-zips">Adjoining ZIPs</a>
     <a class="drawer-link" href="/d2/d3-live">Canvasser Live</a>
     <a class="drawer-link" href="/d2/d5-live">Inspector Live</a>
 <a class="drawer-link" href="/d2/reports">Reports</a>
@@ -238,21 +238,72 @@
   </nav>
 
   <main class="wrap">
+  {% if flash_msg %}<div class="flash">{{ flash_msg }}</div>{% endif %}
   <section class="card">
-    <h2 style="margin-top:0;">Adjoining ZIPs</h2>
-    <div class="muted">Separate totals per adjoining ZIP (minimum bank: {{ min_bank or 25 }} leads).</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+      <h2 style="margin:0;">Adjoining ZIPs · Separate Crew Day Staging</h2>
+      <a href="/d2/buy-leads" style="color:#38bdf8;font-size:14px;">Switch to Shelby Buy Leads</a>
+    </div>
+    <div class="muted">Schedule separate D3/D5 days across adjoining ZIPs (min bank: {{ min_bank or 25 }}) without changing Shelby pool.</div>
+    <div class="stats" style="margin-top:12px;">
+      <div class="stat"><div class="stat-label">Hazard Leads</div><div class="stat-val">{{ adj_hazard_qty or 0 }}</div></div>
+      <div class="stat"><div class="stat-label">Trees of Concern</div><div class="stat-val">{{ adj_concern_qty or 0 }}</div></div>
+      <div class="stat"><div class="stat-label">Active Pool</div><div class="stat-val">{{ adj_state.pool_qty or 0 }}</div></div>
+      <div class="stat"><div class="stat-label">Canvasser Drops</div><div class="stat-val">{{ total_drops or 0 }}</div></div>
+      <div class="stat"><div class="stat-label">Est. Drive Time</div><div class="stat-val">{{ total_drive_hm }}</div></div>
+    </div>
     {% if adjoining_zip_cards %}
-      <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px;">
+      <div class="stats" style="margin-top:12px;">
         {% for zc in adjoining_zip_cards %}
-          <div class="stat" style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;">
-            <div class="stat-label" style="font-size:14px;margin:0;">ZIP {{ zc.zip }}</div>
-            <div class="stat-val" style="font-size:24px;margin:0;">{{ zc.total_count }}</div>
-          </div>
+          <div class="stat"><div class="stat-label">ZIP {{ zc.zip }}</div><div class="stat-val">{{ zc.total_count }}</div></div>
         {% endfor %}
       </div>
-    {% else %}
-      <div class="muted" style="margin-top:12px;">No adjoining ZIPs meet the {{ min_bank or 25 }}-lead minimum bank.</div>
     {% endif %}
+    <form method="post" class="form-row" style="margin-top:14px;">
+      <input type="hidden" name="action" value="stage_adj" />
+      <label class="inline-lbl" for="adj_zip">ZIP:</label>
+      <select id="adj_zip" name="adj_zip">
+        <option value="ALL" {% if adj_state.selected_zip == "ALL" %}selected{% endif %}>All 3 Adjoining ZIPs</option>
+        {% for z in adj_zips %}
+          <option value="{{ z }}" {% if adj_state.selected_zip == z %}selected{% endif %}>{{ z }}</option>
+        {% endfor %}
+      </select>
+      <label class="inline-lbl" for="leads_to_stage">Leads to stage:</label>
+      <input id="leads_to_stage" type="number" name="leads_to_stage" min="0" max="500" value="{{ adj_state.pool_qty or 10 }}" style="max-width:110px;" />
+      <button type="submit">Stage Adjoining Leads</button>
+    </form>
+  </section>
+  <section class="card">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;">
+      <div>
+        <h3 style="margin-top:0;">Canvasser Routes</h3>
+        {% for cr in canvasser_routes %}
+          <form method="post" class="form-row" style="margin-bottom:10px;">
+            <input type="hidden" name="action" value="route_adj_canvasser" />
+            <input type="hidden" name="route_idx" value="{{ cr.idx }}" />
+            <input type="hidden" name="adj_zip" value="{{ adj_state.selected_zip }}" />
+            <span>Canvasser #{{ cr.idx }} ({{ cr.zip }}) · Drops: {{ cr.drops }} · {{ cr.miles }} mi</span>
+            <input type="text" name="ac_pin_{{ cr.idx }}" value="{{ cr.pin }}" style="max-width:80px;" />
+            <button type="submit">Route Pool</button>
+          </form>
+        {% endfor %}
+        <form method="post"><input type="hidden" name="action" value="add_adj_canvasser" /><button type="submit">+ Add Canvasser Route</button></form>
+      </div>
+      <div>
+        <h3 style="margin-top:0;">Inspector Routes</h3>
+        {% for ir in inspector_routes %}
+          <form method="post" class="form-row" style="margin-bottom:10px;">
+            <input type="hidden" name="action" value="route_adj_inspector" />
+            <input type="hidden" name="route_idx" value="{{ ir.idx }}" />
+            <input type="hidden" name="adj_zip" value="{{ adj_state.selected_zip }}" />
+            <span>Inspector #{{ ir.idx }} ({{ ir.zip }}) · Appts: {{ ir.appointments }} · {{ ir.miles }} mi</span>
+            <input type="text" name="ai_pin_{{ ir.idx }}" value="{{ ir.pin }}" style="max-width:80px;" />
+            <button type="submit">Route Appts</button>
+          </form>
+        {% endfor %}
+        <form method="post"><input type="hidden" name="action" value="add_adj_inspector" /><button type="submit">+ Add Inspector Route</button></form>
+      </div>
+    </div>
   </section>
 </main>
 

@@ -1316,29 +1316,38 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
     hazard_rows = []
     concern_rows = []
 
-    def _has_hazard(rec):
-        if rec.get("concern_only"):
-            return False
-        hf = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
-        return bool(
-            hf
-            or rec.get("hazard")
-            or rec.get("hazard_tree")
-            or rec.get("has_hazard_tree")
-            or str(rec.get("category") or rec.get("lead_type") or "").strip().lower() in ("hazard", "hazard_tree", "hazard tree")
+    def _rec_lbl(rec):
+        return " ".join(
+            str(rec.get(k) or "").strip().lower()
+            for k in ("category", "lead_type", "status", "label", "risk_label", "tier_label", "investigated_label")
+            if rec.get(k)
         )
 
     def _has_concern(rec):
+        if not isinstance(rec, dict):
+            return False
         cf = rec.get("tree_of_concerns_flags") or rec.get("concern_flags") or []
-        lbl = str(rec.get("category") or rec.get("lead_type") or rec.get("status") or rec.get("label") or rec.get("risk_label") or "").strip().lower()
+        lbl = _rec_lbl(rec)
         return bool(
             cf
             or rec.get("concern_only")
             or rec.get("concern_flag")
             or rec.get("tree_of_concern")
             or rec.get("has_tree_of_concern")
-            or lbl in ("tree_of_concern", "concern", "tree of concern", "concern - investigated")
             or "concern" in lbl
+        )
+
+    def _has_hazard(rec):
+        if not isinstance(rec, dict) or rec.get("concern_only") or _has_concern(rec):
+            return False
+        hf = rec.get("hazard_flags") or rec.get("hazard_tree_flags") or []
+        lbl = _rec_lbl(rec)
+        return bool(
+            hf
+            or rec.get("hazard")
+            or rec.get("hazard_tree")
+            or rec.get("has_hazard_tree")
+            or "hazard" in lbl
         )
 
     def _add_rec(rec, fallback_zip="", is_seed=False):
@@ -2073,22 +2082,99 @@ def _collect_booked_slots(tenant_obj):
                 slots.append({"date": str(st.get("callback_date") or ""), "time": str(st.get("callback_time")), "label": f"{st.get('callback_time')} (D3 Callback)"})
     return slots
 
-@app.route("/d2/adjoining-zips", methods=["GET"])
+@app.route("/d2/adjoining-zips", methods=["GET", "POST"])
 def d2_adjoining_zips():
     t = current_tenant()
     if not t:
         return redirect(url_for("login"))
     min_bank = int(t.get("min_zip_bank") or 25)
+    adj_zips = ["28073", "28086", "28090"]
     adj_records = _load_adjoining_candidate_records()
-    zips = ["28073", "28086", "28090"]
-    for r in adj_records:
-        rz = str(r.get("zip") or r.get("postal_code") or "").strip()
-        if rz and rz not in ("28150", "28151", "28152") and rz not in zips:
-            zips.append(rz)
-    cards = _d2_zip_breakdown(zips, min_bank=min_bank, extra_records=adj_records)
-    return render_template("d2_adjoining_zips.html", tenant=t, adjoining_zip_cards=cards, min_bank=min_bank, active_nav="adjoining_zips")
+    adj_state = t.setdefault("adjoining_stage", {
+        "selected_zip": "28073",
+        "pool_qty": 0,
+        "canvasser_routes": [{"idx": 1, "zip": "28073", "pin": "2811", "drops": 0, "miles": 0.0, "drive_min": 0}],
+        "inspector_routes": [{"idx": 1, "zip": "28073", "pin": "7809", "appointments": 0, "miles": 0.0, "drive_min": 0}],
+    })
+    c_routes = adj_state["canvasser_routes"]
+    i_routes = adj_state["inspector_routes"]
+    flash_msg = None
 
+    zip_counts = {}
+    h_total = 0
+    c_total = 0
+    for zc in _d2_zip_breakdown(adj_zips, min_bank=0, extra_records=adj_records):
+        zip_counts[zc["zip"]] = zc
+        h_total += int(zc.get("hazard_count") or 0)
+        c_total += int(zc.get("concern_count") or 0)
 
+    def _zip_avail(zcode):
+        if zcode == "ALL":
+            return sum(int(zip_counts.get(z, {}).get("total_count") or 0) for z in adj_zips)
+        return int(zip_counts.get(zcode, {}).get("total_count") or 0)
+
+    if request.method == "POST":
+        action = request.form.get("action") or ""
+        sel_zip = (request.form.get("adj_zip") or adj_state.get("selected_zip") or "28073").strip()
+        if sel_zip not in ("ALL",) + tuple(adj_zips):
+            sel_zip = "28073"
+        adj_state["selected_zip"] = sel_zip
+        if action == "stage_adj":
+            avail = _zip_avail(sel_zip)
+            raw_q = request.form.get("leads_to_stage")
+            want = max(0, min(int(raw_q) if (raw_q and str(raw_q).strip().isdigit()) else 0, avail))
+            adj_state["pool_qty"] = want
+            flash_msg = f"Staged {want} adjoining lead(s) for {sel_zip}."
+        elif action == "route_adj_canvasser":
+            idx = int(request.form.get("route_idx") or 1)
+            target = next((r for r in c_routes if r["idx"] == idx), c_routes[0])
+            pin = (request.form.get(f"ac_pin_{idx}") or target.get("pin") or "2811").strip()
+            pool = int(adj_state.get("pool_qty") or 0)
+            target["zip"] = sel_zip
+            target["drops"] = pool
+            target["miles"] = round(pool * 1.4, 1)
+            target["drive_min"] = int(round(target["miles"] * 2.2))
+            target["pin"] = pin
+            flash_msg = f"Routed {pool} adjoining drops ({sel_zip}) to Canvasser #{idx} (PIN {pin})."
+        elif action == "route_adj_inspector":
+            idx = int(request.form.get("route_idx") or 1)
+            target = next((r for r in i_routes if r["idx"] == idx), i_routes[0])
+            pin = (request.form.get(f"ai_pin_{idx}") or target.get("pin") or "7809").strip()
+            pool = int(adj_state.get("pool_qty") or 0)
+            target["zip"] = sel_zip
+            target["appointments"] = pool
+            target["miles"] = round(pool * 1.9, 1)
+            target["drive_min"] = int(round(target["miles"] * 2.2))
+            target["pin"] = pin
+            flash_msg = f"Routed {pool} adjoining appts ({sel_zip}) to Inspector #{idx} (PIN {pin})."
+        elif action == "add_adj_canvasser":
+            nxt = len(c_routes) + 1
+            c_routes.append({"idx": nxt, "zip": sel_zip, "pin": str(2810 + nxt), "drops": 0, "miles": 0.0, "drive_min": 0})
+            flash_msg = f"Added Adjoining Canvasser #{nxt}."
+        elif action == "add_adj_inspector":
+            nxt = len(i_routes) + 1
+            i_routes.append({"idx": nxt, "zip": sel_zip, "pin": str(7808 + nxt), "appointments": 0, "miles": 0.0, "drive_min": 0})
+            flash_msg = f"Added Adjoining Inspector #{nxt}."
+
+    adjoining_zip_cards = [zip_counts[z] for z in adj_zips if z in zip_counts and zip_counts[z]["total_count"] >= min_bank]
+    total_drops = sum(int(r.get("drops") or 0) for r in c_routes)
+    total_drive_min = sum(int(r.get("drive_min") or 0) for r in c_routes) + sum(int(r.get("drive_min") or 0) for r in i_routes)
+    return render_template(
+        "d2_adjoining_zips.html",
+        tenant=t,
+        adj_zips=adj_zips,
+        adjoining_zip_cards=adjoining_zip_cards,
+        min_bank=min_bank,
+        adj_hazard_qty=h_total,
+        adj_concern_qty=c_total,
+        adj_state=adj_state,
+        canvasser_routes=c_routes,
+        inspector_routes=i_routes,
+        total_drops=total_drops,
+        total_drive_hm=_format_hrs_mins(total_drive_min) if "_format_hrs_mins" in globals() else f"{total_drive_min // 60}h {total_drive_min % 60}m",
+        flash_msg=flash_msg,
+        active_nav="adjoining_zips",
+    )
 @app.route("/d2/d5-live", methods=["GET", "POST"])
 def d2_d5_live():
     t = current_tenant()
