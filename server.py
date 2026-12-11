@@ -5330,20 +5330,5 @@ def d2_agreement():
     return render_template("d2_agreement.html", tenant=t, agreement=ag, agreement_flash=msg)
 
 
-@app.route("/pilot", methods=["GET", "POST"])
-def pilot_recruitment():
-    import datetime as _dt
-    submitted = None
-    if request.method == "POST":
-        submitted = {
-            "company": (request.form.get("company_name") or "").strip(),
-            "phone": format_phone_number(request.form.get("contact_phone") or ""),
-            "zips": (request.form.get("target_zips") or "").strip(),
-            "email": (request.form.get("contact_email") or "").strip(),
-            "submitted_at": _dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
-        }
-        app.config.setdefault("PILOT_APPLICATIONS", []).append(submitted)
-    return render_template("pilot_recruitment.html", pilot_submitted=submitted)
-
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
