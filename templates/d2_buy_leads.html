@@ -3,367 +3,126 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Canopy Command — Buy &amp; Stage Leads</title>
+  <title>Canopy Command — Buy Leads</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      min-height: 100dvh;
-      overflow-x: hidden;
-      background: #0f172a;
-      color: #f8fafc;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-    .topbar {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 10px;
-      padding: 10px clamp(12px, 3vw, 24px);
-      background: #1e293b;
-      border-bottom: 1px solid #334155;
-      position: relative;
-      z-index: 30;
-    }
-    .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .ham-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 38px;
-      height: 38px;
-      border-radius: 8px;
-      background: #0f172a;
-      border: 1px solid #475569;
-      color: #f8fafc;
-      font-size: 1.15rem;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .tenant-short {
-      font-weight: 700;
-      font-size: 0.92rem;
-      color: #e2e8f0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .brand-center {
-      grid-column: 2;
-      justify-self: center;
-      text-align: center;
-      font-weight: 800;
-      letter-spacing: 0.03em;
-      font-size: clamp(0.95rem, 2.5vw, 1.12rem);
-      color: #38bdf8;
-      white-space: nowrap;
-    }
-    .topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-    .logout-btn {
-      padding: 6px 12px;
-      border-radius: 7px;
-      background: #334155;
-      border: 1px solid #475569;
-      color: #f8fafc;
-      text-decoration: none;
-      font-size: 0.82rem;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .drawer {
-      display: none;
-      flex-direction: column;
-      gap: 6px;
-      padding: 12px 16px 16px;
-      background: #1e293b;
-      border-bottom: 1px solid #334155;
-    }
-    .drawer.open { display: flex; }
-    .drawer-link {
-      padding: 8px 12px;
-      border-radius: 7px;
-      background: #0f172a;
-      border: 1px solid #334155;
-      color: #e2e8f0;
-      text-decoration: none;
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
-    .drawer-link.active { background: #1d4ed8; border-color: #3b82f6; color: #ffffff; }
-    .admin-tier-box {
-      padding: 8px 12px;
-      border-radius: 8px;
-      background: #064e3b;
-      border: 1px solid #10b981;
-      color: #ecfdf5;
-      font-size: 0.8rem;
-      font-weight: 700;
-      margin-bottom: 4px;
-    }
-    .wrap {
-      max-width: 1060px;
-      margin: 0 auto;
-      padding: 14px clamp(12px, 3vw, 24px) 32px;
-      display: grid;
-      gap: 14px;
-    }
-    .card {
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 12px;
-      padding: 14px;
-    }
-    .card h1, .card h2 { margin: 0 0 8px; font-size: 1.06rem; }
-    .muted { color: #94a3b8; font-size: 0.84rem; }
-    .flash {
-      padding: 10px 14px;
-      border-radius: 8px;
-      background: #064e3b;
-      border: 1px solid #10b981;
-      color: #ecfdf5;
-      font-size: 0.88rem;
-      font-weight: 600;
-    }
-    .warn {
-      padding: 10px 14px;
-      border-radius: 8px;
-      background: #451a03;
-      border: 1px solid #d97706;
-      color: #fef3c7;
-      font-size: 0.86rem;
-    }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .stats.stats-4 {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-    .stat {
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 9px;
-      padding: 8px 10px;
-      min-width: 0;
-    }
-    .stat-label {
-      font-size: 0.66rem;
-      color: #94a3b8;
-      text-transform: uppercase;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .stat-val {
-      font-size: 1.08rem;
-      font-weight: 800;
-      margin-top: 2px;
-      color: #f8fafc;
-      white-space: nowrap;
-    }
-    .form-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-    label.inline-lbl { font-size: 0.8rem; color: #cbd5e1; font-weight: 600; }
-    input[type="number"], input[type="text"] {
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid #475569;
-      background: #0f172a;
-      color: #f8fafc;
-      font-size: 0.9rem;
-    }
-    button {
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid #3b82f6;
-      background: #2563eb;
-      color: #ffffff;
-      font-size: 0.86rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    button.secondary { background: #334155; border-color: #475569; }
-    .route-list { display: grid; gap: 10px; margin-top: 10px; }
-    .route-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 9px;
-      padding: 10px 12px;
-    }
-    @media (max-width: 720px) {
-      .brand-center { font-size: 0.94rem; }
-      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .form-row > *, .route-item > * { width: 100%; }
-      input[type="number"], input[type="text"], button { width: 100%; }
-    }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; overflow-x: hidden; }
+    .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 10px 18px; background: #162032; border-bottom: 1px solid #334155; position: sticky; top: 0; z-index: 40; }
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
+    .brand-center { grid-column: 2; justify-self: center; font-weight: 800; color: #38bdf8; }
+    .topbar-right { grid-column: 3; justify-self: end; }
+    .ham-btn, .logout-btn { background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 6px 12px; font-weight: 700; text-decoration: none; cursor: pointer; font-size: 0.85rem; }
+    .ham-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 90; }
+    .ham-backdrop.open { display: block; }
+    .ham-drawer { position: fixed; top: 0; left: 0; bottom: 0; width: min(260px, 82vw); background: #1e293b; border-right: 1px solid #334155; padding: 16px; transform: translateX(-100%); transition: transform 0.2s ease; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
+    .ham-drawer.open { transform: translateX(0); }
+    .ham-drawer a { color: #f8fafc; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-weight: 600; background: #0f172a; border: 1px solid #334155; }
+    .wrap { max-width: 1120px; margin: 18px auto; padding: 0 16px 36px; display: grid; gap: 12px; }
+    .card { background: #162032; border: 1px solid #263348; border-radius: 12px; padding: 14px; }
+    .grid-cols { display: grid; grid-template-columns: 1.2fr 0.8fr 0.8fr 0.9fr 1.3fr auto; align-items: center; gap: 10px; }
+    .col-hdr { font-size: 0.74rem; text-transform: uppercase; font-weight: 800; color: #94a3b8; padding: 6px 12px; border-bottom: 1px solid #263348; }
+    .zip-row { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+    .sec-title { font-size: 0.82rem; font-weight: 800; text-transform: uppercase; color: #38bdf8; margin: 10px 0 4px; }
+    input, select { padding: 7px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.88rem; }
+    .btn { padding: 7px 13px; border-radius: 8px; border: 1px solid #3b82f6; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; text-decoration: none; font-size: 0.84rem; display: inline-block; }
+    .btn.secondary { background: #334155; border-color: #475569; }
+    @media (max-width: 780px) { .grid-cols { grid-template-columns: 1fr 1fr; } .col-hdr { display: none; } }
   </style>
 </head>
 <body>
-  {% set short_label = tenant.get("short_name") or tenant.get("name") or "Partner" %}
-  {% set tier_display = "Founding Pre-Release Partner" if is_founding_partner or (tenant.get("tier")|string)|lower in ("pre-release partner", "founding partner", "founding pre-release partner") else (tenant.get("tier") or "Partner") %}
+  <div id="ham-backdrop" class="ham-backdrop"></div>
+  <nav id="ham-drawer" class="ham-drawer" aria-label="D2 Menu">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid #334155;font-weight:800;color:#38bdf8;">
+      <span>Menu</span>
+      <button type="button" id="ham-close" class="ham-btn">&times;</button>
+    </div>
+    <a href="/d2/home">D2 Home</a>
+    <a href="/d2/buy-leads">Buy Leads</a>
+    <a href="/d2/buy-leads?focus=add_canvasser">Add a Canvasser</a>
+    <a href="/d2/d5-live?mode=add">Add a D5</a>
+    <a href="/logout" style="margin-top:auto;color:#fca5a5;">Log Out</a>
+  </nav>
 
   <header class="topbar">
     <div class="topbar-left">
-      <details id="ham-buy-leads-details" style="margin:0;padding:0;">
-  <summary style="list-style:none;cursor:pointer;padding:10px 14px;font-weight:700;color:#e2e8f0;display:flex;justify-content:space-between;align-items:center;user-select:none;"><span>Buy Leads</span><span style="font-size:12px;color:#94a3b8;">&#9662;</span></summary>
-  <div style="padding:2px 0 6px 0;">
-    {% for hz in hamstack_zips %}<a href="{{ hz.url }}" style="display:block !important;padding:6px 12px 6px 24px;font-size:12.5px;line-height:1.35;color:#cbd5e1;white-space:nowrap;">&#8627; {{ hz.zip }} &middot; H:{{ hz.hazard_count }} | C:{{ hz.concern_count }}</a>{% endfor %}
-  </div>
-</details>
-    <a class="drawer-link" href="/d2/adjoining-zips">Adjoining ZIPs</a>
-    <a class="drawer-link" href="/d2/d3-live">Canvasser Live</a>
-    <a class="drawer-link" href="/d2/d5-live">Inspector Live</a>
-<a class="drawer-link" href="/d2/reports">Reports</a>
-    <a class="drawer-link" href="/d2/account">Account</a>
-    <a class="drawer-link" href="/d2/help">Help &amp; Field Guide</a>
-    <a class="drawer-link" href="/logout" style="margin-top:auto;border-top:1px solid #334155;padding-top:12px;color:#fca5a5;font-weight:700;">Log Out</a>
-  </nav>
+      <button type="button" id="ham-open" class="ham-btn">&#9776;</button>
+      <strong>{{ tenant.get("short_name") or tenant.get("name") or "Bailey's" }}</strong>
+    </div>
+    <div class="brand-center">Canopy Command — Buy Leads</div>
+    <div class="topbar-right"><a href="/logout" class="logout-btn">Log Out</a></div>
+  </header>
 
   <main class="wrap">
-    {% if flash_msg %}
-      <div class="flash">{{ flash_msg }}</div>
-    {% endif %}
+    <section class="card">
+      <div class="grid-cols col-hdr">
+        <div>City</div>
+        <div>ZIP</div>
+        <div>Total</div>
+        <div>Hazard</div>
+        <div>Trees of Concern</div>
+        <div>Stage</div>
+      </div>
 
-    {% if is_locked %}
-      <div class="warn">
-        <strong>As-Is Lead Sale Agreement Required:</strong> Confirm acceptance below before purchasing Member leads.
-        <form method="post" class="form-row">
-          <input type="hidden" name="action" value="accept_as_is" />
-          <button type="submit">Accept As-Is Lead Sale Agreement</button>
+      <!-- 2-Line Anchor Address Row -->
+      <div class="zip-row" style="border-color:#38bdf8;">
+        <form method="get" action="/d2/buy-leads" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+          <input type="text" name="anchor_address" value="{{ anchor_state.anchor_address }}" placeholder="Anchor address (street / city / ZIP)" style="flex:1;min-width:220px;" />
+          <button type="submit" class="btn secondary">Search</button>
+          <label style="font-size:0.8rem;color:#cbd5e1;font-weight:700;">Radius (mi):</label>
+          <select name="radius_mi" onchange="this.form.submit()">
+            {% for m in ["1", "2", "3", "5", "10"] %}
+              <option value="{{ m }}" {% if (anchor_state.radius_mi|string) == m %}selected{% endif %}>{{ m }} mi</option>
+            {% endfor %}
+          </select>
         </form>
-      </div>
-    {% endif %}
-
-    <section class="card">
-            <div class="muted">24-hour rotating access PINs · Single-use per route dispatch</div>
-      <div class="stats">
-        <div class="stat"><div class="stat-label">Hazard Leads</div><div class="stat-val">{{ available_pool_qty or 0 }}</div></div>
-        <div class="stat"><div class="stat-label">Trees of Concern</div><div class="stat-val">{{ available_concern_qty or 0 }}</div></div>
-        <div class="stat"><div class="stat-label">Active Pool</div><div class="stat-val">{{ route.pool_qty or 0 }}</div></div>
-        <div class="stat"><div class="stat-label">Canvasser Drops</div><div class="stat-val">{{ total_drops or 0 }}</div></div>
-        <div class="stat">
-          <div class="stat-label">Est. Drive Time</div>
-          <div class="stat-val">{{ total_drive_hm if total_drive_hm is defined else (((total_drive_min or 0) // 60) ~ "h " ~ ((total_drive_min or 0) % 60) ~ "m") }}</div>
+        <div class="grid-cols">
+          <div><strong>{{ anchor_state.city }}</strong></div>
+          <div><strong>{{ anchor_state.zip }}</strong></div>
+          <div><strong>{{ anchor_state.total_count }}</strong></div>
+          <div>{{ anchor_state.hazard_count }}</div>
+          <div>{{ anchor_state.concern_count }}</div>
+          <div>
+            <a class="btn" href="/d2/stage?scope=anchor&city={{ anchor_state.city|urlencode }}&zip={{ anchor_state.zip|urlencode }}&anchor_address={{ anchor_state.anchor_address|urlencode }}&radius_mi={{ anchor_state.radius_mi|urlencode }}&total={{ anchor_state.total_count }}&hazard={{ anchor_state.hazard_count }}&concern={{ anchor_state.concern_count }}">Stage</a>
+          </div>
         </div>
       </div>
 
-      <form method="post" class="form-row">
-        <input type="hidden" name="action" value="buy_pool" />
-        <label for="leads_to_buy" class="inline-lbl">Leads to stage:</label>
-        <input id="leads_to_buy" type="number" name="leads_to_buy" min="0" max="{{ available_pool_qty if available_pool_qty is defined and available_pool_qty > 0 else 500 }}" value="{{ route.pool_qty or 10 }}" style="max-width:120px;" />
-        <button type="submit">Stage / Buy Leads</button>
-      </form>
-    </section>
-    <section class="card" id="anchored-address-box">
-      <h2>Anchored Address Leads</h2>
-      <div class="muted">
-        {% if anchor_box is defined and anchor_box.anchor_address %}
-          Anchor: <strong>{{ anchor_box.anchor_address }}</strong> · Deduplicated against original inventory &amp; already-paid assets
-        {% else %}
-          No anchored address staged yet. Look up an anchor address on <a href="/d2/home" style="color:#38bdf8;">Home</a> and transfer it here.
-        {% endif %}
-      </div>
-      {% if anchor_box is defined and anchor_box.anchor_address %}
-        <div class="stats stats-4">
-          <div class="stat"><div class="stat-label">Anchor Hazard Trees</div><div class="stat-val">{{ anchor_box.hazard_count or 0 }}</div></div>
-          <div class="stat"><div class="stat-label">Anchor Trees of Concern</div><div class="stat-val">{{ anchor_box.concern_count or 0 }}</div></div>
-          <div class="stat"><div class="stat-label">Already Paid (D3)</div><div class="stat-val">{{ anchor_box.dup_paid_count or 0 }}</div></div>
-          
+      <div class="sec-title">Shelby ZIPs</div>
+      {% for z in shelby_rows %}
+        <div class="zip-row grid-cols">
+          <div><strong>{{ z.city }}</strong></div>
+          <div><strong>{{ z.zip }}</strong></div>
+          <div><strong>{{ z.total_count }}</strong></div>
+          <div>{{ z.hazard_count }}</div>
+          <div>{{ z.concern_count }}</div>
+          <div>
+            <a class="btn" href="/d2/stage?scope=zip&city={{ z.city|urlencode }}&zip={{ z.zip|urlencode }}&total={{ z.total_count }}&hazard={{ z.hazard_count }}&concern={{ z.concern_count }}">Stage</a>
+          </div>
         </div>
-        <div class="form-row">
-          <form method="post" style="margin:0;">
-            <input type="hidden" name="action" value="buy_anchor_hazard" />
-            <button type="submit" {% if not anchor_box.hazard_count %}disabled{% endif %}>
-              Buy Hazard Leads (${{ (anchor_box.hazard_count or 0) * 5 }})
-            </button>
-          </form>
-          <form method="post" style="margin:0;">
-            <input type="hidden" name="action" value="buy_anchor_concern" />
-            <button type="submit" class="secondary" {% if not anchor_box.concern_count %}disabled{% endif %}>
-              Buy Trees of Concern (${{ (anchor_box.concern_count or 0) * 5 }})
-            </button>
-          </form>
+      {% endfor %}
+
+      <div class="sec-title">Adjoining ZIPs</div>
+      {% for z in adjoining_rows %}
+        <div class="zip-row grid-cols">
+          <div><strong>{{ z.city }}</strong></div>
+          <div><strong>{{ z.zip }}</strong></div>
+          <div><strong>{{ z.total_count }}</strong></div>
+          <div>{{ z.hazard_count }}</div>
+          <div>{{ z.concern_count }}</div>
+          <div>
+            <a class="btn" href="/d2/stage?scope=zip&city={{ z.city|urlencode }}&zip={{ z.zip|urlencode }}&total={{ z.total_count }}&hazard={{ z.hazard_count }}&concern={{ z.concern_count }}">Stage</a>
+          </div>
         </div>
-      {% endif %}
-    </div></details>
-<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:8px;align-items:start;">
-<section class="card">
-      <h2>Canvasser Routes</h2>
-      <div class="route-list">
-        {% for cr in canvasser_routes %}
-          <form method="post" class="route-item">
-            <input type="hidden" name="action" value="route_to_canvasser" />
-            <input type="hidden" name="route_idx" value="{{ cr.idx }}" />
-            <div>
-              <strong>Canvasser #{{ cr.idx }}</strong>
-              <span class="muted">· Drops: {{ cr.drops }} · {{ cr.miles }} mi ({{ cr.drive_min }} min) · 24h PIN</span>
-            </div>
-            <div class="form-row" style="margin-top:0;">
-              <label for="c_pin_{{ cr.idx }}" class="inline-lbl">PIN:</label>
-              <input id="c_pin_{{ cr.idx }}" type="text" name="c_pin_{{ cr.idx }}" value="{{ cr.pin }}" placeholder="PIN" style="max-width:95px;" />
-              <button type="submit" class="secondary">Route Pool</button>
-            </div>
-          </form>
-        {% endfor %}
-      </div>
-      <form method="post" class="form-row">
-        <input type="hidden" name="action" value="add_canvasser_route" />
-        <button type="submit" class="secondary">+ Add Canvasser Route</button>
-      </form>
+      {% endfor %}
     </section>
-    <section class="card">
-      <h2>Inspector Routes</h2>
-      <div class="route-list">
-        {% for ir in inspector_routes %}
-          <form method="post" class="route-item">
-            <input type="hidden" name="action" value="route_to_inspector" />
-            <input type="hidden" name="route_idx" value="{{ ir.idx }}" />
-            <div>
-              <strong>Inspector #{{ ir.idx }}</strong>
-              <span class="muted">· Appts: {{ ir.appointments }} · {{ ir.miles }} mi ({{ ir.drive_min }} min) · 24h PIN</span>
-            </div>
-            <div class="form-row" style="margin-top:0;">
-              <label for="i_pin_{{ ir.idx }}" class="inline-lbl">PIN:</label>
-              <input id="i_pin_{{ ir.idx }}" type="text" name="i_pin_{{ ir.idx }}" value="{{ ir.pin }}" placeholder="PIN" style="max-width:95px;" />
-              <button type="submit" class="secondary">Route Appts</button>
-            </div>
-          </form>
-        {% endfor %}
-      </div>
-      <form method="post" class="form-row">
-        <input type="hidden" name="action" value="add_inspector_route" />
-        <button type="submit" class="secondary">+ Add Inspector Route</button>
-      </form>
-    </section>
-</div>
-</main>
+  </main>
 
-<div id="cc-help-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:2000;padding:16px;align-items:center;justify-content:center;">
-  <div style="max-width:440px;width:100%;background:#1e293b;border:1px solid #475569;border-radius:12px;padding:18px;color:#f8fafc;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <strong id="cc-help-title" style="font-size:1.05rem;color:#38bdf8;">Quick Help</strong>
-      <button type="button" onclick="document.getElementById('cc-help-modal').style.display='none'" style="background:#0f172a;color:#f8fafc;border:1px solid #475569;border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:700;">✕</button>
-    </div>
-    <p id="cc-help-body" style="margin:0 0 12px;font-size:0.9rem;color:#cbd5e1;line-height:1.45;"></p>
-    <a href="/d2/help" style="display:inline-block;background:#38bdf8;color:#0f172a;font-weight:800;padding:7px 12px;border-radius:8px;text-decoration:none;font-size:0.84rem;">Open Full Field Guide</a>
-  </div>
-</div>
-<script>
-function ccOpenHelp(title, body) {
-  var m = document.getElementById('cc-help-modal');
-  if (!m) return;
-  document.getElementById('cc-help-title').textContent = title || 'Quick Help';
-  document.getElementById('cc-help-body').textContent = body || 'Use the menu to switch boards or open the full field guide.';
-  m.style.display = 'flex';
-}
-</script>
-
+  <script>
+    const ho = document.getElementById("ham-open"), hc = document.getElementById("ham-close"), hd = document.getElementById("ham-drawer"), hb = document.getElementById("ham-backdrop");
+    if (ho && hc && hd && hb) {
+      const setOpen = (v) => { hd.classList.toggle("open", v); hb.classList.toggle("open", v); };
+      ho.onclick = () => setOpen(true); hc.onclick = () => setOpen(false); hb.onclick = () => setOpen(false);
+    }
+  </script>
 </body>
 </html>

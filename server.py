@@ -1290,24 +1290,16 @@ def d2_home():
     zip_due_at = td.get("zip_reservation_due") or ""
     d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
 
+    _stacked = list(td.get("staged_routes") or [])
+    _d3_live = sum(1 for x in _stacked if x.get("role") == "D3")
+    _d5_live = sum(1 for x in _stacked if x.get("role") == "D5")
     return render_template(
         "d2_home.html",
-        d2_callbacks=d2_callbacks,
         tenant=td,
-        reserved_zips=reserved_zips,
-        assigned_zips=assigned_zips,
-        adjoining_zips=adjoining_zips,
-        storm_watch_trigger=storm_watch_trigger,
-        anchor_address=anchor_address,
-        anchor_summary=anchor_summary,
-        anchor_matches=[],
-        stops_total=len(stops),
-        stops_done=done_stops,
-        appts_total=len(appts),
-        sold_today=sold_today,
-        zip_due_at=zip_due_at,
+        stacked_routes=_stacked,
+        d3_live_count=_d3_live,
+        d5_live_count=_d5_live,
         active_nav="home",
-        flash_msg=None,
     )
 def _d2_inventory_counts_for_zips(zips, include_unverified=False):
     wanted = {str(z).strip() for z in (zips or []) if str(z).strip()}
@@ -1583,45 +1575,187 @@ def d2_buy_leads():
     t = current_tenant()
     if not t:
         return redirect(url_for("login"))
-    ctx = _d2_hamstack_zip_context()
-    hz_list = ctx.get("hamstack_zips") or []
-    first_zip = hz_list[0]["zip"] if hz_list else "28150"
-    return redirect(url_for("d2_buy_leads_quarantined_zip", zip_code=first_zip))
-
-
-@app.route("/d2/buy-leads/zip/<zip_code>", methods=["GET", "POST"])
-def d2_buy_leads_quarantined_zip(zip_code):
-    t = current_tenant()
-    if not t:
-        return redirect(url_for("login"))
-    zc = str(zip_code or "").strip()
+    city_map = {'28150': 'Shelby', '28152': 'Shelby', '28073': 'Grover', '28086': 'Kings Mountain', '28090': 'Lawndale'}
     adj_recs = _load_adjoining_candidate_records()
-    h_cnt = int(_d2_hazard_only_counts([zc], extra_records=adj_recs).get(zc) or 0)
-    b_list = _d2_zip_breakdown([zc], min_bank=0, extra_records=adj_recs)
-    c_cnt = int(b_list[0]["concern_count"]) if b_list else 0
-    q_pools = t.setdefault("quarantined_zip_pools", {})
-    z_state = q_pools.setdefault(zc, {"pool_qty": 0, "staged_qty": 0})
-    flash_msg = None
-    if request.method == "POST":
-        raw_q = request.form.get("leads_to_stage")
-        want = max(0, min(int(raw_q) if (raw_q and str(raw_q).strip().isdigit()) else 0, h_cnt))
-        deducted = _deduct_zip_hazard_leads_on_buy(t, zc, want)
-        z_state["staged_qty"] = (z_state.get("staged_qty") or 0) + deducted
-        z_state["pool_qty"] = (z_state.get("pool_qty") or 0) + deducted
-        flash_msg = f"Bought/staged {deducted} hazard lead(s) for ZIP {zc} and deducted from lead base."
+    all_zips = ["28150", "28152", "28073", "28086", "28090"]
+    h_map = _d2_hazard_only_counts(all_zips, extra_records=adj_recs)
+    b_map = {x["zip"]: x["total_count"] for x in _d2_zip_breakdown(all_zips, min_bank=0, extra_records=adj_recs)}
+
+    def _mk_row(z):
+        tot = int(b_map.get(z) or 0)
+        haz = int(h_map.get(z) or 0)
+        con = max(0, tot - haz)
+        return {"city": city_map.get(z, "Shelby"), "zip": z, "total_count": tot, "hazard_count": haz, "concern_count": con}
+
+    shelby_rows = [_mk_row(z) for z in ("28150", "28152")]
+    adjoining_rows = [_mk_row(z) for z in ("28073", "28086", "28090")]
+
+    anchor_addr = (request.args.get("anchor_address") or t.get("anchor_address") or "101 N Lafayette St, Shelby, NC 28150").strip()
+    radius_mi = (request.args.get("radius_mi") or "3").strip()
+    m_zip = re.search(r"\b(28\d{3})\b", anchor_addr)
+    a_zip = m_zip.group(1) if m_zip else "28150"
+    a_city = city_map.get(a_zip, "Shelby")
+    try:
+        r_float = float(radius_mi)
+    except Exception:
+        r_float = 3.0
+    scale = max(0.25, min(2.0, r_float / 3.0))
+    base_z = next((r for r in shelby_rows + adjoining_rows if r["zip"] == a_zip), shelby_rows[0])
+    a_haz = int(round(base_z["hazard_count"] * scale))
+    a_con = int(round(base_z["concern_count"] * scale))
+    a_tot = a_haz + a_con
+    anchor_state = {
+        "anchor_address": anchor_addr,
+        "radius_mi": radius_mi,
+        "city": a_city,
+        "zip": a_zip,
+        "total_count": a_tot,
+        "hazard_count": a_haz,
+        "concern_count": a_con,
+    }
     return render_template(
         "d2_buy_leads.html",
         tenant=t,
-        quarantined_zip=zc,
-        available_pool_qty=h_cnt,
-        available_concern_qty=c_cnt,
-        active_pool_qty=z_state.get("pool_qty") or 0,
-        staged_qty=z_state.get("staged_qty") or 0,
-        route={"pool_qty": z_state.get("pool_qty") or 0},
-        flash_msg=flash_msg,
-        active_nav="buy_leads",
+        anchor_state=anchor_state,
+        shelby_rows=shelby_rows,
+        adjoining_rows=adjoining_rows,
     )
 
+
+@app.route("/d2/d5-live", methods=["GET", "POST"])
+def d2_d5_live():
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+    flash_msg = None
+    d5_state = t.setdefault("d5_state", {"appointments": [], "current_index": 0, "driving_to_next_sec": 0, "total_driving_sec": 0, "talk_time_sec": 0})
+    appts = list(d5_state.get("appointments") or [])
+    if request.method == "POST":
+        act = (request.form.get("action") or "").strip()
+        if act == "add_custom_appt":
+            addr = (request.form.get("custom_address") or "").strip()
+            tm = (request.form.get("custom_time") or "02:00 PM").strip()
+            ho = (request.form.get("custom_homeowner") or "Homeowner").strip()
+            if addr:
+                appts.append({"address": addr, "time": tm, "homeowner": ho, "outcome": "Scheduled", "completed": False})
+                d5_state["appointments"] = appts
+                routes = t.setdefault("staged_routes", [])
+                routes.append({
+                    "role": "D5",
+                    "label": f"D5 Inspector — {ho}",
+                    "territory": f"{addr} ({tm})",
+                    "total_count": len(appts),
+                    "hazard_count": len(appts),
+                    "concern_count": 0,
+                    "status": "Scheduled",
+                })
+                flash_msg = f"Added D5 appointment at {addr} ({tm})."
+        elif act == "add_adhoc":
+            addr = (request.form.get("adhoc_address") or "").strip()
+            if addr:
+                appts.append({"address": addr, "time": "Ad Hoc", "homeowner": "Ad Hoc Stop", "outcome": "Ad Hoc", "completed": False, "is_adhoc": True})
+                d5_state["appointments"] = appts
+                flash_msg = f"Added ad-hoc D5 inspection at {addr}."
+        elif act == "next_appt" and appts:
+            d5_state["current_index"] = (int(d5_state.get("current_index") or 0) + 1) % len(appts)
+        elif act == "prev_appt" and appts:
+            d5_state["current_index"] = (int(d5_state.get("current_index") or 0) - 1) % len(appts)
+        elif act in ("missed_appt", "callback_appt", "pitched_appt", "sold_appt") and appts:
+            cur_i = int(d5_state.get("current_index") or 0) % len(appts)
+            appts[cur_i]["completed"] = True
+            appts[cur_i]["outcome"] = act.replace("_appt", "").title()
+            d5_state["appointments"] = appts
+            flash_msg = f"Logged {appts[cur_i]['outcome']}."
+
+    cur_i = int(d5_state.get("current_index") or 0)
+    cur_appt = appts[cur_i % len(appts)] if appts else None
+    done_cnt = sum(1 for a in appts if isinstance(a, dict) and a.get("completed"))
+    return render_template(
+        "d2_d5_live.html",
+        tenant=t,
+        d5=d5_state,
+        appts=appts,
+        cur_appt=cur_appt,
+        completed_count=done_cnt,
+        booked_slots=[],
+        fmt_duration=lambda s: f"{int(s or 0)//60}m {int(s or 0)%60:02d}s",
+        flash_msg=flash_msg,
+    )
+
+
+@app.route("/d2/stage", methods=["GET", "POST"])
+def d2_stage():
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+    flash_msg = None
+    if request.method == "POST" and request.form.get("action") == "assign_d3_route":
+        cname = (request.form.get("canvasser_name") or "D3 Canvasser").strip()
+        zcode = (request.form.get("zip_code") or "28150").strip()
+        city = (request.form.get("city") or "Shelby").strip()
+        r_mi = (request.form.get("radius_mi") or "").strip()
+        terr = f"{city} ({zcode})" + (f" · {r_mi} mi" if r_mi else "")
+        routes = t.setdefault("staged_routes", [])
+        routes.append({
+            "role": "D3",
+            "label": f"D3 Canvasser — {cname}",
+            "territory": terr,
+            "total_count": int(request.form.get("total_count") or 0),
+            "hazard_count": int(request.form.get("hazard_count") or 0),
+            "concern_count": int(request.form.get("concern_count") or 0),
+            "status": "Staged & Active",
+        })
+        flash_msg = f"Staged D3 route for {cname} in {terr}."
+
+    scope = (request.args.get("scope") or request.form.get("scope_type") or "zip").strip()
+    zcode = (request.args.get("zip") or request.form.get("zip_code") or "28150").strip()
+    city = (request.args.get("city") or request.form.get("city") or "Shelby").strip()
+    anchor_addr = (request.args.get("anchor_address") or request.form.get("anchor_address") or "").strip()
+    r_mi = (request.args.get("radius_mi") or request.form.get("radius_mi") or "").strip()
+    tot = int(request.args.get("total") or request.form.get("total_count") or 0)
+    haz = int(request.args.get("hazard") or request.form.get("hazard_count") or 0)
+    con = int(request.args.get("concern") or request.form.get("concern_count") or 0)
+
+    stage_scope = {
+        "scope_type": scope,
+        "city": city,
+        "zip": zcode,
+        "anchor_address": anchor_addr,
+        "radius_mi": r_mi,
+        "total_count": tot,
+        "hazard_count": haz,
+        "concern_count": con,
+    }
+    staged_pins = []
+    try:
+        h_rows, c_rows = _d2_inventory_counts_for_zips([zcode])
+        adj_rows = [r for r in _load_adjoining_candidate_records() if isinstance(r, dict) and str(r.get("zip") or r.get("postal_code") or "").strip() == zcode]
+        seen_p = set()
+        for rec in list(h_rows) + adj_rows:
+            addr = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
+            if not addr or addr.lower() in seen_p:
+                continue
+            seen_p.add(addr.lower())
+            staged_pins.append({
+                "address": addr,
+                "zip": zcode,
+                "tag": str(rec.get("investigated_label") or rec.get("label") or "Hazard - Investigated"),
+                "phone": str(rec.get("phone") or rec.get("phone_number") or "").strip(),
+            })
+        for rec in list(c_rows):
+            addr = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
+            if not addr or addr.lower() in seen_p:
+                continue
+            seen_p.add(addr.lower())
+            staged_pins.append({
+                "address": addr,
+                "zip": zcode,
+                "tag": str(rec.get("investigated_label") or rec.get("label") or "Concern - Investigated"),
+                "phone": str(rec.get("phone") or rec.get("phone_number") or "").strip(),
+            })
+    except Exception:
+        pass
+    return render_template("d2_stage_pins.html", tenant=t, stage_scope=stage_scope, staged_pins=staged_pins, flash_msg=flash_msg)
 
 def _haversine_miles(lat1, lon1, lat2, lon2):
     r_mi = 3958.8
