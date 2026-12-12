@@ -153,9 +153,6 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         "d5": {},
         "d5_state": {"queue": "Scheduled"},
     })
-    for _tk, _tv in list(tenants_dict.items()):
-        _enforce_cleared_zips(_tv)
-    return tenants_dict
     baileys.setdefault("short_name", "Bailey's")
     baileys.setdefault("company_name", "Bailey's Complete Tree Service")
     baileys.setdefault("company_legal_name", "Bailey's Complete Tree Service")
@@ -245,6 +242,8 @@ def ensure_demo_and_partner_defaults(tenants_dict):
     })
     johnny.setdefault("d5", {})
     johnny.setdefault("d5_state", {"queue": "Scheduled"})
+    for _tk, _tv in list(tenants_dict.items()):
+        _enforce_cleared_zips(_tv)
     if "save_tenant_to_supabase" in globals():
         try:
             save_tenant_to_supabase("johnny", johnny)
@@ -1568,6 +1567,126 @@ def _d2_hamstack_zip_context():
                 "url": f"/d2/buy-leads/zip/{z}",
             })
     return {"hamstack_zips": items}
+
+
+def _load_d1_zip_partitions(tenant_obj=None):
+    parts = []
+    try:
+        st_path = pathlib.Path("data/report_state.json")
+        if st_path.exists():
+            st_data = json.loads(st_path.read_text(encoding="utf-8"))
+            if isinstance(st_data, dict) and isinstance(st_data.get("zip_partitions"), list):
+                parts.extend([x for x in st_data["zip_partitions"] if isinstance(x, dict)])
+    except Exception:
+        pass
+    if isinstance(tenant_obj, dict) and isinstance(tenant_obj.get("d1_zip_partitions"), list):
+        for x in tenant_obj["d1_zip_partitions"]:
+            if isinstance(x, dict) and x not in parts:
+                parts.append(x)
+    return parts
+
+
+@app.route("/d6/tenants", methods=["GET", "POST"])
+def d6_tenants():
+    if 'ensure_demo_and_partner_defaults' in globals():
+        ensure_demo_and_partner_defaults(TENANTS)
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+
+    flash_msg = None
+    open_new_form = request.args.get("new") == "1"
+    search_q = (request.args.get("q") or "").strip()
+    d1_parts = _load_d1_zip_partitions(t)
+
+    if request.method == "POST":
+        act = (request.form.get("action") or "").strip()
+        if act == "create_tenant":
+            sname = (request.form.get("short_name") or "").strip()
+            cname = (request.form.get("company_legal_name") or sname).strip()
+            uname = (request.form.get("username") or sname.lower().replace(" ", "_")).strip() or "pilot_user"
+            city = (request.form.get("city") or "").strip()
+            state = (request.form.get("state") or "").strip().upper()
+            vaddr = (request.form.get("vitals_address") or "").strip()
+            raw_zips = (request.form.get("zips") or "").strip()
+            zips_list = [z.strip() for z in raw_zips.split(",") if z.strip()]
+            # If a single-ZIP partition exists for that ZIP, attach its freshness cap
+            matched_part = next((p for p in reversed(d1_parts) if str(p.get("zip_code") or "").strip() in zips_list), None)
+            tier = (request.form.get("tier") or "Pilot").strip()
+            new_rec = {
+                "tenant_id": uname,
+                "username": uname,
+                "short_name": sname or uname,
+                "company_legal_name": cname,
+                "city": city,
+                "state": state,
+                "vitals_address": vaddr,
+                "zips": zips_list,
+                "assigned_zips": zips_list,
+                "tier": tier,
+                "freshness_max_days": int(matched_part.get("max_fresh_days") or 180) if matched_part else 180,
+                "is_founding_partner": tier.lower() in ("pre-release partner", "founding partner", "founding pre-release partner"),
+            }
+            TENANTS[uname] = new_rec
+            flash_msg = f"Saved tenant {new_rec['short_name']} ({tier}) with ZIPs: {', '.join(zips_list) if zips_list else '0'}."
+        elif act == "update_tenant":
+            tkey = (request.form.get("tenant_key") or "").strip()
+            target_t = TENANTS.get(tkey) or t
+            if isinstance(target_t, dict):
+                target_t["short_name"] = (request.form.get("short_name") or target_t.get("short_name") or "").strip()
+                target_t["company_legal_name"] = (request.form.get("company_legal_name") or target_t.get("company_legal_name") or "").strip()
+                target_t["city"] = (request.form.get("city") or "").strip()
+                target_t["state"] = (request.form.get("state") or "").strip().upper()
+                target_t["vitals_address"] = (request.form.get("vitals_address") or "").strip()
+                zips_list = [z.strip() for z in (request.form.get("zips") or "").split(",") if z.strip()]
+                target_t["zips"] = zips_list
+                target_t["assigned_zips"] = zips_list
+                target_t["tier"] = (request.form.get("tier") or target_t.get("tier") or "Pilot").strip()
+                if "save_tenant_to_supabase" in globals():
+                    try:
+                        save_tenant_to_supabase(tkey or target_t.get("username") or "johnny", target_t)
+                    except Exception:
+                        pass
+                flash_msg = f"Updated vitals for {target_t.get('short_name') or tkey}."
+
+    matched = []
+    if search_q:
+        ql = search_q.lower()
+        for k, v in (TENANTS or {}).items():
+            if isinstance(v, dict) and (ql in str(v.get("short_name") or "").lower() or ql in str(v.get("company_legal_name") or "").lower() or ql in str(k).lower()):
+                matched.append(v)
+
+    sel_key = (request.args.get("tenant") or "").strip()
+    active_ten = TENANTS.get(sel_key) if sel_key in (TENANTS or {}) else None
+
+    pilot_cnt = sum(1 for v in (TENANTS or {}).values() if isinstance(v, dict) and str(v.get("tier") or "").lower().startswith("pilot"))
+    member_cnt = sum(1 for v in (TENANTS or {}).values() if isinstance(v, dict) and str(v.get("tier") or "").lower() == "member")
+    sb = {
+        "pilot_count": pilot_cnt,
+        "member_count": member_cnt,
+        "leads_run": 0,
+        "ad_hocs": 0,
+        "appointments_set": 0,
+        "callbacks": 0,
+        "missed_texts": 0,
+        "revenue": 0,
+    }
+
+    return render_template(
+        "d6_tenants.html",
+        tenant=t,
+        active_tenant=active_ten,
+        sel_tenant=active_ten,
+        matched_tenants=matched,
+        results_list=matched,
+        search_q=search_q,
+        open_new_form=open_new_form,
+        show_form=open_new_form,
+        d1_zip_partitions=d1_parts,
+        sb=sb,
+        hold_callers=[],
+        flash_msg=flash_msg,
+    )
 
 
 @app.route("/d1", methods=["GET", "POST"])
