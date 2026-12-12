@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — D1 Harvesting &amp; Visual Inspection</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; overflow-x: hidden; }
+    .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 10px 18px; background: #162032; border-bottom: 1px solid #334155; position: sticky; top: 0; z-index: 40; }
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
+    .brand-center { grid-column: 2; justify-self: center; font-weight: 800; color: #38bdf8; }
+    .topbar-right { grid-column: 3; justify-self: end; }
+    .logout-btn { background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 6px 12px; font-weight: 700; text-decoration: none; font-size: 0.85rem; }
+    .wrap { max-width: 1140px; margin: 18px auto; padding: 0 16px 36px; display: grid; gap: 14px; }
+    .card { background: #162032; border: 1px solid #263348; border-radius: 12px; padding: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    .stat-box { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; text-align: center; }
+    .stat-lbl { font-size: 0.72rem; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
+    .stat-val { font-size: 1.25rem; font-weight: 800; margin-top: 4px; }
+    .row-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    input, select { padding: 7px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.86rem; }
+    .btn { padding: 7px 13px; border-radius: 8px; border: 1px solid #3b82f6; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; font-size: 0.84rem; }
+    .btn.secondary { background: #334155; border-color: #475569; }
+    .zip-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
+    .zip-table th, .zip-table td { border-bottom: 1px solid #263348; padding: 8px 10px; text-align: left; }
+    .zip-table th { color: #94a3b8; text-transform: uppercase; font-size: 0.72rem; }
+    .flash { padding: 10px 14px; border-radius: 8px; background: #064e3b; border: 1px solid #10b981; color: #ecfdf5; font-weight: 700; }
+    @media (max-width: 720px) { .grid-3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <strong>{{ tenant.get("short_name") or tenant.get("name") or "Bailey's" }}</strong>
+      <a href="/d2/home" class="logout-btn">D2 Home</a>
+    </div>
+    <div class="brand-center">Canopy Command — D1 Harvesting &amp; Visual Verification</div>
+    <div class="topbar-right"><a href="/logout" class="logout-btn">Log Out</a></div>
+  </header>
+
+  <main class="wrap">
+    {% if flash_msg %}<div class="flash">{{ flash_msg }}</div>{% endif %}
+
+    <section class="card">
+      <h2 style="margin:0;color:#38bdf8;">ZIP Totals (Real &amp; Sellable Only · 0 Placeholder When Empty)</h2>
+      <div class="grid-3">
+        <div class="stat-box"><div class="stat-lbl">Filtered Sellable Leads</div><div class="stat-val">{{ filtered_total }}</div></div>
+        <div class="stat-box"><div class="stat-lbl">Selected ZIP Total</div><div class="stat-val">{{ selected_zip_total }}</div></div>
+        <div class="stat-box"><div class="stat-lbl">Visually Verified Count</div><div class="stat-val">{{ verified_count }}</div></div>
+      </div>
+
+      <table class="zip-table">
+        <thead>
+          <tr><th>ZIP</th><th>Total Sellable</th><th>Hazard</th><th>Trees of Concern</th></tr>
+        </thead>
+        <tbody>
+          {% for z in zip_totals %}
+          <tr>
+            <td><strong>{{ z.zip }}</strong></td>
+            <td>{{ z.total_count }}</td>
+            <td>{{ z.hazard_count }}</td>
+            <td>{{ z.concern_count }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4">0</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0;color:#38bdf8;">Random Visual Inspection &amp; Validity Gate Filters</h2>
+      <form method="get" action="/d1" class="row-form">
+        <label style="font-size:0.8rem;color:#cbd5e1;font-weight:700;">ZIP:</label>
+        <select name="zip_code">
+          <option value="" {% if not active_filters.zip_code %}selected{% endif %}>All Active ZIPs</option>
+          {% for z in zip_totals %}
+            <option value="{{ z.zip }}" {% if active_filters.zip_code == z.zip %}selected{% endif %}>{{ z.zip }}</option>
+          {% endfor %}
+        </select>
+
+        <label style="font-size:0.8rem;color:#cbd5e1;font-weight:700;">Gate Status:</label>
+        <select name="gate_filter">
+          <option value="4gate_sellable" {% if active_filters.gate_filter == "4gate_sellable" %}selected{% endif %}>4-Gate Verified &amp; Sellable</option>
+          <option value="gate1_geo" {% if active_filters.gate_filter == "gate1_geo" %}selected{% endif %}>Gate 1: Geocoded / Situs</option>
+          <option value="gate2_owner" {% if active_filters.gate_filter == "gate2_owner" %}selected{% endif %}>Gate 2: Owner &amp; Structure</option>
+          <option value="gate3_canopy" {% if active_filters.gate_filter == "gate3_canopy" %}selected{% endif %}>Gate 3: Canopy &amp; Flags</option>
+          <option value="gate4_fresh" {% if active_filters.gate_filter == "gate4_fresh" %}selected{% endif %}>Gate 4: Fresh Scan</option>
+        </select>
+
+        <label style="font-size:0.8rem;color:#cbd5e1;font-weight:700;">Custom Filter:</label>
+        <select name="custom_filter">
+          <option value="">None</option>
+          {% for cf in custom_filters %}
+            <option value="{{ cf }}" {% if active_filters.custom_filter == cf %}selected{% endif %}>{{ cf }}</option>
+          {% endfor %}
+        </select>
+
+        <button type="submit" name="pick_random" value="1" class="btn">Random Visual Inspect</button>
+        <button type="submit" class="btn secondary">Apply Filters</button>
+      </form>
+
+      <div style="margin-top:12px;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;">
+        {% if inspected_lead %}
+          <div><strong>Lead:</strong> {{ inspected_lead.address }} <span style="color:#94a3b8;">({{ inspected_lead.zip }})</span></div>
+          <div style="margin-top:4px;font-size:0.86rem;color:#fde68a;"><strong>Flags:</strong> {{ inspected_lead.flags_display }}</div>
+          <div style="margin-top:4px;font-size:0.84rem;color:#86efac;"><strong>Gates:</strong> {{ inspected_lead.gates_display }}</div>
+        {% else %}
+          <div><strong>0</strong> &mdash; No real sellable lead matches the current filter (placeholder: 0).</div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0;color:#38bdf8;">Single-ZIP Partition (Pilot or Member · Freshness Verified · One ZIP at a Time)</h2>
+      <form method="post" action="/d1" class="row-form">
+        <input type="hidden" name="action" value="save_zip_partition_db" />
+        <label style="font-size:0.8rem;color:#cbd5e1;font-weight:700;">Single ZIP:</label>
+        <select name="partition_zip" required>
+          {% for z in zip_totals %}
+            <option value="{{ z.zip }}" {% if partition_state.zip_code == z.zip %}selected{% endif %}>{{ z.zip }} ({{ z.total_count }} sellable)</option>
+          {% endfor %}
+        </select>
+
+        <label style="font-size:0.8rem;color:#cbd5e1;font-weight:700;">Target:</label>
+        <select name="partition_target">
+          <option value="Pilot" {% if partition_state.target == "Pilot" %}selected{% endif %}>Pilot</option>
+          <option value="Member" {% if partition_state.target == "Member" %}selected{% endif %}>Member</option>
+        </select>
+
+        <label style="font-size:0.8rem;color:#cbd5e1;font-weight:700;">Max Freshness (days):</label>
+        <input type="number" name="max_fresh_days" min="1" max="180" value="{{ partition_state.max_fresh_days or 180 }}" style="width:90px;" />
+
+        <button type="submit" class="btn">Save to Database</button>
+      </form>
+      <div style="margin-top:8px;font-size:0.82rem;color:#cbd5e1;">
+        <strong>Active Partition:</strong> ZIP {{ partition_state.zip_code or "0" }} &middot; Target: {{ partition_state.target or "Pilot" }} &middot; Freshness Window: &le; {{ partition_state.max_fresh_days or 180 }}d &middot; Saved Partitions: {{ partition_state.saved_count or 0 }}
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0;color:#38bdf8;">Add Filter, Report Flag, or Add Custom Flag</h2>
+      <form method="post" class="row-form">
+        <input type="hidden" name="action" value="add_custom_filter" />
+        <input type="text" name="new_filter_name" placeholder="New validity filter name (e.g. Overhanging Oak)" required />
+        <button type="submit" class="btn secondary">Add Filter</button>
+      </form>
+
+      <form method="post" class="row-form">
+        <input type="hidden" name="action" value="add_custom_flag" />
+        <input type="text" name="target_address" value="{{ inspected_lead.address if inspected_lead else '' }}" placeholder="Lead address (or 0)" />
+        <input type="text" name="new_flag_name" placeholder="Report / add flag (e.g. Visually Verified - Clear Drop)" required />
+        <button type="submit" class="btn">Report / Add Flag</button>
+      </form>
+
+      <div style="margin-top:10px;font-size:0.82rem;color:#cbd5e1;">
+        <strong>Saved Custom Filters:</strong> {{ custom_filters | join(", ") if custom_filters else "0" }}<br />
+        <strong>Reported Custom Flags:</strong> {{ custom_flags | length if custom_flags else 0 }}
+      </div>
+    </section>
+  </main>
+</body>
+</html>

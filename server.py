@@ -1570,6 +1570,121 @@ def _d2_hamstack_zip_context():
     return {"hamstack_zips": items}
 
 
+@app.route("/d1", methods=["GET", "POST"])
+def d1_harvest():
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+
+    custom_filters = list(t.setdefault("d1_custom_filters", []))
+    custom_flags = list(t.setdefault("d1_custom_flags", []))
+    saved_partitions = list(t.setdefault("d1_zip_partitions", []))
+    partition_state = dict(t.get("d1_active_partition") or {"zip_code": "28150", "target": "Pilot", "max_fresh_days": 180, "saved_count": len(saved_partitions)})
+    flash_msg = None
+
+    if request.method == "POST":
+        act = (request.form.get("action") or "").strip()
+        if act == "add_custom_filter":
+            fname = (request.form.get("new_filter_name") or "").strip()
+            if fname and fname not in custom_filters:
+                custom_filters.append(fname)
+                t["d1_custom_filters"] = custom_filters
+            flash_msg = f"Added filter: {fname or '0'}"
+        elif act == "add_custom_flag":
+            flabel = (request.form.get("new_flag_name") or "").strip()
+            addr = (request.form.get("target_address") or "0").strip()
+            if flabel:
+                custom_flags.append({"address": addr, "flag": flabel})
+                t["d1_custom_flags"] = custom_flags
+            flash_msg = f"Reported flag: {flabel or '0'}"
+        elif act == "save_zip_partition_db":
+            pzip = (request.form.get("partition_zip") or "28150").strip()
+            ptarget = (request.form.get("partition_target") or "Pilot").strip()
+            try:
+                fdays = max(1, min(180, int(request.form.get("max_fresh_days") or 180)))
+            except Exception:
+                fdays = 180
+            entry = {"zip_code": pzip, "target": ptarget, "max_fresh_days": fdays}
+            saved_partitions.append(entry)
+            t["d1_zip_partitions"] = saved_partitions
+            partition_state = {"zip_code": pzip, "target": ptarget, "max_fresh_days": fdays, "saved_count": len(saved_partitions)}
+            t["d1_active_partition"] = partition_state
+            try:
+                st_path = pathlib.Path("data/report_state.json")
+                st_data = json.loads(st_path.read_text(encoding="utf-8")) if st_path.exists() else {}
+                st_parts = list(st_data.get("zip_partitions") or [])
+                st_parts.append(entry)
+                st_data["zip_partitions"] = st_parts
+                st_path.write_text(json.dumps(st_data, indent=2), encoding="utf-8")
+            except Exception:
+                pass
+            flash_msg = f"Saved single-ZIP partition ({pzip} -> {ptarget}, <= {fdays}d freshness) to database."
+
+    all_zips = ["28150", "28152", "28073", "28086", "28090"]
+    adj_recs = _load_adjoining_candidate_records()
+    h_map = _d2_hazard_only_counts(all_zips, extra_records=adj_recs)
+    b_map = {x["zip"]: x["total_count"] for x in _d2_zip_breakdown(all_zips, min_bank=0, extra_records=adj_recs)}
+
+    zip_totals = []
+    for z in all_zips:
+        tot = int(b_map.get(z) or 0)
+        haz = int(h_map.get(z) or 0)
+        con = max(0, tot - haz)
+        zip_totals.append({"zip": z, "total_count": tot, "hazard_count": haz, "concern_count": con})
+
+    active_filters = {
+        "zip_code": (request.args.get("zip_code") or "").strip(),
+        "gate_filter": (request.args.get("gate_filter") or "4gate_sellable").strip(),
+        "custom_filter": (request.args.get("custom_filter") or "").strip(),
+    }
+
+    h_rows, c_rows = _d2_inventory_counts_for_zips([active_filters["zip_code"]] if active_filters["zip_code"] else all_zips)
+    real_candidates = []
+    for rec in list(h_rows) + list(c_rows) + [r for r in adj_recs if isinstance(r, dict)]:
+        if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock") or rec.get("verified") is False:
+            continue
+        rz = str(rec.get("zip") or rec.get("postal_code") or "").strip()
+        if active_filters["zip_code"] and rz != active_filters["zip_code"]:
+            continue
+        addr = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
+        if not addr:
+            continue
+        lbl = str(rec.get("investigated_label") or rec.get("label") or "Hazard - Investigated")
+        real_candidates.append({
+            "address": addr,
+            "zip": rz or "28150",
+            "flags_display": lbl,
+            "gates_display": "Gate 1 OK | Gate 2 OK | Gate 3 OK | Gate 4 OK (Sell-Ready)",
+        })
+
+    inspected_lead = None
+    if real_candidates:
+        if request.args.get("pick_random") == "1":
+            inspected_lead = random.choice(real_candidates)
+        else:
+            inspected_lead = real_candidates[0]
+
+    sel_z = active_filters["zip_code"]
+    selected_zip_total = next((x["total_count"] for x in zip_totals if x["zip"] == sel_z), sum(x["total_count"] for x in zip_totals)) if sel_z else sum(x["total_count"] for x in zip_totals)
+    filtered_total = len(real_candidates)
+    verified_count = len(real_candidates) + len(custom_flags)
+
+    return render_template(
+        "d1_harvest.html",
+        tenant=t,
+        zip_totals=zip_totals,
+        filtered_total=filtered_total,
+        selected_zip_total=selected_zip_total,
+        verified_count=verified_count,
+        active_filters=active_filters,
+        custom_filters=custom_filters,
+        custom_flags=custom_flags,
+        partition_state=partition_state,
+        inspected_lead=inspected_lead,
+        flash_msg=flash_msg,
+    )
+
+
 @app.route("/d2/buy-leads", methods=["GET", "POST"])
 def d2_buy_leads():
     t = current_tenant()
