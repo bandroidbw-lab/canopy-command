@@ -62,24 +62,24 @@
   </header>
 
   <div id="d2-daily-command-stack" style="max-width:1180px;margin:14px auto 0;padding:0 16px;display:flex;flex-direction:column;gap:10px;">
-    <section id="d2-hourly-strip" aria-label="Hourly Weather" style="background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:10px 14px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+    <section id="d2-hourly-strip" aria-label="Hourly Weather" style="background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
         <span style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#94a3b8;">Hourly Weather</span>
         <span style="font-size:0.74rem;color:#64748b;">Hour-by-hour day outlook</span>
       </div>
       {% if wx.hourly_slots %}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;">
         {% for slot in wx.hourly_slots %}
-        <div style="background:#0f172a;border:1px solid #1e293b;border-radius:9px;padding:8px 9px;display:flex;flex-direction:column;gap:3px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.74rem;font-weight:800;color:#e2e8f0;">
-            <span>{{ slot.hour }}</span>
-            <span style="color:#38bdf8;">{{ slot.temp_f }}</span>
-          </div>
-          <div style="font-size:0.7rem;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ slot.cond }} {{ slot.baro_arrow }}</div>
-          <div style="display:flex;align-items:center;justify-content:space-between;font-size:0.68rem;color:#94a3b8;">
-            <span>Rain {{ slot.pop }}</span>
-            <span>{{ slot.wind }} mph</span>
-          </div>
+        {% set r_pct = slot.get('rain_pct') or slot.get('pop') or '0%' %}
+        {% set c_txt = slot.get('cond') or 'Cloudy' %}
+        {% set c_low = c_txt|lower %}
+        {% set ico = slot.get('icon') or ('🌧️' if ('rain' in c_low or 'drizzle' in c_low) else ('⛅' if 'partly' in c_low else ('☁️' if 'cloud' in c_low else '☀️'))) %}
+        <div style="background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:5px;text-align:center;">
+          <div style="font-size:0.95rem;font-weight:800;color:#f8fafc;line-height:1;">{{ slot.get('temp_f', '--') }}</div>
+          <div style="font-size:0.72rem;font-weight:700;color:#38bdf8;line-height:1;">{{ r_pct }}</div>
+          <div style="font-size:1.15rem;line-height:1.1;" title="{{ c_txt }}">{{ ico }}</div>
+          <div style="font-size:0.68rem;color:#94a3b8;line-height:1;">{{ slot.get('wind', '--') }}</div>
+          <div style="font-size:0.75rem;font-weight:700;color:#cbd5e1;line-height:1;">{{ slot.get('hour', '--') }}</div>
         </div>
         {% endfor %}
       </div>

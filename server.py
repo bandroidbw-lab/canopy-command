@@ -1164,12 +1164,17 @@ def _live_zip_weather(zips, td=None):
             if idx > 0 and p_val is not None and idx - 1 < len(h_press) and h_press[idx - 1] is not None:
                 p_diff = float(p_val) - float(h_press[idx - 1])
                 p_arrow = "↑" if p_diff >= 0.4 else ("↓" if p_diff <= -0.4 else "→")
+            c_lbl = "Sunny" if c_val == 0 else _wx_code_label(c_val)
+            c_low = c_lbl.lower()
+            w_ico = "⛈️" if "storm" in c_low else ("❄️" if "snow" in c_low else ("🌧️" if ("rain" in c_low or "drizzle" in c_low) else ("🌫️" if "fog" in c_low else ("⛅" if "partly" in c_low else ("☁️" if "cloud" in c_low else "☀️")))))
             hourly_slots.append({
                 "hour": lbl_hr,
                 "temp_f": f"{round(float(t_val))}°" if t_val is not None else "--",
+                "rain_pct": f"{round(float(pop_val))}%",
                 "pop": f"{round(float(pop_val))}%",
-                "wind": f"{round(float(w_val))}",
-                "cond": "Sunny" if c_val == 0 else _wx_code_label(c_val),
+                "wind": f"{round(float(w_val))} mph",
+                "cond": c_lbl,
+                "icon": w_ico,
                 "baro_arrow": p_arrow,
             })
     except Exception:
@@ -1460,12 +1465,16 @@ def _vitals_zips_and_seed(zips, tenant_obj):
     slots = []
     for idx, hr_lbl in enumerate(hours):
         delta = 0 if idx == 0 else (1 if idx <= 3 else -1)
+        c_low = base_cond.lower()
+        w_ico = "🌧️" if ("rain" in c_low or "drizzle" in c_low) else ("⛅" if "partly" in c_low else ("☁️" if "cloud" in c_low else "☀️"))
         slots.append({
-            "hour": hr_lbl,
+            "hour": "Now" if idx == 0 else hr_lbl,
             "temp_f": f"{base_t + delta}°",
+            "rain_pct": base_pop,
             "pop": base_pop,
-            "wind": base_wind,
+            "wind": f"{base_wind} mph",
             "cond": base_cond,
+            "icon": w_ico,
             "baro_arrow": arrow if idx > 0 else "",
         })
     trend = "rising" if arrow == "↑" else ("dropping" if arrow == "↓" else "stable")
