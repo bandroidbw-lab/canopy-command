@@ -910,6 +910,8 @@ def _fetch_zip_weather_summary(zips):
     summary = {
         "crew_light": crew_light,
         "canvasser_light": canvasser_light,
+        "barometer_trend": baro_trend if "baro_trend" in locals() else "steady",
+        "pressure_hpa": press_hpa if "press_hpa" in locals() else None,
         "hazard_counts": {"winds": winds_ct, "snow": snow_ct, "rain": rain_ct},
         "top_storm": top_storm,
         "in_radius_count": 1 if top_storm else 0,
@@ -1035,7 +1037,17 @@ def _live_zip_weather(zips, td=None):
             rain_in = float(cur.get("rain") if cur.get("rain") is not None else (cur.get("precipitation") or 0.0))
             snow_in = float(cur.get("snowfall") or 0.0)
             wcode = int(cur.get("weather_code") or 0)
+            press_hpa = cur.get("pressure_msl") if cur.get("pressure_msl") is not None else cur.get("surface_pressure")
             cond_label = "Sunny" if wcode == 0 else _wx_code_label(wcode)
+            prev_cached = (_LIVE_D2_WX_CACHE.get(primary_zip) or {}).get("data") or {}
+            prev_press = prev_cached.get("pressure_hpa")
+            baro_trend = "steady"
+            if press_hpa is not None and prev_press is not None:
+                diff_p = float(press_hpa) - float(prev_press)
+                if diff_p >= 0.8:
+                    baro_trend = "rising"
+                elif diff_p <= -0.8:
+                    baro_trend = "dropping"
 
             if gust_mph >= 20.0:
                 winds_ct = max(1, int(round(gust_mph / 10.0)))
@@ -1056,19 +1068,23 @@ def _live_zip_weather(zips, td=None):
             summary_line = " • ".join([p for p in cond_parts if p]) or cond_label
             fetched_ok = True
 
+            if baro_trend == "rising":
+                canvasser_light = "green"
+            elif baro_trend == "dropping":
+                canvasser_light = "red"
+            else:
+                canvasser_light = "yellow"
+
             if wcode >= 95 or gust_mph >= 35.0 or (rain_in >= 0.25 and gust_mph >= 20.0):
                 crew_light = "red"
-                canvasser_light = "yellow"
                 top_storm = {"name": summary_line, "distance_mi": 5, "rating": 4}
                 in_radius_count = 1
             elif rain_ct > 0 or snow_ct > 0 or winds_ct > 0 or wcode >= 51:
                 crew_light = "yellow"
-                canvasser_light = "yellow"
                 top_storm = {"name": summary_line, "distance_mi": 8, "rating": 3}
                 in_radius_count = 1
             else:
                 crew_light = "green"
-                canvasser_light = "green"
         except Exception:
             pass
 

@@ -50,10 +50,19 @@
     <div class="topbar-left">
       <button type="button" id="ham-open" class="ham-btn">&#9776;</button>
       <strong>{{ tenant.get("short_name") or tenant.get("name") or "Bailey's" }}</strong>
-      <span class="signal-lights" aria-label="Signal Lights" style="display:inline-flex;align-items:center;gap:5px;margin-left:4px;">
-        <span title="Red Light" style="width:10px;height:10px;border-radius:50%;background:#ef4444;display:inline-block;"></span>
-        <span title="Yellow Light" style="width:10px;height:10px;border-radius:50%;background:#f59e0b;display:inline-block;"></span>
-        <span title="Green Light" style="width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block;"></span>
+      {% set c_light = (weather_summary.crew_light or 'green')|lower if weather_summary else 'green' %}
+      {% set v_light = (weather_summary.canvasser_light or 'yellow')|lower if weather_summary else 'yellow' %}
+      {% set c_color = '#ef4444' if c_light == 'red' else ('#f59e0b' if c_light == 'yellow' else '#22c55e') %}
+      {% set v_color = '#ef4444' if v_light == 'red' else ('#f59e0b' if v_light == 'yellow' else '#22c55e') %}
+      <span id="crew-canvasser-lights" aria-label="Crew and Canvasser Lights" style="display:inline-flex;align-items:center;gap:8px;margin-left:6px;font-size:0.75rem;font-weight:700;">
+        <span title="Crew Light: {{ c_light|upper }}" style="display:inline-flex;align-items:center;gap:4px;">
+          <span style="width:10px;height:10px;border-radius:50%;background:{{ c_color }};display:inline-block;"></span>
+          <span>Crew</span>
+        </span>
+        <span title="Canvasser Light: {{ v_light|upper }} ({{ weather_summary.barometer_trend if weather_summary and weather_summary.barometer_trend else 'steady' }})" style="display:inline-flex;align-items:center;gap:4px;">
+          <span style="width:10px;height:10px;border-radius:50%;background:{{ v_color }};display:inline-block;"></span>
+          <span>Canvasser</span>
+        </span>
       </span>
     </div>
     <div class="brand-center">Canopy Command &mdash; Home</div>
