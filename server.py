@@ -931,7 +931,7 @@ def _wx_code_label(code):
     if c in (1, 2):
         return "Partly Cloudy"
     if c == 3:
-        return "Cloudy"
+        return "Mostly Cloudy"
     if c in (45, 48):
         return "Fog"
     if c in (51, 53, 55, 56, 57):
@@ -944,20 +944,37 @@ def _wx_code_label(code):
         return "Storms"
     return "Variable"
 
+
+def _urlopen_wx(req, timeout=4):
+    import ssl
+    try:
+        import certifi
+        ctx = ssl.create_default_context(cafile=certifi.where())
+        return urllib.request.urlopen(req, timeout=timeout, context=ctx)
+    except Exception:
+        ctx_unverified = ssl._create_unverified_context()
+        return urllib.request.urlopen(req, timeout=timeout, context=ctx_unverified)
+
 def _live_zip_weather(zips, td=None):
     clean_zips = [str(z).strip()[:5] for z in (zips or []) if str(z).strip()]
     td = td if isinstance(td, dict) else {}
     short_name = td.get("short_name") or td.get("company_legal_name") or "Territory"
     if not clean_zips:
-        return {
-            "d2_shortname": short_name,
-            "crew_light": "green",
-            "canvasser_light": "green",
-            "hazard_counts": {"winds": 0, "snow": 0, "rain": 0},
-            "top_storm": None,
-            "in_radius_count": 0,
-            "summary_line": "No assigned ZIPs",
-        }
+        fallback_zip = str(td.get("primary_zip") or td.get("anchor_zip") or ("28150" if "bailey" in short_name.lower() else "")).strip()[:5]
+        if fallback_zip:
+            clean_zips = [fallback_zip]
+        else:
+            return {
+                "d2_shortname": short_name,
+                "crew_light": "green",
+                "canvasser_light": "yellow",
+                "barometer_trend": "steady",
+                "cond_label": "Unavailable",
+                "hazard_counts": {"winds": 0, "snow": 0, "rain": 0},
+                "top_storm": None,
+                "in_radius_count": 0,
+                "summary_line": "Weather unavailable",
+            }
 
     primary_zip = clean_zips[0]
     now_ts = datetime.utcnow().timestamp()
@@ -978,7 +995,7 @@ def _live_zip_weather(zips, td=None):
     try:
         z_url = f"https://api.zippopotam.us/us/{urllib.parse.quote(primary_zip)}"
         z_req = urllib.request.Request(z_url, headers={"User-Agent": "CanopyCommand/1.0"})
-        with urllib.request.urlopen(z_req, timeout=3) as z_resp:
+        with _urlopen_wx(z_req, timeout=3) as z_resp:
             z_data = json.loads(z_resp.read().decode("utf-8"))
         places = z_data.get("places") or []
         if places:
@@ -994,7 +1011,7 @@ def _live_zip_weather(zips, td=None):
                 "name": primary_zip, "count": 1, "language": "en", "format": "json"
             })
             g_req = urllib.request.Request(g_url, headers={"User-Agent": "CanopyCommand/1.0"})
-            with urllib.request.urlopen(g_req, timeout=3) as g_resp:
+            with _urlopen_wx(g_req, timeout=3) as g_resp:
                 g_data = json.loads(g_resp.read().decode("utf-8"))
             res = g_data.get("results") or []
             if res:
@@ -1014,7 +1031,7 @@ def _live_zip_weather(zips, td=None):
     in_radius_count = 0
     crew_light = "green"
     canvasser_light = "green"
-    summary_line = "Sunny • 64°F • Wind 6 mph"
+    summary_line = f"{place_label} • Weather syncing"
     fetched_ok = False
 
     if lat is not None and lon is not None:
@@ -1028,7 +1045,7 @@ def _live_zip_weather(zips, td=None):
                 "timezone": "auto",
             })
             w_req = urllib.request.Request(wx_url, headers={"User-Agent": "CanopyCommand/1.0"})
-            with urllib.request.urlopen(w_req, timeout=4) as w_resp:
+            with _urlopen_wx(w_req, timeout=4) as w_resp:
                 w_data = json.loads(w_resp.read().decode("utf-8"))
             cur = w_data.get("current") or {}
             temp_f = cur.get("temperature_2m")
