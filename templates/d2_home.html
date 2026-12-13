@@ -182,7 +182,7 @@
         <section class="card d2-action-row">
       <div class="d2-action-pills"></div>
       <div class="d2-action-center">
-        <a href="/d2/buy-leads" class="buy-leads-btn" style="padding:8px 44px;min-width:240px;font-size:0.92rem;">Buy Leads</a>
+        <a href="/d2/buy-leads" class="buy-leads-btn" style="display:inline-flex;justify-content:center;align-items:center;width:min(88%,820px);max-width:100%;padding:10px 36px;font-size:0.96rem;">Buy Leads</a>
       </div>
     </section>
 
@@ -190,7 +190,19 @@
       <section id="d2-live-view" class="d2-live-view-card" aria-label="Live View">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
           <span style="font-size:0.88rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Live View</span>
-          <span style="font-size:0.82rem;font-weight:700;color:#f8fafc;margin-left:auto;">Canvassing: {{ canvassing_signal or 'YELLOW' }}</span>
+          {% set _bt = (baro_trend if baro_trend is defined and baro_trend else 'Stable')|trim %}
+          {% set _bt_low = _bt|lower %}
+          {% set _sig = (canvassing_signal if canvassing_signal is defined and canvassing_signal else 'YELLOW')|upper %}
+          {% set _dot_color = '#22c55e' if _sig == 'GREEN' else ('#ef4444' if _sig == 'RED' else '#facc15') %}
+          <span style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;font-weight:700;color:#e2e8f0;background:#0f172a;border:1px solid #263348;border-radius:999px;padding:4px 12px;margin-left:auto;">
+            {% if _bt_low == 'stable' %}
+              <span>Stable</span>
+              <span aria-label="Yellow light" style="width:10px;height:10px;border-radius:999px;background:#facc15;box-shadow:0 0 8px rgba(250,204,21,0.75);display:inline-block;"></span>
+            {% else %}
+              <span>Barometric Pressure {{ 'Up' if 'up' in _bt_low or 'ris' in _bt_low else ('Down' if 'down' in _bt_low or 'fall' in _bt_low else _bt) }}</span>
+              <span aria-label="{{ _sig }} light" style="width:10px;height:10px;border-radius:999px;background:{{ _dot_color }};box-shadow:0 0 8px {{ _dot_color }};display:inline-block;"></span>
+            {% endif %}
+          </span>
         </div>
         {% set _t = tenant if tenant is defined and tenant else {} %}
         {% set _c = canvasser_stats if canvasser_stats is defined and canvasser_stats else {} %}
