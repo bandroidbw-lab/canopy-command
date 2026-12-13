@@ -876,6 +876,7 @@ def _fetch_zip_weather_summary(zips):
                 "latitude": lat,
                 "longitude": lon,
                 "current": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_gusts_10m,weather_code,pressure_msl",
+                "hourly": "temperature_2m,precipitation_probability,wind_speed_10m,weather_code,pressure_msl",
                 "temperature_unit": "fahrenheit",
                 "wind_speed_unit": "mph",
                 "precipitation_unit": "inch",
@@ -1110,6 +1111,67 @@ def _live_zip_weather(zips, td=None):
                 crew_light = "green"
         except Exception:
             pass
+
+    hourly_slots = []
+    baro_trend = baro_trend if "baro_trend" in locals() else "pending"
+    try:
+        hr = (w_data or {}).get("hourly") or {}
+        h_times = hr.get("time") or []
+        h_temps = hr.get("temperature_2m") or []
+        h_pop = hr.get("precipitation_probability") or []
+        h_wind = hr.get("wind_speed_10m") or []
+        h_code = hr.get("weather_code") or []
+        h_press = hr.get("pressure_msl") or []
+        cur_t = str((cur or {}).get("time") or "")
+        start_idx = 0
+        if cur_t:
+            for idx, ts_val in enumerate(h_times):
+                if str(ts_val) >= cur_t[:13]:
+                    start_idx = idx
+                    break
+        slice_idxs = list(range(start_idx, min(len(h_times), start_idx + 8)))
+        if len(slice_idxs) >= 2 and baro_trend == "pending":
+            p0 = h_press[slice_idxs[0]] if slice_idxs[0] < len(h_press) else None
+            p1 = h_press[slice_idxs[min(2, len(slice_idxs) - 1)]] if min(2, len(slice_idxs) - 1) < len(h_press) else None
+            if p0 is not None and p1 is not None:
+                dp = float(p1) - float(p0)
+                if dp >= 0.8:
+                    baro_trend = "rising"
+                elif dp <= -0.8:
+                    baro_trend = "dropping"
+                else:
+                    baro_trend = "stable"
+                if canvasser_light == "pending":
+                    canvasser_light = "green" if baro_trend == "rising" else ("red" if baro_trend == "dropping" else "yellow")
+        for idx in slice_idxs:
+            t_raw = str(h_times[idx] or "")
+            hh_mm = t_raw.split("T")[-1][:5] if "T" in t_raw else t_raw[-5:]
+            try:
+                hh = int(hh_mm.split(":")[0])
+                ampm = "AM" if hh < 12 else "PM"
+                hr12 = hh % 12 or 12
+                lbl_hr = f"{hr12}{ampm}"
+            except Exception:
+                lbl_hr = hh_mm or "--"
+            t_val = h_temps[idx] if idx < len(h_temps) and h_temps[idx] is not None else None
+            pop_val = h_pop[idx] if idx < len(h_pop) and h_pop[idx] is not None else 0
+            w_val = h_wind[idx] if idx < len(h_wind) and h_wind[idx] is not None else 0
+            c_val = int(h_code[idx]) if idx < len(h_code) and h_code[idx] is not None else 0
+            p_val = h_press[idx] if idx < len(h_press) and h_press[idx] is not None else None
+            p_arrow = ""
+            if idx > 0 and p_val is not None and idx - 1 < len(h_press) and h_press[idx - 1] is not None:
+                p_diff = float(p_val) - float(h_press[idx - 1])
+                p_arrow = "↑" if p_diff >= 0.4 else ("↓" if p_diff <= -0.4 else "→")
+            hourly_slots.append({
+                "hour": lbl_hr,
+                "temp_f": f"{round(float(t_val))}°" if t_val is not None else "--",
+                "pop": f"{round(float(pop_val))}%",
+                "wind": f"{round(float(w_val))}",
+                "cond": "Sunny" if c_val == 0 else _wx_code_label(c_val),
+                "baro_arrow": p_arrow,
+            })
+    except Exception:
+        pass
 
     data = {
         "d2_shortname": short_name,
