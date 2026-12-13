@@ -875,7 +875,7 @@ def _fetch_zip_weather_summary(zips):
             wx_url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
                 "latitude": lat,
                 "longitude": lon,
-                "current": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_gusts_10m,weather_code",
+                "current": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_gusts_10m,weather_code,pressure_msl",
                 "wind_speed_unit": "mph",
                 "precipitation_unit": "inch",
             })
@@ -1022,7 +1022,7 @@ def _live_zip_weather(zips, td=None):
             wx_url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
                 "latitude": lat,
                 "longitude": lon,
-                "current": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_gusts_10m,weather_code",
+                "current": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_gusts_10m,weather_code,pressure_msl",
                 "wind_speed_unit": "mph",
                 "precipitation_unit": "inch",
                 "timezone": "auto",
@@ -1096,6 +1096,7 @@ def _live_zip_weather(zips, td=None):
         "top_storm": top_storm,
         "in_radius_count": in_radius_count,
         "summary_line": summary_line,
+        "cond_label": cond_label if "cond_label" in locals() else "Sunny",
     }
     if fetched_ok:
         _LIVE_D2_WX_CACHE[primary_zip] = {"ts": now_ts, "data": data}
@@ -1308,9 +1309,17 @@ def d2_home():
     _stacked = list(td.get("staged_routes") or [])
     _d3_live = sum(1 for x in _stacked if x.get("role") == "D3")
     _d5_live = sum(1 for x in _stacked if x.get("role") == "D5")
+    _wx = _live_zip_weather(assigned_zips, td) if "_live_zip_weather" in globals() else {
+        "d2_shortname": td.get("short_name") or td.get("company_legal_name") or "Territory",
+        "crew_light": "green",
+        "canvasser_light": "yellow",
+        "barometer_trend": "steady",
+        "summary_line": "Territory",
+    }
     return render_template(
         "d2_home.html",
         tenant=td,
+        weather_summary=_wx,
         stacked_routes=_stacked,
         d3_live_count=_d3_live,
         d5_live_count=_d5_live,

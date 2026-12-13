@@ -46,29 +46,44 @@
     <a href="/logout" style="margin-top:auto;color:#fca5a5;">Log Out</a>
   </nav>
 
-  <header class="topbar">
-    <div class="topbar-left">
-      <button type="button" id="ham-open" class="ham-btn">&#9776;</button>
-      <strong>{{ tenant.get("short_name") or tenant.get("name") or "Bailey's" }}</strong>
-      {% set c_light = (weather_summary.crew_light or 'green')|lower if weather_summary else 'green' %}
-      {% set v_light = (weather_summary.canvasser_light or 'yellow')|lower if weather_summary else 'yellow' %}
-      {% set c_color = '#ef4444' if c_light == 'red' else ('#f59e0b' if c_light == 'yellow' else '#22c55e') %}
-      {% set v_color = '#ef4444' if v_light == 'red' else ('#f59e0b' if v_light == 'yellow' else '#22c55e') %}
-      <span id="crew-canvasser-lights" aria-label="Crew and Canvasser Lights" style="display:inline-flex;align-items:center;gap:8px;margin-left:6px;font-size:0.75rem;font-weight:700;">
-        <span title="Crew Light: {{ c_light|upper }}" style="display:inline-flex;align-items:center;gap:4px;">
-          <span style="width:10px;height:10px;border-radius:50%;background:{{ c_color }};display:inline-block;"></span>
-          <span>Crew</span>
-        </span>
-        <span title="Canvasser Light: {{ v_light|upper }} ({{ weather_summary.barometer_trend if weather_summary and weather_summary.barometer_trend else 'steady' }})" style="display:inline-flex;align-items:center;gap:4px;">
-          <span style="width:10px;height:10px;border-radius:50%;background:{{ v_color }};display:inline-block;"></span>
-          <span>Canvasser</span>
-        </span>
-      </span>
+  <header class="topbar" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:10px 18px;">
+    {% set wx = weather_summary or {} %}
+    {% set c_light = (wx.crew_light or 'green')|lower %}
+    {% set v_light = (wx.canvasser_light or 'yellow')|lower %}
+    {% set c_color = '#ef4444' if c_light == 'red' else ('#f59e0b' if c_light == 'yellow' else '#22c55e') %}
+    {% set v_color = '#ef4444' if v_light == 'red' else ('#f59e0b' if v_light == 'yellow' else '#22c55e') %}
+    {% set c_border = '#ef4444' if c_light == 'red' else ('#f59e0b' if c_light == 'yellow' else '#22c55e') %}
+    {% set v_border = '#ef4444' if v_light == 'red' else ('#f59e0b' if v_light == 'yellow' else '#22c55e') %}
+    {% set cond_raw = (wx.cond_label or wx.summary_line or 'Sunny') %}
+    {% set cond_low = cond_raw|lower %}
+    {% set wx_icon = '⛈️' if ('storm' in cond_low or 'lightning' in cond_low or 'thunder' in cond_low) else ('❄️' if 'snow' in cond_low else ('🌧️' if ('rain' in cond_low or 'drizzle' in cond_low) else ('🌫️' if 'fog' in cond_low else ('⛅' if 'partly' in cond_low else ('☁️' if 'cloud' in cond_low else '☀️'))))) %}
+    {% set tier_str = (tenant.get('tier') or '')|lower %}
+    {% set is_fp = tenant.get('is_founding_partner') or ('founding' in tier_str) or ('pre-release' in tier_str) or ((tenant.get('username') or tenant.get('tenant_id') or '')|lower in ('baileys', 'johnny')) %}
+
+    <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;">
+      <div class="topbar-left" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <button type="button" id="ham-open" class="ham-btn">&#9776;</button>
+        <strong>{{ tenant.get("short_name") or tenant.get("name") or "Bailey's" }}</strong>
+        {% if is_fp %}
+          <span id="founding-partner-badge" style="padding:3px 9px;border-radius:999px;background:rgba(245,158,11,0.16);border:1px solid #f59e0b;color:#fde68a;font-size:0.74rem;font-weight:800;">Founding Partner</span>
+        {% endif %}
+      </div>
+      <div class="brand-center" style="grid-column:2;justify-self:center;font-weight:800;color:#38bdf8;">Canopy Command &mdash; Home</div>
+      <div class="topbar-right" style="grid-column:3;justify-self:end;display:flex;align-items:center;gap:8px;">
+        <span id="top-weather-pill" class="live-badge" title="{{ wx.summary_line or cond_raw }}" style="padding:5px 11px;font-size:0.8rem;border-color:#38bdf8;color:#e0f2fe;">{{ wx_icon }} {{ wx.summary_line or cond_raw }}</span>
+        <a href="/logout" class="logout-btn">Log Out</a>
+      </div>
     </div>
-    <div class="brand-center">Canopy Command &mdash; Home</div>
-    <div class="topbar-right" style="display:flex;align-items:center;gap:8px;">
-      <span id="top-weather-pill" class="live-badge" style="padding:5px 10px;font-size:0.78rem;">Weather: {{ weather_summary.d2_shortname if weather_summary and weather_summary.d2_shortname else "Territory" }}</span>
-      <a href="/logout" class="logout-btn">Log Out</a>
+
+    <div id="crew-canvasser-weather-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-left:42px;">
+      <span id="crew-weather-pill" title="Crew Weather Light: {{ c_light|upper }}" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#0f172a;border:1px solid {{ c_border }};color:#f8fafc;font-size:0.76rem;font-weight:700;">
+        <span style="width:9px;height:9px;border-radius:50%;background:{{ c_color }};display:inline-block;"></span>
+        <span>Crew: {{ c_light|upper }}</span>
+      </span>
+      <span id="canvasser-weather-pill" title="Canvasser Barometer Light: {{ v_light|upper }} ({{ wx.barometer_trend or 'steady' }})" style="display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#0f172a;border:1px solid {{ v_border }};color:#f8fafc;font-size:0.76rem;font-weight:700;">
+        <span style="width:9px;height:9px;border-radius:50%;background:{{ v_color }};display:inline-block;"></span>
+        <span>Canvasser: {{ v_light|upper }} ({{ wx.barometer_trend or 'steady' }})</span>
+      </span>
     </div>
   </header>
 
