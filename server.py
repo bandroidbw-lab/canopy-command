@@ -1131,7 +1131,10 @@ def _live_zip_weather(zips, td=None):
                 if str(ts_val) >= cur_t[:13]:
                     start_idx = idx
                     break
-        slice_idxs = list(range(start_idx, min(len(h_times), start_idx + 8)))
+        win_start = max(0, start_idx - 6)
+        win_end = min(len(h_times), win_start + 24)
+        win_start = max(0, win_end - 24)
+        slice_idxs = list(range(win_start, win_end))
         if len(slice_idxs) >= 2 and baro_trend == "pending":
             p0 = h_press[slice_idxs[0]] if slice_idxs[0] < len(h_press) else None
             p1 = h_press[slice_idxs[min(2, len(slice_idxs) - 1)]] if min(2, len(slice_idxs) - 1) < len(h_press) else None
@@ -2442,11 +2445,11 @@ def _d2_24h_with_6h_lead(rows):
     items = list(rows or [])
     if len(items) <= 24:
         return items[:24]
-    now_idx = next((i for i, r in enumerate(items) if str(r.get("label", "")).strip().lower() == "now"), 6)
+    now_idx = next((i for i, r in enumerate(items) if str(r.get("label", r.get("hour", ""))).strip().lower() == "now"), 6)
     start = max(0, now_idx - 6)
-    if start + 24 > len(items):
-        start = max(0, len(items) - 24)
-    return items[start:start + 24]
+    end = min(len(items), start + 24)
+    start = max(0, end - 24)
+    return items[start:end]
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
