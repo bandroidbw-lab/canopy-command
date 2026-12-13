@@ -1131,10 +1131,7 @@ def _live_zip_weather(zips, td=None):
                 if str(ts_val) >= cur_t[:13]:
                     start_idx = idx
                     break
-        win_start = max(0, start_idx - 6)
-        win_end = min(len(h_times), win_start + 24)
-        win_start = max(0, win_end - 24)
-        slice_idxs = list(range(win_start, win_end))
+        slice_idxs = list(range(start_idx, min(len(h_times), start_idx + 8)))
         if len(slice_idxs) >= 2 and baro_trend == "pending":
             p0 = h_press[slice_idxs[0]] if slice_idxs[0] < len(h_press) else None
             p1 = h_press[slice_idxs[min(2, len(slice_idxs) - 1)]] if min(2, len(slice_idxs) - 1) < len(h_press) else None
@@ -2443,19 +2440,14 @@ def d2_d3_live():
 # --- D2 24h weather with 6h lead helper ---
 def _d2_24h_with_6h_lead(rows):
     items = list(rows or [])
-    if len(items) <= 24:
-        return items[:24]
-    now_idx = next((i for i, r in enumerate(items) if str(r.get("label", r.get("hour", ""))).strip().lower() == "now"), 6)
-    start = max(0, now_idx - 6)
-    end = min(len(items), start + 24)
-    start = max(0, end - 24)
-    return items[start:end]
+    now_idx = next((i for i, r in enumerate(items) if str(r.get("label", r.get("hour", ""))).strip().lower() == "now"), 0)
+    return items[now_idx:now_idx + 8]
 
 # --- Clock-aligned 24h/6h-lead fallback builder ---
 def _clock_aligned_24h_slots(base_temp_f=50, base_pop=15, base_wind=7):
     now_dt = datetime.now().replace(minute=0, second=0, microsecond=0)
     slots = []
-    for offset in range(-6, 18):
+    for offset in range(0, 8):
         dt = now_dt + timedelta(hours=offset)
         hh = dt.hour
         ampm = "AM" if hh < 12 else "PM"
