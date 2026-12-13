@@ -2437,5 +2437,16 @@ def d2_d3_live():
         return redirect(url_for("login"))
     return render_template("canvasser_live.html", tenant=t)
 
+# --- D2 24h weather with 6h lead helper ---
+def _d2_24h_with_6h_lead(rows):
+    items = list(rows or [])
+    if len(items) <= 24:
+        return items[:24]
+    now_idx = next((i for i, r in enumerate(items) if str(r.get("label", "")).strip().lower() == "now"), 6)
+    start = max(0, now_idx - 6)
+    if start + 24 > len(items):
+        start = max(0, len(items) - 24)
+    return items[start:start + 24]
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
