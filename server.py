@@ -1155,7 +1155,7 @@ def _live_zip_weather(zips, td=None):
                 hh = int(hh_mm.split(":")[0])
                 ampm = "AM" if hh < 12 else "PM"
                 hr12 = hh % 12 or 12
-                lbl_hr = f"{hr12}{ampm}"
+                lbl_hr = "Now" if idx == start_idx else f"{hr12}{ampm}"
             except Exception:
                 lbl_hr = hh_mm or "--"
             t_val = h_temps[idx] if idx < len(h_temps) and h_temps[idx] is not None else None
@@ -1185,7 +1185,7 @@ def _live_zip_weather(zips, td=None):
     if not hourly_slots or baro_trend == "pending" or canvasser_light == "pending":
         _, _vz, _vplace, _vslots, _vtrend, _vlight = _vitals_zips_and_seed(clean_zips, {"short_name": short_name})
         if not hourly_slots:
-            hourly_slots = _vslots
+            hourly_slots = _clock_aligned_24h_slots()
         if baro_trend == "pending":
             baro_trend = _vtrend
         if canvasser_light == "pending":
@@ -2450,6 +2450,29 @@ def _d2_24h_with_6h_lead(rows):
     end = min(len(items), start + 24)
     start = max(0, end - 24)
     return items[start:end]
+
+# --- Clock-aligned 24h/6h-lead fallback builder ---
+def _clock_aligned_24h_slots(base_temp_f=50, base_pop=15, base_wind=7):
+    now_dt = datetime.now().replace(minute=0, second=0, microsecond=0)
+    slots = []
+    for offset in range(-6, 18):
+        dt = now_dt + timedelta(hours=offset)
+        hh = dt.hour
+        ampm = "AM" if hh < 12 else "PM"
+        hr12 = hh % 12 or 12
+        lbl = "Now" if offset == 0 else f"{hr12}{ampm}"
+        t_val = round(base_temp_f - abs(offset) * 0.4)
+        slots.append({
+            "hour": lbl,
+            "temp_f": f"{t_val}°",
+            "rain_pct": f"{base_pop}%",
+            "pop": f"{base_pop}%",
+            "wind": f"{base_wind} mph",
+            "cond": "Cloudy",
+            "icon": "☁️",
+            "baro_arrow": "",
+        })
+    return slots
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
