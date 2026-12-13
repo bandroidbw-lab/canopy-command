@@ -46,6 +46,19 @@
       .live-badges { justify-content:center;width:100%; }
       .live-badge { flex:1 1 auto;text-align:center; }
     }
+  
+    .d2-scoreboard-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px; }
+    .d2-score-tile { background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px; }
+    .d2-action-row { display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:16px; }
+    .d2-action-pills { grid-column:1;justify-self:start;display:flex;gap:8px;flex-wrap:wrap; }
+    .d2-action-center { grid-column:2;justify-self:center; }
+    @media (max-width: 720px) {
+      .d2-scoreboard-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+      .d2-action-row { display:flex;flex-direction:column;align-items:stretch;padding:14px 12px; }
+      .d2-action-pills { justify-content:space-between;width:100%; }
+      .d2-action-center { width:100%; }
+      .d2-action-center .buy-leads-btn { width:100%;text-align:center; }
+    }
   </style>
 </head>
 <body>
@@ -123,12 +136,45 @@
         <span style="font-weight:800;color:#38bdf8;text-transform:capitalize;">{{ baro }}</span>
       </div>
     </section>
+
+    <section id="d2-scoreboard" aria-label="Scoreboard" style="background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <span style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Scoreboard</span>
+        <span style="font-size:0.74rem;color:#64748b;">Today&rsquo;s territory totals</span>
+      </div>
+      {% set t_obj = tenant if tenant is defined and tenant else {} %}
+      {% set sb = t_obj.get('scoreboard') if t_obj.get('scoreboard') is mapping else {} %}
+      {% set doors_ct = sb.get('doors', t_obj.get('doors_today', 0)) %}
+      {% set leads_ct = sb.get('leads', t_obj.get('leads_today', t_obj.get('contacts_today', 0))) %}
+      {% set insp_ct = sb.get('inspections', t_obj.get('inspections_today', 0)) %}
+      {% set sold_ct = sb.get('sold', t_obj.get('sold_today', 0)) %}
+      <div class="d2-scoreboard-grid">
+        <div class="d2-score-tile">
+          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Doors</span>
+          <span style="font-size:1.3rem;font-weight:800;color:#f8fafc;">{{ doors_ct }}</span>
+        </div>
+        <div class="d2-score-tile">
+          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Leads</span>
+          <span style="font-size:1.3rem;font-weight:800;color:#38bdf8;">{{ leads_ct }}</span>
+        </div>
+        <div class="d2-score-tile">
+          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Inspections</span>
+          <span style="font-size:1.3rem;font-weight:800;color:#f59e0b;">{{ insp_ct }}</span>
+        </div>
+        <div class="d2-score-tile">
+          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Sold</span>
+          <span style="font-size:1.3rem;font-weight:800;color:#22c55e;">{{ sold_ct }}</span>
+        </div>
+      </div>
+    </section>
   </div><main class="wrap">
-        <section class="card action-bar" style="{% if stacked_routes %}padding:10px 14px;{% else %}justify-content:center;padding:22px 16px;{% endif %}">
-      <a href="/d2/buy-leads" class="buy-leads-btn" style="{% if stacked_routes %}padding:8px 14px;font-size:0.88rem;{% else %}padding:16px 32px;font-size:1.15rem;{% endif %}">Buy Leads</a>
-      <div class="live-badges">
-        <span class="live-badge">D3 Canvassers Live: {{ d3_live_count }}</span>
-        <span class="live-badge">D5 Inspectors Live: {{ d5_live_count }}</span>
+        <section class="card d2-action-row">
+      <div class="d2-action-pills">
+        <span class="live-badge">Canvassers Live: {{ d3_live_count or 0 }}</span>
+        <span class="live-badge">Inspectors Live: {{ d5_live_count or 0 }}</span>
+      </div>
+      <div class="d2-action-center">
+        <a href="/d2/buy-leads" class="buy-leads-btn" style="padding:14px 32px;font-size:1.1rem;">Buy Leads</a>
       </div>
     </section>
 
