@@ -40,10 +40,13 @@
       <span>Menu</span>
       <button type="button" id="ham-close" class="ham-btn">&times;</button>
     </div>
-    <a href="/d2/home">D2 Home</a>
+    <a href="/d2/home">Home</a>
     <a href="/d2/buy-leads">Buy Leads</a>
     <a href="/d2/buy-leads?focus=add_canvasser">Add a Canvasser</a>
-    <a href="/d2/d5-live?mode=add">Add a D5</a>
+    <a href="/d2/d5-live?mode=add">Add an Inspector</a>
+    <a href="/d2/reports">Reports</a>
+    <a href="/d2/account">Account</a>
+    <a href="/d2/help">Help</a>
     <a href="/logout" style="margin-top:auto;color:#fca5a5;">Log Out</a>
   </nav>
 
@@ -94,23 +97,14 @@
         <input type="hidden" name="hazard_count" value="{{ stage_scope.hazard_count }}" />
         <input type="hidden" name="concern_count" value="{{ stage_scope.concern_count }}" />
         <input type="text" name="canvasser_name" placeholder="D3 Canvasser Name (e.g. Jordan)" required style="min-width:210px;" />
-        <input type="number" name="lead_qty" min="1" max="{{ stage_scope.total_count if stage_scope.total_count > 0 else 500 }}" value="{{ 25 if stage_scope.total_count >= 25 else (stage_scope.total_count or 10) }}" style="width:110px;" />
+        <input type="number" name="lead_qty" min="1" max="{{ stage_scope.total_count if stage_scope.total_count > 0 else 500 }}" value="{{ 10 if stage_scope.total_count >= 10 else (stage_scope.total_count or 10) }}" style="width:110px;" />
         <button type="submit" class="btn">Stage &amp; Stack D3 Route</button>
       </form>
     </section>
 
     <section class="card">
-      <h3 style="margin:0 0 8px;color:#38bdf8;">Territory Pins ({{ staged_pins|length }} shown)</h3>
-      <div class="pin-list">
-        {% for p in staged_pins[:25] %}
-          <div class="pin-row">
-            <div><strong>{{ p.address }}</strong> <span style="color:#94a3b8;">({{ p.zip }})</span></div>
-            <div><span style="color:#fca5a5;font-weight:700;">{{ p.tag }}</span>{% if p.phone %} &middot; <span style="color:#cbd5e1;">{{ p.phone }}</span>{% endif %}</div>
-          </div>
-        {% else %}
-          <div class="pin-row"><span>No pre-swept pin rows available for this filter yet.</span></div>
-        {% endfor %}
-      </div>
+      <h3 style="margin:0 0 6px;color:#38bdf8;">Territory Pins &amp; Routing</h3>
+      <div style="font-size:0.86rem;color:#cbd5e1;">Routing handles individual property addresses automatically for <strong>{{ stage_scope.city }}</strong> ({{ stage_scope.zip }}{% if stage_scope.radius_mi %} &middot; {{ stage_scope.radius_mi }} mi{% endif %}).</div>
     </section>
   </main>
 

@@ -123,7 +123,7 @@
     <form method="get" action="{{ url_for('d6_tenants') }}" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
       <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Search tenant..." />
       <button type="submit" class="btn btn-sm">Search</button>
-      <button type="button" id="btn-toggle-new-tenant" class="btn btn-sm" style="background:#0284c7;color:#f8fafc;border-color:#0284c7;">New Tenant</button>
+      <button type="button" id="btn-toggle-new-tenant" onclick="window.d6ToggleNewTenant && window.d6ToggleNewTenant()" class="btn btn-sm" style="background:#0284c7;color:#f8fafc;border-color:#0284c7;">New Tenant</button>
     </form>
   </div>
 
@@ -134,9 +134,18 @@
         <div style="display:flex;flex-direction:column;gap:6px;">
           {% for t in results_list %}
             {% set tid_val = t.username or t.tenant_id or 'baileys' %}
-            <a href="{{ url_for('d6_tenants', q=search_q, tenant=tid_val, inline=1) }}" style="display:block;padding:8px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#f8fafc;text-decoration:none;font-weight:700;">
-              {{ t.short_name or t.company_legal_name or tid_val }}
-            </a>
+            <div style="padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;">
+              <a href="{{ url_for('d6_tenants', q=search_q, tenant=tid_val, inline=1) }}" style="display:block;color:#38bdf8;text-decoration:none;font-weight:800;font-size:0.98rem;">
+                {{ t.short_name or t.company_legal_name or tid_val }}
+              </a>
+              <div style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">
+                ID: <strong>{{ t.tenant_id or tid_val }}</strong> &middot;
+                Tier: <strong>{{ t.tier or 'Pilot' }}</strong> &middot;
+                Location: <strong>{{ t.city or '-' }}{% if t.city and t.state %}, {% endif %}{{ t.state or '' }}</strong> &middot;
+                ZIPs: <strong>{{ (t.zips or t.assigned_zips or []) | join(', ') or '-' }}</strong>
+                {% if t.vitals_address %} &middot; Address: <strong>{{ t.vitals_address }}</strong>{% endif %}
+              </div>
+            </div>
           {% endfor %}
         </div>
       {% else %}
@@ -368,10 +377,14 @@
   (function(){
     const toggleBtn = document.getElementById("btn-toggle-new-tenant");
     const panel = document.getElementById("new-tenant-panel");
+    function toggleNewTenant(){
+      if(!panel) return;
+      const cur = window.getComputedStyle(panel).display;
+      panel.style.display = (cur === "none") ? "block" : "none";
+    }
+    window.d6ToggleNewTenant = toggleNewTenant;
     if(toggleBtn && panel){
-      toggleBtn.addEventListener("click", () => {
-        panel.style.display = (panel.style.display === "none" || !panel.style.display) ? "block" : "none";
-      });
+      toggleBtn.addEventListener("click", toggleNewTenant);
     }
     window.d6OpenStripeModal = function(){
       const m = document.getElementById("d6-stripe-modal");

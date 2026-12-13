@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Canopy Command — D2 Home</title>
+  <title>Canopy Command — Home</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; overflow-x: hidden; }
@@ -36,10 +36,13 @@
       <span>Menu</span>
       <button type="button" id="ham-close" class="ham-btn">&times;</button>
     </div>
-    <a href="/d2/home">D2 Home</a>
+    <a href="/d2/home">Home</a>
     <a href="/d2/buy-leads">Buy Leads</a>
     <a href="/d2/buy-leads?focus=add_canvasser">Add a Canvasser</a>
-    <a href="/d2/d5-live?mode=add">Add a D5</a>
+    <a href="/d2/d5-live?mode=add">Add an Inspector</a>
+    <a href="/d2/reports">Reports</a>
+    <a href="/d2/account">Account</a>
+    <a href="/d2/help">Help</a>
     <a href="/logout" style="margin-top:auto;color:#fca5a5;">Log Out</a>
   </nav>
 
@@ -48,16 +51,48 @@
       <button type="button" id="ham-open" class="ham-btn">&#9776;</button>
       <strong>{{ tenant.get("short_name") or tenant.get("name") or "Bailey's" }}</strong>
     </div>
-    <div class="brand-center">Canopy Command — D2 Home</div>
+    <div class="brand-center">Canopy Command — Home</div>
     <div class="topbar-right"><a href="/logout" class="logout-btn">Log Out</a></div>
   </header>
 
   <main class="wrap">
-    <section class="card action-bar">
+        <section class="card action-bar">
       <a href="/d2/buy-leads" class="buy-leads-btn">Buy Leads</a>
       <div class="live-badges">
+        <span class="live-badge">&#9679; Crew Light: {{ (weather_summary.crew_light if weather_summary else 'green')|upper }}</span>
+        <span class="live-badge">&#9679; Canvasser Light: {{ (weather_summary.canvasser_light if weather_summary else 'green')|upper }}</span>
+        <span class="live-badge">Weather: {{ weather_summary.d2_shortname if weather_summary and weather_summary.d2_shortname else 'Territory' }}</span>
         <span class="live-badge">D3 Canvassers Live: {{ d3_live_count }}</span>
         <span class="live-badge">D5 Inspectors Live: {{ d5_live_count }}</span>
+      </div>
+    </section>
+
+    <section class="card" style="display:grid;gap:12px;">
+      <div>
+        <h3 style="margin:0 0 6px;font-size:0.95rem;color:#38bdf8;">Canvassers</h3>
+        <div class="live-badges">
+          {% for c_item in (canvasser_pills if canvasser_pills is defined and canvasser_pills else []) %}
+            <span class="live-badge">{{ c_item }}</span>
+          {% else %}
+            <span class="live-badge">Canvasser Pool Ready</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <h3 style="margin:0 0 6px;font-size:0.95rem;color:#38bdf8;">Inspectors</h3>
+        <div class="live-badges">
+          {% for i_item in (inspector_pills if inspector_pills is defined and inspector_pills else []) %}
+            <span class="live-badge">{{ i_item }}</span>
+          {% else %}
+            <span class="live-badge">Inspector Pool Ready</span>
+          {% endfor %}
+        </div>
+      </div>
+      <div>
+        <h3 style="margin:0 0 6px;font-size:0.95rem;color:#38bdf8;">Live Tracking</h3>
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:10px 12px;font-size:0.86rem;color:#cbd5e1;">
+          Active D3 Canvassers: <strong>{{ d3_live_count }}</strong> &middot; Active D5 Inspectors: <strong>{{ d5_live_count }}</strong> &middot; Stacked Routes: <strong>{{ stacked_routes|length }}</strong>
+        </div>
       </div>
     </section>
 

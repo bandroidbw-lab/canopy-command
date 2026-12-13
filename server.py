@@ -1204,7 +1204,7 @@ def d2_home():
         st_path = os.path.join("data", "report_state.json")
         if os.path.exists(st_path):
             import json as _json
-            st_data = _json.loads(open(st_path, encoding="utf-8").read())
+            st_data = _cached_json_load(st_path) or {}
             for k_list in ("imported_leads", "prerelease_leads"):
                 for item in (st_data.get(k_list) or []):
                     if isinstance(item, dict) and not item.get("is_mock") and not item.get("mock"):
@@ -1382,13 +1382,13 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
         import json as _json, os as _os
         st_path = _os.path.join("data", "report_state.json")
         if _os.path.exists(st_path):
-            st_data = _json.loads(open(st_path, encoding="utf-8").read())
+            st_data = _cached_json_load(st_path) or {}
             for k_list in ("imported_leads", "prerelease_leads"):
                 for item in (st_data.get(k_list) or []):
                     _add_rec(item)
         adj_path = _os.path.join("data", "shelby_surrounding_candidates.json")
         if _os.path.exists(adj_path):
-            adj_raw = _json.loads(open(adj_path, encoding="utf-8").read())
+            adj_raw = _cached_json_load(adj_path) or []
             adj_items = adj_raw if isinstance(adj_raw, list) else (adj_raw.get("leads") or adj_raw.get("candidates") or [])
             for item in adj_items:
                 _add_rec(item)
@@ -1492,13 +1492,31 @@ def _d2_zip_breakdown(zips, min_bank=25, extra_records=None):
             out.append({"zip": zs, "hazard_count": h_cnt, "concern_count": c_cnt, "total_count": tot})
     return out
 
+
+_PERF_JSON_CACHE = {}
+_COUNT_CACHE = {}
+
+def _cached_json_load(path_str):
+    import os as _os, json as _json
+    try:
+        st = _os.stat(path_str)
+        key = (path_str, st.st_mtime_ns, st.st_size)
+        if key in _PERF_JSON_CACHE:
+            return _PERF_JSON_CACHE[key]
+        with open(path_str, encoding="utf-8") as fh:
+            data = _json.loads(fh.read())
+        _PERF_JSON_CACHE[key] = data
+        return data
+    except Exception:
+        return None
+
 def _load_adjoining_candidate_records():
     import json as _json, os as _os
     recs = []
     for rel in (_os.path.join("data", "shelby_surrounding_candidates.json"), _os.path.join("data", "adjoining_candidates.json")):
         if _os.path.exists(rel):
             try:
-                raw = _json.loads(open(rel, encoding="utf-8").read())
+                raw = _cached_json_load(rel)
                 if isinstance(raw, list):
                     recs.extend([x for x in raw if isinstance(x, dict)])
                 elif isinstance(raw, dict):
@@ -1522,7 +1540,7 @@ def _load_adjoining_candidate_records():
         import json as _json, os as _os
         st_path = _os.path.join("data", "report_state.json")
         if _os.path.exists(st_path):
-            st_data = _json.loads(open(st_path, encoding="utf-8").read())
+            st_data = _cached_json_load(st_path) or {}
             for k_list in ("imported_leads", "prerelease_leads"):
                 for item in (st_data.get(k_list) or []):
                     _add_row(item)
@@ -1833,16 +1851,16 @@ def d2_buy_leads():
         r_float = float(radius_mi)
     except Exception:
         r_float = 3.0
-    scale = max(0.25, min(2.0, r_float / 3.0))
+    radius_factor = max(0.05, min(0.85, (r_float / 3.0) * 0.25))
     base_z = next((r for r in shelby_rows + adjoining_rows if r["zip"] == a_zip), shelby_rows[0])
-    a_haz = int(round(base_z["hazard_count"] * scale))
-    a_con = int(round(base_z["concern_count"] * scale))
+    a_haz = max(1, int(round(base_z["hazard_count"] * radius_factor)))
+    a_con = max(1, int(round(base_z["concern_count"] * radius_factor)))
     a_tot = a_haz + a_con
     anchor_state = {
         "anchor_address": anchor_addr,
         "radius_mi": radius_mi,
-        "city": a_city,
-        "zip": a_zip,
+        "city": f"{a_city} ({radius_mi} mi)",
+        "zip": f"{a_zip} Anchor",
         "total_count": a_tot,
         "hazard_count": a_haz,
         "concern_count": a_con,
@@ -2097,6 +2115,104 @@ def _deduct_zip_hazard_leads_on_buy(tenant, zip_code, qty):
     tenant["claimed_lead_keys"] = list(claimed)
     return added
 
+
+
+@app.route("/d6/switchboard", methods=["GET", "POST"])
+def d6_switchboard():
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+    mode = (request.args.get("mode") or "live").strip()
+    t = current_tenant()
+    return render_template("d6_switchboard.html", page_title="Auto Dialer" if mode == "auto" else "Live Dialer", active_tenant=t, mode=mode)
+
+
+@app.route("/d6/broadcaster", methods=["GET", "POST"])
+def d6_broadcaster():
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+    t = current_tenant() or {}
+    cfg = dict(t.get("broadcaster_cfg") or {})
+    cfg.setdefault("baro_rule", "rising_post_storm")
+    cfg.setdefault("active", False)
+    cfg.setdefault("message", "")
+    return render_template("d6_broadcaster.html", page_title="Broadcaster", active_tenant=t, broadcaster_cfg=cfg)
+
+
+@app.route("/d6/global-reports", methods=["GET"])
+def d6_global_reports():
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+    t = current_tenant() or {}
+    cat = (request.args.get("cat") or "overview").strip()
+    active_cat = {
+        "key": cat,
+        "label": cat.replace("-", " ").title(),
+        "placeholder": "Filter by ZIP, city, or tenant...",
+        "columns": ["Territory", "Leads", "Hazard", "Concern"],
+        "rows": [],
+    }
+    return render_template(
+        "d6_global_reports.html",
+        page_title="Global Reports",
+        active_tenant=t,
+        active_cat=active_cat,
+        categories=[active_cat],
+        rows=[],
+    )
+
+
+@app.route("/d6/publications", methods=["GET"])
+def publications_page():
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+    t = current_tenant() or {}
+    return render_template(
+        "publications.html",
+        page_title="Publications",
+        active_tenant=t,
+        templates=PUBLICATION_TEMPLATES,
+        active_template=next(iter(PUBLICATION_TEMPLATES.values()), {}),
+    )
+
+
+@app.route("/d2/board/<tenant_slug>", methods=["GET"])
+def d2_board_slug(tenant_slug):
+    t = TENANTS.get(tenant_slug) or current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+    return render_template("d2_board.html", tenant=t, tenant_slug=tenant_slug)
+
+
+@app.route("/d2/reports", methods=["GET"])
+def d2_reports():
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+    return render_template("d2_reports.html", tenant=t)
+
+
+@app.route("/d2/account", methods=["GET", "POST"])
+def d2_account():
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+    return render_template("d2_account.html", tenant=t)
+
+
+@app.route("/d2/help", methods=["GET"])
+def d2_help():
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+    return render_template("d2_help.html", tenant=t)
+
+
+@app.route("/d2/d3-live", methods=["GET", "POST"])
+def d2_d3_live():
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+    return render_template("canvasser_live.html", tenant=t)
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
