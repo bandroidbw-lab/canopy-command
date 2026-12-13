@@ -1803,8 +1803,8 @@ def d1_harvest():
 
     sel_z = active_filters["zip_code"]
     selected_zip_total = next((x["total_count"] for x in zip_totals if x["zip"] == sel_z), sum(x["total_count"] for x in zip_totals)) if sel_z else sum(x["total_count"] for x in zip_totals)
-    filtered_total = len(real_candidates)
-    verified_count = len(real_candidates) + len(custom_flags)
+    filtered_total = selected_zip_total if not active_filters["custom_filter"] else len(real_candidates)
+    verified_count = filtered_total + len(custom_flags)
 
     return render_template(
         "d1_harvest.html",
@@ -2121,9 +2121,35 @@ def _deduct_zip_hazard_leads_on_buy(tenant, zip_code, qty):
 def d6_switchboard():
     if not (session.get("role") == "admin" or session.get("admin_logged_in")):
         return redirect(url_for("login"))
-    mode = (request.args.get("mode") or "live").strip()
-    t = current_tenant()
-    return render_template("d6_switchboard.html", page_title="Auto Dialer" if mode == "auto" else "Live Dialer", active_tenant=t, mode=mode)
+    raw_mode = (request.args.get("mode") or "live").strip().lower()
+    dial_mode = "auto" if raw_mode == "auto" else "single"
+    q_str = (request.args.get("q") or "").strip()
+    t = current_tenant() or {}
+    matched = []
+    if q_str:
+        ql = q_str.lower()
+        for k, v in (TENANTS or {}).items():
+            if isinstance(v, dict) and (
+                ql in str(v.get("short_name") or "").lower()
+                or ql in str(v.get("company_legal_name") or "").lower()
+                or ql in str(k).lower()
+            ):
+                matched.append(v)
+    sel_key = (request.args.get("tenant") or "").strip()
+    sel_t = TENANTS.get(sel_key) if sel_key in (TENANTS or {}) else (matched[0] if matched else None)
+    bcast_buf = len((t or {}).get("broadcaster_buffer") or [])
+    return render_template(
+        "d6_switchboard.html",
+        page_title="Auto Dialer" if dial_mode == "auto" else "Live Dialer",
+        active_tenant=t,
+        mode=raw_mode,
+        dial_mode=dial_mode,
+        q=q_str,
+        matched_tenants=matched,
+        selected_tenant=sel_t,
+        broadcaster_buffer_count=bcast_buf,
+        bcast_policy={"callback_skip_threshold": int((t or {}).get("callback_skip_threshold") or 5)},
+    )
 
 
 @app.route("/d6/broadcaster", methods=["GET", "POST"])
@@ -2144,12 +2170,23 @@ def d6_global_reports():
         return redirect(url_for("login"))
     t = current_tenant() or {}
     cat = (request.args.get("cat") or "overview").strip()
+    q_filter = (request.args.get("q") or request.args.get("filter") or "").strip()
+    ql = q_filter.lower()
+    matched_rows = []
+    for tid_k, tv in (TENANTS or {}).items():
+        if not isinstance(tv, dict):
+            continue
+        label = str(tv.get("short_name") or tv.get("company_legal_name") or tid_k)
+        zips_s = ", ".join(tv.get("zips") or tv.get("assigned_zips") or [])
+        city_s = str(tv.get("city") or "")
+        if not ql or ql in label.lower() or ql in tid_k.lower() or ql in zips_s.lower() or ql in city_s.lower():
+            matched_rows.append({"tenant": label, "zip": zips_s or "-", "city": city_s or "-"})
     active_cat = {
         "key": cat,
         "label": cat.replace("-", " ").title(),
         "placeholder": "Filter by ZIP, city, or tenant...",
-        "columns": ["Territory", "Leads", "Hazard", "Concern"],
-        "rows": [],
+        "columns": ["Tenant", "ZIPs", "City"],
+        "rows": matched_rows,
     }
     return render_template(
         "d6_global_reports.html",
@@ -2157,7 +2194,8 @@ def d6_global_reports():
         active_tenant=t,
         active_cat=active_cat,
         categories=[active_cat],
-        rows=[],
+        rows=matched_rows,
+        q=q_filter,
     )
 
 

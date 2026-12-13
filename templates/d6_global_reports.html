@@ -432,4 +432,28 @@
 
   </div>
 </div>
+    {% if q %}
+    <div id="d6-report-search-results" style="background:#0f172a;border:1px solid #38bdf8;border-radius:10px;padding:12px 14px;">
+      <div style="font-weight:800;color:#38bdf8;margin-bottom:8px;">Matching Records for &ldquo;{{ q }}&rdquo; ({{ rows|length }})</div>
+      {% if rows %}
+        <table style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr><th>Tenant</th><th>ZIPs</th><th>City</th></tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+            <tr>
+              <td><strong>{{ r.tenant }}</strong></td>
+              <td>{{ r.zip }}</td>
+              <td>{{ r.city }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <div style="color:#94a3b8;font-size:0.86rem;">No matching records found for &ldquo;{{ q }}&rdquo;.</div>
+      {% endif %}
+    </div>
+    {% endif %}
+
 {% endblock %}
