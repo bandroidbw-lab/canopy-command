@@ -1030,9 +1030,10 @@ def _live_zip_weather(zips, td=None):
     rain_ct = 0
     top_storm = None
     in_radius_count = 0
-    crew_light = "green"
-    canvasser_light = "green"
-    summary_line = f"{place_label} • Weather syncing"
+    crew_light = "pending"
+    canvasser_light = "pending"
+    baro_trend = "pending"
+    summary_line = f"{place_label} • Weather pending"
     fetched_ok = False
 
     if lat is not None and lon is not None:
@@ -1059,13 +1060,15 @@ def _live_zip_weather(zips, td=None):
             cond_label = "Sunny" if wcode == 0 else _wx_code_label(wcode)
             prev_cached = (_LIVE_D2_WX_CACHE.get(primary_zip) or {}).get("data") or {}
             prev_press = prev_cached.get("pressure_hpa")
-            baro_trend = "steady"
+            baro_trend = "pending"
             if press_hpa is not None and prev_press is not None:
                 diff_p = float(press_hpa) - float(prev_press)
                 if diff_p >= 0.8:
                     baro_trend = "rising"
                 elif diff_p <= -0.8:
                     baro_trend = "dropping"
+                else:
+                    baro_trend = "steady"
 
             if gust_mph >= 20.0:
                 winds_ct = max(1, int(round(gust_mph / 10.0)))
@@ -1090,8 +1093,10 @@ def _live_zip_weather(zips, td=None):
                 canvasser_light = "green"
             elif baro_trend == "dropping":
                 canvasser_light = "red"
-            else:
+            elif baro_trend == "steady":
                 canvasser_light = "yellow"
+            else:
+                canvasser_light = "pending"
 
             if wcode >= 95 or gust_mph >= 35.0 or (rain_in >= 0.25 and gust_mph >= 20.0):
                 crew_light = "red"
