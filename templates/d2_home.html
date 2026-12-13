@@ -59,6 +59,11 @@
       .d2-action-center { width:100%; }
       .d2-action-center .buy-leads-btn { width:100%;text-align:center; }
     }
+  
+    .d2-live-view-wrap { display:flex;justify-content:flex-start; }
+    .d2-live-view-card { width:min(460px,100%);background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;display:grid;gap:10px; }
+    .d2-live-links { display:flex;flex-wrap:wrap;gap:8px; }
+    .d2-live-link { display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:#0f172a;border:1px solid #22c55e;color:#bbf7d0;text-decoration:none;font-size:0.82rem;font-weight:700; }
   </style>
 </head>
 <body>
@@ -178,63 +183,17 @@
       </div>
     </section>
 
-    <section class="card" style="display:grid;gap:12px;">
-      <div>
-        <h3 style="margin:0 0 6px;font-size:0.95rem;color:#38bdf8;">Stacked Canvasser Routes</h3>
-        {% if stacked_routes %}
-          <div class="route-stack">
-            {% for r_item in stacked_routes %}
-              <div class="route-link-row">
-                <span>{{ r_item.get("label") or r_item.get("title") or r_item }}</span>
-                <span>{{ r_item.get("count") or "" }}</span>
-              </div>
-            {% endfor %}
-          </div>
-        {% else %}
-          <div style="font-size:0.86rem;color:#94a3b8;">No live canvasser routes stacked yet.</div>
-        {% endif %}
-      </div>
-      {% if canvasser_pills is defined and canvasser_pills %}
-      <div>
-        <h3 style="margin:0 0 6px;font-size:0.95rem;color:#38bdf8;">Assigned Canvassers</h3>
-        <div class="live-badges">
-          {% for c_item in canvasser_pills %}
-            <span class="live-badge">{{ c_item }}</span>
-          {% endfor %}
+    <div class="d2-live-view-wrap">
+      <section id="d2-live-view" class="d2-live-view-card" aria-label="Live View">
+        <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Live View</div>
+        <div class="d2-live-links">
+          <a href="/d2/buy-leads" class="d2-live-link">Canvasser Live</a>
+          <a href="/d2/d5-live" class="d2-live-link">Inspector Live</a>
         </div>
-      </div>
-      {% endif %}
-      {% if inspector_pills is defined and inspector_pills %}
-      <div>
-        <h3 style="margin:0 0 6px;font-size:0.95rem;color:#38bdf8;">Assigned Inspectors</h3>
-        <div class="live-badges">
-          {% for i_item in inspector_pills %}
-            <span class="live-badge">{{ i_item }}</span>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-    </section>
+      </section>
+    </div>
 
-    <section class="card">
-      <h2 style="margin:0;font-size:1rem;color:#38bdf8;">Active Routes (Click a Route to View Totals &amp; Progress)</h2>
-      <div class="route-stack">
-        {% for r in stacked_routes %}
-          <div>
-            <div class="route-link-row" onclick="toggleRoute('rt-{{ loop.index }}')">
-              <span>{{ r.label }} &middot; {{ r.territory }}</span>
-              <span style="color:#38bdf8;font-size:0.82rem;">View Route &amp; Totals</span>
-            </div>
-            <div id="rt-{{ loop.index }}" class="route-detail">
-              Total: <strong>{{ r.total_count }}</strong> &middot; Hazard: <strong>{{ r.hazard_count }}</strong> &middot; Trees of Concern: <strong>{{ r.concern_count }}</strong> &middot; Status: {{ r.status }}
-            </div>
-          </div>
-        {% else %}
-          <div style="color:#94a3b8;font-size:0.88rem;">No stacked routes yet. Click Buy Leads to stage a territory.</div>
-        {% endfor %}
-      </div>
-    </section>
-  </main>
+    </main>
 
   <script>
     const ho = document.getElementById("ham-open"), hc = document.getElementById("ham-close"), hd = document.getElementById("ham-drawer"), hb = document.getElementById("ham-backdrop");
