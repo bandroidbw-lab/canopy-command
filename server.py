@@ -1431,6 +1431,7 @@ def d2_home():
         d3_live_count=_d3_live,
         d5_live_count=_d5_live,
         active_nav="home",
+        canvassing_signal="YELLOW",
         canvasser_stats={"drops": 0, "appointments_set": 0, "callbacks": 0},
         inspector_stats={"sold": 0, "callbacks": 0, "resets": 0},
     )

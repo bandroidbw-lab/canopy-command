@@ -61,7 +61,7 @@
     }
   
     .d2-live-view-wrap { display:flex;justify-content:flex-start; }
-    .d2-live-view-card { width:min(460px,100%);background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;display:grid;gap:10px; }
+    .d2-live-view-card { width:100%;background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;display:grid;gap:12px; }
     .d2-live-links { display:flex;flex-wrap:wrap;gap:8px; }
     .d2-live-link { display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:#0f172a;border:1px solid #22c55e;color:#bbf7d0;text-decoration:none;font-size:0.82rem;font-weight:700; }
   
@@ -182,12 +182,16 @@
         <section class="card d2-action-row">
       <div class="d2-action-pills"></div>
       <div class="d2-action-center">
-        <a href="/d2/buy-leads" class="buy-leads-btn" style="padding:10px 22px;font-size:0.98rem;">Buy Leads</a>
+        <a href="/d2/buy-leads" class="buy-leads-btn" style="padding:8px 44px;min-width:240px;font-size:0.92rem;">Buy Leads</a>
       </div>
     </section>
 
     <div class="d2-live-view-wrap">
-      <section id="d2-live-view" class="d2-live-view-card" aria-label="Role Totals">
+      <section id="d2-live-view" class="d2-live-view-card" aria-label="Live View">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <span style="font-size:0.88rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Live View</span>
+          <span style="font-size:0.82rem;font-weight:700;color:#f8fafc;margin-left:auto;">Canvassing: {{ canvassing_signal or 'YELLOW' }}</span>
+        </div>
         {% set _t = tenant if tenant is defined and tenant else {} %}
         {% set _c = canvasser_stats if canvasser_stats is defined and canvasser_stats else {} %}
         {% set _i = inspector_stats if inspector_stats is defined and inspector_stats else {} %}
