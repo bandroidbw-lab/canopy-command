@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Canopy Command — Home</title>
+  <title>Canopy Command</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0b1120; color: #f8fafc; overflow-x: hidden; }
@@ -74,6 +74,12 @@
     .d2-action-row { display:flex;justify-content:center;align-items:center;width:100%; }
     .d2-action-center { display:flex;justify-content:center;align-items:center;width:100%; }
     .d2-action-pills:empty { display:none; }
+      /* D2 above-the-fold compact spacing */
+
+    .d2-home-shell, .d2-grid, main { gap:10px !important; }
+    .card { padding:10px 14px !important; }
+    .d2-action-row { padding:8px 14px !important; }
+    .d2-live-view-card { padding:10px 14px !important; gap:8px !important; max-height:none; overflow-y:visible; }
   </style>
 </head>
 <body>
@@ -96,12 +102,21 @@
   <header class="d2-top-header">
     <div style="display:flex;align-items:center;gap:10px;min-width:0;">
       <button type="button" id="d2-ham-open" aria-label="Open menu" style="width:32px;height:32px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">&#9776;</button>
-      <span id="d2-company-name" style="font-weight:800;font-size:0.98rem;color:#f8fafc;white-space:nowrap;">{{ wx.d2_shortname or "Bailey's" }}</span>
-      <span id="founding-partner-badge" style="color:#38bdf8;font-size:0.8rem;font-weight:700;letter-spacing:0.03em;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"><span style="color:#475569;">&bull;</span><span>Founding Partner</span></span>
+      <span style="display:flex;flex-direction:column;line-height:1.15;"><span id="d2-company-name" style="font-weight:800;font-size:0.96rem;color:#f8fafc;white-space:nowrap;">Bailey&#39;s</span><span id="founding-partner-badge" style="color:#38bdf8;font-size:0.72rem;font-weight:700;letter-spacing:0.03em;white-space:nowrap;">Founding Partner</span></span>
     </div>
-    <div class="d2-center-title" style="font-weight:800;font-size:0.95rem;color:#38bdf8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Canopy Command &mdash; Home</div>
+    <div class="d2-center-title" style="font-weight:800;font-size:0.95rem;color:#38bdf8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Canopy Command</div>
     <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-        <span>{{ raw_sum }}</span>
+      {% set _bt = (baro_trend if baro_trend is defined and baro_trend else 'Stable')|trim|lower %}
+      {% set _sig = (canvassing_signal if canvassing_signal is defined and canvassing_signal else 'YELLOW')|upper %}
+      {% set _dot_color = '#22c55e' if _sig == 'GREEN' else ('#ef4444' if _sig == 'RED' else '#facc15') %}
+      <span id="d2-top-doors-light" style="display:inline-flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:700;color:#e2e8f0;background:#0f172a;border:1px solid #263348;border-radius:999px;padding:4px 10px;white-space:nowrap;">
+        <span>Doors</span>
+        {% if 'up' in _bt or 'ris' in _bt %}
+          <span aria-label="Pressure up" style="color:#22c55e;font-weight:800;">&uarr;</span>
+        {% elif 'down' in _bt or 'fall' in _bt %}
+          <span aria-label="Pressure down" style="color:#ef4444;font-weight:800;">&darr;</span>
+        {% endif %}
+        <span aria-label="{{ _sig }} light" style="width:9px;height:9px;border-radius:999px;background:{{ _dot_color }};box-shadow:0 0 8px {{ _dot_color }};display:inline-block;"></span>
       </span>
       <a href="/logout" style="padding:5px 11px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;text-decoration:none;font-size:0.78rem;font-weight:700;white-space:nowrap;">Log Out</a>
     </div>
@@ -137,26 +152,10 @@
     {% set v_light = (wx.canvasser_light or 'pending')|lower %}
     {% set baro = (wx.barometer_trend or 'pending')|lower %}
     {% set v_pend = (v_light == 'pending') %}
-    <section id="canvassing-meter-bar" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:10px 14px;">
-      <div id="canvasser-weather-pill" title="Canvassing Signal: {{ v_light|upper }} | Barometer: {{ baro|upper }}" style="display:inline-flex;align-items:center;gap:10px;padding:5px 12px;border-radius:9px;background:#0f172a;border:1px solid #334155;font-size:0.78rem;font-weight:800;color:#f8fafc;">
-        <span style="display:inline-flex;flex-direction:column;gap:2px;padding:3px;background:#020617;border-radius:5px;border:1px solid #1e293b;">
-          <span style="width:8px;height:8px;border-radius:50%;background:{{ '#64748b' if v_pend else '#ef4444' }};opacity:{{ '0.6' if v_pend else ('1' if v_light == 'red' else '0.2') }};box-shadow:{{ '0 0 6px #ef4444' if (not v_pend and v_light == 'red') else 'none' }};"></span>
-          <span style="width:8px;height:8px;border-radius:50%;background:{{ '#64748b' if v_pend else '#f59e0b' }};opacity:{{ '0.6' if v_pend else ('1' if v_light == 'yellow' else '0.2') }};box-shadow:{{ '0 0 6px #f59e0b' if (not v_pend and v_light == 'yellow') else 'none' }};"></span>
-          <span style="width:8px;height:8px;border-radius:50%;background:{{ '#64748b' if v_pend else '#22c55e' }};opacity:{{ '0.6' if v_pend else ('1' if v_light == 'green' else '0.2') }};box-shadow:{{ '0 0 6px #22c55e' if (not v_pend and v_light == 'green') else 'none' }};"></span>
-        </span>
-        <span>Canvassing: {{ v_light|upper }}</span>
-      </div>
-      <div id="barometer-meter" style="display:inline-flex;align-items:center;gap:8px;font-size:0.78rem;color:#cbd5e1;">
-        <span style="color:#94a3b8;font-weight:700;">Barometer:</span>
-        <span style="font-weight:800;color:#38bdf8;text-transform:capitalize;">{{ baro }}</span>
-      </div>
-    </section>
+    
 
     <section id="d2-scoreboard" aria-label="Scoreboard" style="background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-        <span style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Scoreboard</span>
-        <span style="font-size:0.74rem;color:#64748b;">Today&rsquo;s territory totals</span>
-      </div>
+      <div style="position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:8px;"><span style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Scoreboard</span><span style="position:absolute;right:0;font-size:0.74rem;color:#64748b;">Today&rsquo;s territory totals</span></div>
       {% set t_obj = tenant if tenant is defined and tenant else {} %}
       {% set sb = t_obj.get('scoreboard') if t_obj.get('scoreboard') is mapping else {} %}
       {% set doors_ct = sb.get('doors', t_obj.get('doors_today', 0)) %}
@@ -165,7 +164,7 @@
       {% set sold_ct = sb.get('sold', t_obj.get('sold_today', 0)) %}
       <div class="d2-scoreboard-grid">
         <div class="d2-score-tile">
-          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Doors</span>
+          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Drops</span>
           <span style="font-size:1.3rem;font-weight:800;color:#f8fafc;">{{ doors_ct }}</span>
         </div>
         <div class="d2-score-tile">
@@ -194,19 +193,6 @@
       <section id="d2-live-view" class="d2-live-view-card" aria-label="Live View">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
           <span style="font-size:0.88rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Live View</span>
-          {% set _bt = (baro_trend if baro_trend is defined and baro_trend else 'Stable')|trim %}
-          {% set _bt_low = _bt|lower %}
-          {% set _sig = (canvassing_signal if canvassing_signal is defined and canvassing_signal else 'YELLOW')|upper %}
-          {% set _dot_color = '#22c55e' if _sig == 'GREEN' else ('#ef4444' if _sig == 'RED' else '#facc15') %}
-          <span style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;font-weight:700;color:#e2e8f0;background:#0f172a;border:1px solid #263348;border-radius:999px;padding:4px 12px;margin-left:auto;">
-            {% if _bt_low == 'stable' %}
-              <span>Stable</span>
-              <span aria-label="Yellow light" style="width:10px;height:10px;border-radius:999px;background:#facc15;box-shadow:0 0 8px rgba(250,204,21,0.75);display:inline-block;"></span>
-            {% else %}
-              <span>Barometric Pressure {{ 'Up' if 'up' in _bt_low or 'ris' in _bt_low else ('Down' if 'down' in _bt_low or 'fall' in _bt_low else _bt) }}</span>
-              <span aria-label="{{ _sig }} light" style="width:10px;height:10px;border-radius:999px;background:{{ _dot_color }};box-shadow:0 0 8px {{ _dot_color }};display:inline-block;"></span>
-            {% endif %}
-          </span>
         </div>
         {% set _t = tenant if tenant is defined and tenant else {} %}
         {% set _c = canvasser_stats if canvasser_stats is defined and canvasser_stats else {} %}
