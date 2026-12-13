@@ -876,6 +876,7 @@ def _fetch_zip_weather_summary(zips):
                 "latitude": lat,
                 "longitude": lon,
                 "current": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_gusts_10m,weather_code,pressure_msl",
+                "temperature_unit": "fahrenheit",
                 "wind_speed_unit": "mph",
                 "precipitation_unit": "inch",
             })
