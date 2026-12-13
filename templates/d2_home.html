@@ -1,3 +1,4 @@
+{% set wx = wx if wx is defined and wx else (weather_summary if weather_summary is defined and weather_summary else {}) %}
 <!DOCTYPE html>
 <html lang="en">
 <head>

@@ -1404,6 +1404,7 @@ def d2_home():
     return render_template(
         "d2_home.html",
         tenant=td,
+        wx=_wx,
         weather_summary=_wx,
         stacked_routes=_stacked,
         d3_live_count=_d3_live,
