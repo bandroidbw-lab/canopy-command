@@ -766,7 +766,7 @@ def _verify_callback_phone_double_lock(phone_raw, phone_confirm_raw="", verified
 @app.route("/", methods=["GET"])
 def root():
     if current_role() == "admin":
-        return redirect(url_for("d6_switchboard"))
+        return redirect(url_for("d6_tenants"))
     if current_role() == "d2" and current_tenant():
         return redirect(url_for("d2_home"))
     return redirect(url_for("login"))
@@ -807,7 +807,7 @@ def login():
             session.clear()
             session["role"] = "admin"
             session["admin_logged_in"] = True
-            return redirect(url_for("d6_switchboard"))
+            return redirect(url_for("d6_tenants"))
 
         for tid, t in TENANTS.items():
             if username == t["username"].lower() and password == t["password"]:
