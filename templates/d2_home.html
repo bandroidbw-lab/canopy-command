@@ -64,6 +64,12 @@
     .d2-live-view-card { width:min(460px,100%);background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;display:grid;gap:10px; }
     .d2-live-links { display:flex;flex-wrap:wrap;gap:8px; }
     .d2-live-link { display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;background:#0f172a;border:1px solid #22c55e;color:#bbf7d0;text-decoration:none;font-size:0.82rem;font-weight:700; }
+  
+    .d2-role-blocks { display:grid;gap:12px;justify-items:start; }
+    .d2-role-block { display:grid;gap:5px;justify-items:start; }
+    .d2-role-metrics-line { display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:0.8rem;color:#94a3b8; }
+    .d2-role-metrics-line strong { color:#e2e8f0;font-weight:700; }
+    .d2-role-btn { display:inline-flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:10px;background:#0f172a;border:1px solid #334155;color:#f8fafc;text-decoration:none;font-size:0.86rem;font-weight:700; }
   </style>
 </head>
 <body>
@@ -175,20 +181,42 @@
   </div><main class="wrap">
         <section class="card d2-action-row">
       <div class="d2-action-pills">
-        <span class="live-badge">Canvassers Live: {{ d3_live_count or 0 }}</span>
-        <span class="live-badge">Inspectors Live: {{ d5_live_count or 0 }}</span>
+        <a href="/d2/d3-live" class="d2-role-btn">Canvasser</a>
+        <a href="/d2/d5-live" class="d2-role-btn">Inspector</a>
       </div>
       <div class="d2-action-center">
-        <a href="/d2/buy-leads" class="buy-leads-btn" style="padding:14px 32px;font-size:1.1rem;">Buy Leads</a>
+        <a href="/d2/buy-leads" class="buy-leads-btn" style="padding:10px 22px;font-size:0.98rem;">Buy Leads</a>
       </div>
     </section>
 
     <div class="d2-live-view-wrap">
-      <section id="d2-live-view" class="d2-live-view-card" aria-label="Live View">
-        <div style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Live View</div>
-        <div class="d2-live-links">
-          <a href="/d2/d3-live" class="d2-live-link">Canvasser Live</a>
-          <a href="/d2/d5-live" class="d2-live-link">Inspector Live</a>
+      <section id="d2-live-view" class="d2-live-view-card" aria-label="Role Totals">
+        {% set _t = tenant if tenant is defined and tenant else {} %}
+        {% set _c = canvasser_stats if canvasser_stats is defined and canvasser_stats else {} %}
+        {% set _i = inspector_stats if inspector_stats is defined and inspector_stats else {} %}
+        {% set drops_v = _c.get('drops', _t.get('drops_today', _t.get('doors_today', 0))) %}
+        {% set appts_v = _c.get('appointments_set', _t.get('appointments_set_today', _t.get('inspections_today', 0))) %}
+        {% set c_cb_v = _c.get('callbacks', _t.get('canvasser_callbacks_today', 0)) %}
+        {% set sold_v = _i.get('sold', _t.get('sold_today', 0)) %}
+        {% set i_cb_v = _i.get('callbacks', _t.get('inspector_callbacks_today', 0)) %}
+        {% set resets_v = _i.get('resets', _t.get('resets_today', 0)) %}
+        <div class="d2-role-blocks">
+          <div class="d2-role-block">
+            <a href="/d2/d3-live" class="d2-role-btn">Canvasser</a>
+            <div class="d2-role-metrics-line">
+              <span>Drops: <strong>{{ drops_v }}</strong></span>
+              <span>Appointments Set: <strong>{{ appts_v }}</strong></span>
+              <span>Callbacks: <strong>{{ c_cb_v }}</strong></span>
+            </div>
+          </div>
+          <div class="d2-role-block">
+            <a href="/d2/d5-live" class="d2-role-btn">Inspector</a>
+            <div class="d2-role-metrics-line">
+              <span>Sold: <strong>{{ sold_v }}</strong></span>
+              <span>Callbacks: <strong>{{ i_cb_v }}</strong></span>
+              <span>Resets: <strong>{{ resets_v }}</strong></span>
+            </div>
+          </div>
         </div>
       </section>
     </div>
