@@ -982,9 +982,11 @@ def _live_zip_weather(zips, td=None):
     now_ts = datetime.utcnow().timestamp()
     cached = _LIVE_D2_WX_CACHE.get(primary_zip)
     if cached and (now_ts - cached.get("ts", 0)) < 600:
-        out = dict(cached["data"])
-        out["d2_shortname"] = short_name
-        return out
+        cdata = cached.get("data") or {}
+        if cdata.get("hourly_slots") and cdata.get("barometer_trend") not in (None, "", "pending"):
+            out = dict(cdata)
+            out["d2_shortname"] = short_name
+            return out
 
     fallback_coords = {
         "28150": (35.2921, -81.5356, "Shelby, NC"),
@@ -1194,6 +1196,8 @@ def _live_zip_weather(zips, td=None):
         "in_radius_count": in_radius_count,
         "summary_line": summary_line,
         "cond_label": cond_label if "cond_label" in locals() else "Sunny",
+        "hourly_slots": hourly_slots if "hourly_slots" in locals() else [],
+        "barometer_trend": baro_trend if "baro_trend" in locals() else "stable",
     }
     if fetched_ok:
         _LIVE_D2_WX_CACHE[primary_zip] = {"ts": now_ts, "data": data}
