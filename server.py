@@ -1221,6 +1221,77 @@ def _cl_subdomain_for_zip(z):
 
 
 
+def _next_role_label(routes, role_code, explicit_name=""):
+    cleaned = (explicit_name or "").strip()
+    if cleaned:
+        return cleaned
+    base = "Canvasser" if role_code == "D3" else "Inspector"
+    existing = sum(1 for r in (routes or []) if isinstance(r, dict) and r.get("role") == role_code)
+    return base if existing == 0 else f"{base} #{existing + 1}"
+
+
+def _record_d3_disposition(td, disposition, pin=None, address="", homeowner="", appt_time="02:00 PM"):
+    t = td if isinstance(td, dict) else {}
+    routes = [r for r in (t.get("staged_routes") or []) if isinstance(r, dict) and r.get("role") == "D3"]
+    target = None
+    if pin:
+        target = next((r for r in routes if str(r.get("pin") or "").strip() == str(pin).strip()), None)
+    if not target and routes:
+        target = routes[0]
+    disp = (disposition or "").strip().lower()
+    if target:
+        rem = int(target.get("remaining_drops", target.get("lead_qty", 0)) or 0)
+        target["remaining_drops"] = max(0, rem - 1)
+        if disp in ("appointment", "appointment_set", "appt"):
+            target["appointments_set"] = int(target.get("appointments_set", 0) or 0) + 1
+        elif disp in ("callback", "cb"):
+            target["callbacks"] = int(target.get("callbacks", 0) or 0) + 1
+    if disp in ("appointment", "appointment_set", "appt"):
+        d5_state = t.setdefault("d5_state", {"appointments": [], "current_index": 0})
+        appts = d5_state.setdefault("appointments", [])
+        appts.append({
+            "address": address or "Staged D3 Appointment",
+            "time": appt_time or "02:00 PM",
+            "homeowner": homeowner or "Homeowner",
+            "outcome": "Scheduled",
+            "completed": False,
+        })
+        d5_routes = [r for r in (t.get("staged_routes") or []) if isinstance(r, dict) and r.get("role") == "D5"]
+        if d5_routes:
+            d5_routes[0]["staged_count"] = int(d5_routes[0].get("staged_count", 0) or 0) + 1
+    return target
+
+def _compute_d2_live_summary(td):
+    t = td if isinstance(td, dict) else {}
+    routes = [r for r in (t.get("staged_routes") or []) if isinstance(r, dict)]
+    d5_state = t.get("d5_state") if isinstance(t.get("d5_state"), dict) else {}
+    appts = [a for a in (d5_state.get("appointments") or []) if isinstance(a, dict)]
+
+    d3_rows = [r for r in routes if r.get("role") == "D3"]
+    d5_rows = [r for r in routes if r.get("role") == "D5"]
+
+    d3_drops = sum(max(0, int(r.get("remaining_drops", r.get("drops", r.get("lead_qty", r.get("total_count", 0)))) or 0)) for r in d3_rows)
+    d3_appts = sum(max(0, int(r.get("appointments_set", 0) or 0)) for r in d3_rows)
+    d3_cb = sum(max(0, int(r.get("callbacks", 0) or 0)) for r in d3_rows)
+
+    staged_pending = sum(1 for a in appts if not a.get("completed")) if appts else sum(max(0, int(r.get("staged_count", 0) or 0)) for r in d5_rows)
+    d5_sold = sum(1 for a in appts if str(a.get("outcome") or "").lower() == "sold") if appts else sum(max(0, int(r.get("sold", 0) or 0)) for r in d5_rows)
+    d5_cb = sum(1 for a in appts if str(a.get("outcome") or "").lower() == "callback") if appts else sum(max(0, int(r.get("callbacks", 0) or 0)) for r in d5_rows)
+    d5_resets = sum(1 for a in appts if str(a.get("outcome") or "").lower() in ("missed", "reset")) if appts else sum(max(0, int(r.get("resets", 0) or 0)) for r in d5_rows)
+
+    canvasser_stats = {
+        "drops": d3_drops,
+        "appointments_set": d3_appts,
+        "callbacks": d3_cb,
+    }
+    inspector_stats = {
+        "staged": staged_pending,
+        "sold": d5_sold,
+        "callbacks": d5_cb,
+        "resets": d5_resets,
+    }
+    return canvasser_stats, inspector_stats
+
 @app.route("/d2/home", methods=["GET"])
 def d2_home():
     if "ensure_demo_and_partner_defaults" in globals() and "TENANTS" in globals():
@@ -1415,6 +1486,7 @@ def d2_home():
     _stacked = list(td.get("staged_routes") or [])
     _d3_live = sum(1 for x in _stacked if x.get("role") == "D3")
     _d5_live = sum(1 for x in _stacked if x.get("role") == "D5")
+    _c_stats, _i_stats = _compute_d2_live_summary(td)
     _wx = _live_zip_weather(assigned_zips, td) if "_live_zip_weather" in globals() else {
         "d2_shortname": td.get("short_name") or td.get("company_legal_name") or "Territory",
         "crew_light": "green",
@@ -1432,8 +1504,8 @@ def d2_home():
         d5_live_count=_d5_live,
         active_nav="home",
         canvassing_signal="YELLOW",
-        canvasser_stats={"drops": 0, "appointments_set": 0, "callbacks": 0},
-        inspector_stats={"sold": 0, "callbacks": 0, "resets": 0},
+        canvasser_stats=_c_stats,
+        inspector_stats=_i_stats,
     )
 
 def _vitals_zips_and_seed(zips, tenant_obj):
@@ -2099,9 +2171,19 @@ def d2_d5_live():
             d5_state["current_index"] = (int(d5_state.get("current_index") or 0) - 1) % len(appts)
         elif act in ("missed_appt", "callback_appt", "pitched_appt", "sold_appt") and appts:
             cur_i = int(d5_state.get("current_index") or 0) % len(appts)
+            was_done = bool(appts[cur_i].get("completed"))
             appts[cur_i]["completed"] = True
             appts[cur_i]["outcome"] = act.replace("_appt", "").title()
             d5_state["appointments"] = appts
+            d5_routes = [r for r in (t.get("staged_routes") or []) if isinstance(r, dict) and r.get("role") == "D5"]
+            if d5_routes and not was_done:
+                d5_routes[0]["staged_count"] = max(0, int(d5_routes[0].get("staged_count", 0) or 0) - 1)
+                if act == "sold_appt":
+                    d5_routes[0]["sold"] = int(d5_routes[0].get("sold", 0) or 0) + 1
+                elif act == "callback_appt":
+                    d5_routes[0]["callbacks"] = int(d5_routes[0].get("callbacks", 0) or 0) + 1
+                elif act == "missed_appt":
+                    d5_routes[0]["resets"] = int(d5_routes[0].get("resets", 0) or 0) + 1
             flash_msg = f"Logged {appts[cur_i]['outcome']}."
 
     cur_i = int(d5_state.get("current_index") or 0)
@@ -2126,23 +2208,52 @@ def d2_stage():
     if not t:
         return redirect(url_for("login"))
     flash_msg = None
-    if request.method == "POST" and request.form.get("action") == "assign_d3_route":
-        cname = (request.form.get("canvasser_name") or "D3 Canvasser").strip()
-        zcode = (request.form.get("zip_code") or "28150").strip()
-        city = (request.form.get("city") or "Shelby").strip()
-        r_mi = (request.form.get("radius_mi") or "").strip()
-        terr = f"{city} ({zcode})" + (f" · {r_mi} mi" if r_mi else "")
+    if request.method == "POST":
+        act = (request.form.get("action") or "").strip()
         routes = t.setdefault("staged_routes", [])
-        routes.append({
-            "role": "D3",
-            "label": f"D3 Canvasser — {cname}",
-            "territory": terr,
-            "total_count": int(request.form.get("total_count") or 0),
-            "hazard_count": int(request.form.get("hazard_count") or 0),
-            "concern_count": int(request.form.get("concern_count") or 0),
-            "status": "Staged & Active",
-        })
-        flash_msg = f"Staged D3 route for {cname} in {terr}."
+        zcode = (request.form.get("zip_code") or request.args.get("zip") or "28150").strip()
+        city = (request.form.get("city") or request.args.get("city") or "Shelby").strip()
+        r_mi = (request.form.get("radius_mi") or request.args.get("radius_mi") or "").strip()
+        terr = f"{city} ({zcode})" + (f" · {r_mi} mi" if r_mi else "")
+        if act == "assign_d3_route":
+            op_label = _next_role_label(routes, "D3", request.form.get("canvasser_name") or "")
+            qty = max(1, int(request.form.get("lead_qty") or request.form.get("total_count") or 10))
+            entry = {
+                "role": "D3",
+                "label": op_label,
+                "territory": terr,
+                "lead_qty": qty,
+                "remaining_drops": qty,
+                "appointments_set": 0,
+                "callbacks": 0,
+                "total_count": int(request.form.get("total_count") or qty),
+                "hazard_count": int(request.form.get("hazard_count") or 0),
+                "concern_count": int(request.form.get("concern_count") or 0),
+                "pin_locked": True,
+                "status": "PIN Issued · Locked",
+            }
+            pin_val = _ensure_route_pin(entry, default_pin="1811")
+            routes.append(entry)
+            flash_msg = f"Issued PIN {pin_val} & locked route for {op_label} ({qty} drops in {terr})."
+        elif act == "assign_d5_inspector":
+            op_label = _next_role_label(routes, "D5", request.form.get("inspector_name") or "")
+            d5_state = t.setdefault("d5_state", {"appointments": [], "current_index": 0})
+            appts_list = list(d5_state.get("appointments") or [])
+            staged_qty = max(0, int(request.form.get("staged_qty") or sum(1 for a in appts_list if not a.get("completed"))))
+            entry = {
+                "role": "D5",
+                "label": op_label,
+                "territory": terr,
+                "staged_count": staged_qty,
+                "sold": 0,
+                "callbacks": 0,
+                "resets": 0,
+                "pin_locked": True,
+                "status": "PIN Issued · Locked",
+            }
+            pin_val = _ensure_route_pin(entry, default_pin="2505")
+            routes.append(entry)
+            flash_msg = f"Issued PIN {pin_val} & locked queue for {op_label} ({staged_qty} staged in {terr})."
 
     scope = (request.args.get("scope") or request.form.get("scope_type") or "zip").strip()
     zcode = (request.args.get("zip") or request.form.get("zip_code") or "28150").strip()

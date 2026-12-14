@@ -129,7 +129,7 @@
     <a href="/d2/home">Home</a>
     <a href="/d2/buy-leads">Buy Leads</a>
     <a href="/d2/buy-leads?focus=add_canvasser">Add a Canvasser</a>
-    <a href="/d2/d5-live?mode=add">Add an Inspector</a>
+    <a href="/d2/stage?role=inspector">Add an Inspector</a>
     <a href="/d2/reports">Reports</a>
     <a href="/d2/account">Account</a>
     <a href="/d2/help">Help</a>
@@ -163,7 +163,7 @@
     <section id="d2-hourly-strip" aria-label="Hourly Weather" style="background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
         <span style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#94a3b8;">Hourly Weather</span>
-        <span id="d2-territory-clock" data-tz="{{ territory_tz if territory_tz is defined and territory_tz else 'America/New_York' }}" style="font-size:0.74rem;font-weight:700;color:#94a3b8;white-space:nowrap;">Local Time</span>
+        <span id="d2-territory-clock" data-tz="{{ territory_tz if territory_tz is defined and territory_tz else 'America/New_York' }}" style="font-size:0.84rem;font-weight:800;color:#f8fafc;background:#0f172a;border:1px solid #38bdf8;border-radius:999px;padding:3px 10px;letter-spacing:0.03em;white-space:nowrap;">Local Time</span>
       </div>
       {% if wx.hourly_slots %}
       <div class="d2-hourly-grid">
@@ -252,11 +252,40 @@
           <div class="d2-role-block">
             <a href="/d2/d5-live" class="d2-role-btn">Inspector</a>
             <div class="d2-role-metrics-line">
+              <span>Staged: <strong>{{ _i.get('staged', 0) }}</strong></span>
               <span>Sold: <strong>{{ sold_v }}</strong></span>
               <span>Callbacks: <strong>{{ i_cb_v }}</strong></span>
               <span>Resets: <strong>{{ resets_v }}</strong></span>
             </div>
           </div>
+
+        {% if stacked_routes %}
+        <div class="d2-stacked-operatives" style="display:grid;gap:8px;margin-top:10px;">
+          {% for r in stacked_routes %}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;font-size:0.84rem;">
+            <div>
+              <strong style="color:#f8fafc;">{{ r.get("label") }}</strong>
+              <span style="color:#94a3b8;">&middot; {{ r.get("territory") }}</span>
+              {% if r.get("pin") %}<span style="color:#38bdf8;margin-left:8px;">PIN {{ r.get("pin") }}</span>{% endif %}
+            </div>
+            {% if r.get("role") == "D3" %}
+            <div style="display:flex;gap:12px;">
+              <span>Drops: <strong>{{ r.get("remaining_drops", r.get("lead_qty", 0)) }}</strong></span>
+              <span>Appointments Set: <strong>{{ r.get("appointments_set", 0) }}</strong></span>
+              <span>Callbacks: <strong>{{ r.get("callbacks", 0) }}</strong></span>
+            </div>
+            {% else %}
+            <div style="display:flex;gap:12px;">
+              <span>Staged: <strong>{{ r.get("staged_count", 0) }}</strong></span>
+              <span>Sold: <strong>{{ r.get("sold", 0) }}</strong></span>
+              <span>Callbacks: <strong>{{ r.get("callbacks", 0) }}</strong></span>
+              <span>Resets: <strong>{{ r.get("resets", 0) }}</strong></span>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
         </div>
       </section>
     </div>
