@@ -331,14 +331,13 @@
         <input type="hidden" name="action" value="set_appointment" />
         <div style="padding:7px 9px;border-radius:8px;background:#0f172a;border:1px solid #334155;font-size:0.78rem;color:#cbd5e1;">
           <strong style="color:#94a3b8;">Unavailable / Already Scheduled:</strong>
-          {% if booked_times is defined and booked_times %}
-            <span style="color:#fbbf24;font-weight:700;">{{ booked_times | join(', ') }}</span>
+          {% if unavailable_slots is defined and unavailable_slots %}
+            <span style="color:#fbbf24;font-weight:700;">{{ unavailable_slots | join(', ') }}</span>
           {% else %}
             <span style="color:#86efac;">None scheduled yet</span>
           {% endif %}
         </div>
         <div id="d3-appt-conflict" style="display:none;padding:7px 9px;border-radius:8px;background:#451a03;border:1px solid #f59e0b;color:#fde68a;font-size:0.78rem;font-weight:700;"></div>
-        <input type="date" name="appt_date" id="d3-appt-date" required style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
         <div style="display:flex;align-items:center;gap:6px;">
           <input type="text" name="appt_time" id="d3-appt-time" value="02:00 PM" required style="flex:1;min-width:0;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.9rem;font-weight:700;" />
           <button type="button" onclick="ccStepSlot('d3-appt-time', 30, true)" style="min-width:44px;min-height:38px;border-radius:8px;border:1px solid #10b981;background:#064e3b;color:#ecfdf5;font-weight:800;cursor:pointer;">&#9650;</button>
@@ -353,22 +352,30 @@
 
       <form method="POST" id="d3-form-callback" style="display:none;flex-direction:column;gap:10px;">
         <input type="hidden" name="action" value="log_callback" />
-        <input type="date" name="callback_date" id="d3-cb-date" required style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
+        <div style="padding:7px 9px;border-radius:8px;background:#0f172a;border:1px solid #334155;font-size:0.78rem;color:#cbd5e1;">
+          <strong style="color:#94a3b8;">Unavailable / Already Scheduled:</strong>
+          {% if unavailable_slots is defined and unavailable_slots %}
+            <span style="color:#fbbf24;font-weight:700;">{{ unavailable_slots | join(', ') }}</span>
+          {% else %}
+            <span style="color:#86efac;">None scheduled yet</span>
+          {% endif %}
+        </div>
+        <div id="d3-cb-conflict" style="display:none;padding:7px 9px;border-radius:8px;background:#451a03;border:1px solid #f59e0b;color:#fde68a;font-size:0.78rem;font-weight:700;"></div>
         <div style="display:flex;align-items:center;gap:6px;">
           <input type="text" name="callback_time" id="d3-cb-time" value="02:00 PM" required style="flex:1;min-width:0;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.9rem;font-weight:700;" />
-          <button type="button" onclick="ccStepSlot('d3-cb-time', 30, false)" style="min-width:44px;min-height:38px;border-radius:8px;border:1px solid #10b981;background:#064e3b;color:#ecfdf5;font-weight:800;cursor:pointer;">&#9650;</button>
-          <button type="button" onclick="ccStepSlot('d3-cb-time', -30, false)" style="min-width:44px;min-height:38px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-weight:800;cursor:pointer;">&#9660;</button>
+          <button type="button" onclick="ccStepSlot('d3-cb-time', 30, true)" style="min-width:44px;min-height:38px;border-radius:8px;border:1px solid #10b981;background:#064e3b;color:#ecfdf5;font-weight:800;cursor:pointer;">&#9650;</button>
+          <button type="button" onclick="ccStepSlot('d3-cb-time', -30, true)" style="min-width:44px;min-height:38px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;font-weight:800;cursor:pointer;">&#9660;</button>
         </div>
         <input type="tel" name="callback_phone" placeholder="Callback phone" required style="min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:0.88rem;" />
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
           <button type="button" onclick="document.getElementById('d3-outcome-backdrop').style.display='none';" class="ctrl-btn btn-nav" style="padding:8px 14px;cursor:pointer;">Cancel</button>
-          <button type="submit" class="ctrl-btn btn-start" style="padding:8px 16px;cursor:pointer;">Confirm Callback</button>
+          <button type="submit" id="d3-cb-save-btn" class="ctrl-btn btn-start" style="padding:8px 16px;cursor:pointer;">Confirm Callback</button>
         </div>
       </form>
     </div>
   </div>
-  <script>
-    const ccBookedSlots = {{ (booked_times if (booked_times is defined and booked_times) else []) | tojson }};
+    <script>
+    const ccBookedSlots = {{ (unavailable_slots if (unavailable_slots is defined and unavailable_slots) else (booked_times if (booked_times is defined and booked_times) else [])) | tojson }};
     function ccParseSlotMins(val) {
       const m = String(val || "").trim().toUpperCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/);
       if (!m) return 14 * 60;
@@ -383,13 +390,11 @@
       let h12 = h24 % 12; if (h12 === 0) h12 = 12;
       return String(h12).padStart(2, "0") + ":" + String(min).padStart(2, "0") + " " + ap;
     }
-    function ccNormSlot(s) {
-      return ccFmtSlotMins(ccParseSlotMins(s));
-    }
-    function ccCheckApptAvailability() {
-      const inp = document.getElementById("d3-appt-time");
-      const warn = document.getElementById("d3-appt-conflict");
-      const btn = document.getElementById("d3-appt-save-btn");
+    function ccNormSlot(s) { return ccFmtSlotMins(ccParseSlotMins(s)); }
+    function ccCheckSlotAvailability(inputId, warnId, btnId) {
+      const inp = document.getElementById(inputId);
+      const warn = document.getElementById(warnId);
+      const btn = btnId ? document.getElementById(btnId) : null;
       if (!inp || !warn) return;
       const cur = ccNormSlot(inp.value);
       const taken = ccBookedSlots.map(ccNormSlot).includes(cur);
@@ -397,30 +402,40 @@
       warn.textContent = taken ? ("Time slot " + cur + " is already scheduled — pick an open slot.") : "";
       if (btn) btn.disabled = taken;
     }
+    function ccCheckApptAvailability() {
+      ccCheckSlotAvailability("d3-appt-time", "d3-appt-conflict", "d3-appt-save-btn");
+    }
+    function ccCheckCbAvailability() {
+      ccCheckSlotAvailability("d3-cb-time", "d3-cb-conflict", "d3-cb-save-btn");
+    }
     function ccStepSlot(inputId, delta, checkAvail) {
       const inp = document.getElementById(inputId);
       if (!inp) return;
       let nextMins = Math.max(7 * 60, Math.min(21 * 60, ccParseSlotMins(inp.value) + delta));
       if (checkAvail) {
         const takenSet = new Set(ccBookedSlots.map(ccNormSlot));
+        const stepDir = delta < 0 ? -30 : 30;
         for (let i = 0; i < 28; i++) {
           if (!takenSet.has(ccFmtSlotMins(nextMins))) break;
-          nextMins = Math.max(7 * 60, Math.min(21 * 60, nextMins + (delta >= 0 ? 30 : -30)));
+          const cand = nextMins + stepDir;
+          if (cand < 7 * 60 || cand > 21 * 60) {
+            nextMins = Math.max(7 * 60, Math.min(21 * 60, nextMins - stepDir));
+            break;
+          }
+          nextMins = cand;
         }
       }
       inp.value = ccFmtSlotMins(nextMins);
-      if (checkAvail) ccCheckApptAvailability();
+      if (inputId === "d3-appt-time") ccCheckApptAvailability();
+      if (inputId === "d3-cb-time") ccCheckCbAvailability();
     }
-    function ccOpenD3Outcome(kind) {
+    window.ccOpenD3Outcome = function(kind) {
       const dr = document.getElementById("ham-drawer");
       const bg = document.getElementById("ham-backdrop");
       if (dr) dr.classList.remove("open");
       if (bg) bg.classList.remove("open");
-
       const now = new Date();
-      const isoDate = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
       const stamp = now.toLocaleDateString() + " " + now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
       const title = document.getElementById("d3-outcome-title");
       const fDrop = document.getElementById("d3-form-dropped");
       const fAppt = document.getElementById("d3-form-appointment");
@@ -428,7 +443,6 @@
       if (fDrop) fDrop.style.display = kind === "dropped" ? "flex" : "none";
       if (fAppt) fAppt.style.display = kind === "appointment" ? "flex" : "none";
       if (fCb) fCb.style.display = kind === "callback" ? "flex" : "none";
-
       if (kind === "dropped") {
         if (title) title.textContent = "Confirm Dropped";
         const di = document.getElementById("d3-dropped-at-input");
@@ -437,19 +451,18 @@
         if (dl) dl.textContent = stamp;
       } else if (kind === "appointment") {
         if (title) title.textContent = "Set Appointment";
-        const ad = document.getElementById("d3-appt-date");
-        if (ad && !ad.value) ad.value = isoDate;
         ccStepSlot("d3-appt-time", 0, true);
       } else if (kind === "callback") {
         if (title) title.textContent = "Schedule Callback";
-        const cd = document.getElementById("d3-cb-date");
-        if (cd && !cd.value) cd.value = isoDate;
+        ccStepSlot("d3-cb-time", 0, true);
       }
       const modal = document.getElementById("d3-outcome-backdrop");
       if (modal) modal.style.display = "flex";
-    }
+    };
     const apptInpEl = document.getElementById("d3-appt-time");
     if (apptInpEl) apptInpEl.addEventListener("input", ccCheckApptAvailability);
+    const cbInpEl = document.getElementById("d3-cb-time");
+    if (cbInpEl) cbInpEl.addEventListener("input", ccCheckCbAvailability);
   </script>
 
 </body>

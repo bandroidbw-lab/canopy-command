@@ -2662,7 +2662,7 @@ def d2_d3_live():
             _st["drops"] = int(_st.get("drops") or 0) + 1
             _st.setdefault("log", []).append({"outcome": "Dropped", "at": _ts})
         elif _act == "set_appointment":
-            _dt = (request.form.get("appt_date") or "").strip()
+            _dt = datetime.now().strftime("%Y-%m-%d")
             _tm = (request.form.get("appt_time") or "02:00 PM").strip()
             _ho = (request.form.get("homeowner") or "Homeowner").strip()
             _st["appointments_set"] = int(_st.get("appointments_set") or 0) + 1
@@ -2687,14 +2687,14 @@ def d2_d3_live():
                 appts.sort(key=lambda a: _parse_appt_sort_key(a.get("time")))
             d5_st["appointments"] = appts
         elif _act == "log_callback":
-            _dt = (request.form.get("callback_date") or "").strip()
+            _dt = datetime.now().strftime("%Y-%m-%d")
             _tm = (request.form.get("callback_time") or "02:00 PM").strip()
             _ph = (request.form.get("callback_phone") or "").strip()
             _st["callbacks"] = int(_st.get("callbacks") or 0) + 1
             _st.setdefault("log", []).append({"outcome": "Callback", "date": _dt, "time": _tm, "phone": _ph})
     if not t:
         return redirect(url_for("login"))
-    return render_template("canvasser_live.html", booked_times=[a.get("time") for a in (t.get("d5_state", {}).get("appointments") or []) if isinstance(a, dict) and not a.get("completed") and a.get("time")], tenant=t)
+    return render_template("canvasser_live.html", unavailable_slots=[*(a.get('time') for a in (t.get('d5_state', {}).get('appointments') or []) if isinstance(a, dict) and not a.get('completed') and a.get('time')), *(e.get('time') for e in (t.get('d3_live_state', {}).get('log') or []) if isinstance(e, dict) and e.get('outcome') == 'Callback' and e.get('time'))], booked_times=[a.get('time') for a in (t.get('d5_state', {}).get('appointments') or []) if isinstance(a, dict) and not a.get('completed') and a.get('time')],tenant=t)
 
 # --- D2 24h weather with 6h lead helper ---
 def _d2_24h_with_6h_lead(rows):
