@@ -145,11 +145,11 @@
   </div>
         <a href="/d2/home" class="ham-link">Home</a>
     <div style="border-top:1px solid #334155;margin:6px 0 2px;padding-top:8px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Responses</div>
-    <form method="POST" style="display:flex;flex-direction:column;gap:6px;">
-      <button type="submit" name="action" value="log_drop" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #64748b;cursor:pointer;">Dropped</button>
-      <button type="submit" name="action" value="set_appointment" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;cursor:pointer;">Appointment Set</button>
-      <button type="submit" name="action" value="log_callback" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #f59e0b;color:#fde68a;cursor:pointer;">Callback</button>
-    </form>
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <button type="button" onclick="ccOpenD3Outcome('dropped')" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #64748b;cursor:pointer;">Dropped</button>
+      <button type="button" onclick="ccOpenD3Outcome('appointment')" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;cursor:pointer;">Appointment Set</button>
+      <button type="button" onclick="ccOpenD3Outcome('callback')" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #f59e0b;color:#fde68a;cursor:pointer;">Callback</button>
+    </div>
     <a href="/d2/buy-leads" class="ham-link">Buy Leads</a>
     <a href="/d2/d3-live" class="ham-link active">Canvasser Live</a>
     <a href="/d2/d5-live" class="ham-link">Inspector Live</a>
@@ -167,11 +167,11 @@
     </div>
     <a href="/d2/home" class="ham-link">Home</a>
     <div style="border-top:1px solid #334155;margin:6px 0 2px;padding-top:8px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Responses</div>
-    <form method="POST" style="display:flex;flex-direction:column;gap:6px;">
-      <button type="submit" name="action" value="log_drop" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #64748b;cursor:pointer;">Dropped</button>
-      <button type="submit" name="action" value="set_appointment" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;cursor:pointer;">Appointment Set</button>
-      <button type="submit" name="action" value="log_callback" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #f59e0b;color:#fde68a;cursor:pointer;">Callback</button>
-    </form>
+    <div style="display:flex;flex-direction:column;gap:6px;">
+      <button type="button" onclick="ccOpenD3Outcome('dropped')" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #64748b;cursor:pointer;">Dropped</button>
+      <button type="button" onclick="ccOpenD3Outcome('appointment')" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;cursor:pointer;">Appointment Set</button>
+      <button type="button" onclick="ccOpenD3Outcome('callback')" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #f59e0b;color:#fde68a;cursor:pointer;">Callback</button>
+    </div>
   </nav>
   <header class="topbar">
     <div class="topbar-left">
@@ -331,7 +331,7 @@
         <input type="hidden" name="action" value="set_appointment" />
         <div style="padding:7px 9px;border-radius:8px;background:#0f172a;border:1px solid #334155;font-size:0.78rem;color:#cbd5e1;">
           <strong style="color:#94a3b8;">Unavailable / Already Scheduled:</strong>
-          {% if booked_times %}
+          {% if booked_times is defined and booked_times %}
             <span style="color:#fbbf24;font-weight:700;">{{ booked_times | join(', ') }}</span>
           {% else %}
             <span style="color:#86efac;">None scheduled yet</span>
@@ -368,7 +368,7 @@
     </div>
   </div>
   <script>
-    const ccBookedSlots = {{ (booked_times if booked_times else []) | tojson }};
+    const ccBookedSlots = {{ (booked_times if (booked_times is defined and booked_times) else []) | tojson }};
     function ccParseSlotMins(val) {
       const m = String(val || "").trim().toUpperCase().match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/);
       if (!m) return 14 * 60;
