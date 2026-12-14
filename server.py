@@ -1221,6 +1221,23 @@ def _cl_subdomain_for_zip(z):
 
 
 
+
+def _estimate_route_timing(stops_count, is_inspector=False):
+    stops = max(0, int(stops_count or 0))
+    drive_mins = stops * (11 if is_inspector else 4)
+    work_mins = stops * (35 if is_inspector else 3)
+    total_mins = drive_mins + work_mins
+    def _fmt(m):
+        h, rem = divmod(max(0, int(m)), 60)
+        return f"{h}h {rem:02d}m" if h else f"{rem}m"
+    return {
+        "stops": stops,
+        "drive_mins": drive_mins,
+        "total_mins": total_mins,
+        "drive_label": _fmt(drive_mins),
+        "total_label": _fmt(total_mins),
+    }
+
 def _next_role_label(routes, role_code, explicit_name=""):
     cleaned = (explicit_name or "").strip()
     if cleaned:
@@ -1483,7 +1500,17 @@ def d2_home():
     zip_due_at = td.get("zip_reservation_due") or ""
     d2_callbacks = build_d2_callback_rows(td) if "build_d2_callback_rows" in globals() else []
 
-    _stacked = list(td.get("staged_routes") or [])
+    _stacked = []
+    for _r in (td.get("staged_routes") or []):
+        if isinstance(_r, dict):
+            _rc = dict(_r)
+            _is_i = (_rc.get("role") == "D5")
+            _cnt = _rc.get("staged_count", 0) if _is_i else _rc.get("remaining_drops", _rc.get("lead_qty", 0))
+            _tm = _estimate_route_timing(_cnt, is_inspector=_is_i)
+            _rc["stops_count"] = _tm["stops"]
+            _rc["drive_time"] = _tm["drive_label"]
+            _rc["total_time"] = _tm["total_label"]
+            _stacked.append(_rc)
     _d3_live = sum(1 for x in _stacked if x.get("role") == "D3")
     _d5_live = sum(1 for x in _stacked if x.get("role") == "D5")
     _c_stats, _i_stats = _compute_d2_live_summary(td)
@@ -2130,6 +2157,60 @@ def d2_buy_leads():
         adjoining_rows=adjoining_rows,
     )
 
+
+@app.route("/d2/d5-stage", methods=["GET", "POST"])
+def d2_d5_stage():
+    t = current_tenant()
+    if not t:
+        return redirect(url_for("login"))
+    flash_msg = None
+    d5_state = t.setdefault("d5_state", {"appointments": [], "current_index": 0})
+    appts = list(d5_state.get("appointments") or [])
+
+    if request.method == "POST":
+        act = (request.form.get("action") or "").strip()
+        if act == "add_d5_appt":
+            addr = (request.form.get("address") or "").strip() or f"Appointment #{len(appts) + 1}"
+            tm = (request.form.get("appt_time") or "10:30 AM").strip()
+            ho = (request.form.get("homeowner") or "Homeowner").strip()
+            appts.append({
+                "address": addr,
+                "time": tm,
+                "homeowner": ho,
+                "outcome": "Scheduled",
+                "completed": False,
+            })
+            d5_state["appointments"] = appts
+            flash_msg = f"Routed appointment at {addr} ({tm})."
+        elif act == "assign_inspector_run":
+            routes = t.setdefault("staged_routes", [])
+            insp_label = _next_role_label(routes, "D5", request.form.get("inspector_name") or "")
+            zcode = (request.form.get("zip_code") or "28150").strip()
+            city = (request.form.get("city") or "Shelby").strip()
+            terr = f"{city} ({zcode})"
+            pending_cnt = sum(1 for a in appts if not a.get("completed"))
+            routes.append({
+                "role": "D5",
+                "label": insp_label,
+                "territory": terr,
+                "staged_count": pending_cnt,
+                "sold": 0,
+                "callbacks": 0,
+                "resets": 0,
+                "status": "Routed & Active",
+            })
+            flash_msg = f"Routed {pending_cnt} appointments to {insp_label} in {terr}."
+
+    pending_appts = [a for a in appts if not a.get("completed")]
+    timing = _estimate_route_timing(len(pending_appts), is_inspector=True)
+    return render_template(
+        "d2_d5_stage.html",
+        tenant=t,
+        appointments=appts,
+        pending_count=len(pending_appts),
+        timing=timing,
+        flash_msg=flash_msg,
+    )
 
 @app.route("/d2/d5-live", methods=["GET", "POST"])
 def d2_d5_live():

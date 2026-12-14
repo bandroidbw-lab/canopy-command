@@ -129,7 +129,7 @@
     <a href="/d2/home">Home</a>
     <a href="/d2/buy-leads">Buy Leads</a>
     <a href="/d2/buy-leads?focus=add_canvasser">Add a Canvasser</a>
-    <a href="/d2/stage?role=inspector">Add an Inspector</a>
+    <a href="/d2/d5-stage">Add an Inspector</a>
     <a href="/d2/reports">Reports</a>
     <a href="/d2/account">Account</a>
     <a href="/d2/help">Help</a>
@@ -265,7 +265,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;font-size:0.84rem;">
             <div>
               <strong style="color:#f8fafc;">{{ r.get("label") }}</strong>
-              <span style="color:#94a3b8;">&middot; {{ r.get("territory") }}</span>
+              <span style="color:#94a3b8;">&middot; {{ r.get("territory") }}{% if r.get("total_time") %} &middot; Drive {{ r.get("drive_time") }} &middot; Total {{ r.get("total_time") }}{% endif %}</span>
               {% if r.get("pin") %}<span style="color:#38bdf8;margin-left:8px;">PIN {{ r.get("pin") }}</span>{% endif %}
             </div>
             {% if r.get("role") == "D3" %}
