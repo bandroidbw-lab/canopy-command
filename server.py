@@ -2158,6 +2158,21 @@ def d2_buy_leads():
     )
 
 
+def _parse_appt_sort_key(time_str):
+    s = str(time_str or "").strip().upper()
+    m = re.match(r'^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$', s)
+    if not m:
+        return (99, 99, s)
+    hr = int(m.group(1))
+    mn = int(m.group(2) or 0)
+    ampm = m.group(3)
+    if ampm == "PM" and hr != 12:
+        hr += 12
+    elif ampm == "AM" and hr == 12:
+        hr = 0
+    return (hr, mn, s)
+
+
 @app.route("/d2/d5-stage", methods=["GET", "POST"])
 def d2_d5_stage():
     t = current_tenant()
@@ -2166,13 +2181,17 @@ def d2_d5_stage():
     flash_msg = None
     d5_state = t.setdefault("d5_state", {"appointments": [], "current_index": 0})
     appts = list(d5_state.get("appointments") or [])
+    routes = t.setdefault("staged_routes", [])
+
+    appts.sort(key=lambda a: _parse_appt_sort_key(a.get("time")))
+    d5_state["appointments"] = appts
 
     if request.method == "POST":
         act = (request.form.get("action") or "").strip()
-        if act == "add_d5_appt":
-            addr = (request.form.get("address") or "").strip() or f"Appointment #{len(appts) + 1}"
-            tm = (request.form.get("appt_time") or "10:30 AM").strip()
-            ho = (request.form.get("homeowner") or "Homeowner").strip()
+        if act in ("add_d5_appt", "add_custom_appt"):
+            addr = (request.form.get("custom_address") or request.form.get("address") or "").strip() or f"Appointment #{len(appts) + 1}"
+            tm = (request.form.get("custom_time") or request.form.get("appt_time") or "02:00 PM").strip()
+            ho = (request.form.get("custom_homeowner") or request.form.get("homeowner") or "Homeowner").strip()
             appts.append({
                 "address": addr,
                 "time": tm,
@@ -2180,37 +2199,45 @@ def d2_d5_stage():
                 "outcome": "Scheduled",
                 "completed": False,
             })
+            appts.sort(key=lambda a: _parse_appt_sort_key(a.get("time")))
             d5_state["appointments"] = appts
-            flash_msg = f"Routed appointment at {addr} ({tm})."
+            flash_msg = f"Added appointment at {addr} ({tm}) to closed route."
         elif act == "assign_inspector_run":
-            routes = t.setdefault("staged_routes", [])
             insp_label = _next_role_label(routes, "D5", request.form.get("inspector_name") or "")
-            zcode = (request.form.get("zip_code") or "28150").strip()
-            city = (request.form.get("city") or "Shelby").strip()
-            terr = f"{city} ({zcode})"
-            pending_cnt = sum(1 for a in appts if not a.get("completed"))
+            pending_appts = [a for a in appts if not a.get("completed")]
+            pending_cnt = len(pending_appts)
+            used_pins = {str(r.get("pin") or "") for r in routes if isinstance(r, dict)}
+            pin_val = next((f"{n:04d}" for n in range(4100, 9999) if f"{n:04d}" not in used_pins), "4821")
+            timing_now = _estimate_route_timing(pending_cnt, is_inspector=True)
             routes.append({
                 "role": "D5",
                 "label": insp_label,
-                "territory": terr,
+                "territory": f"Closed Route ({pending_cnt} appts)",
                 "staged_count": pending_cnt,
                 "sold": 0,
                 "callbacks": 0,
                 "resets": 0,
-                "status": "Routed & Active",
+                "pin": pin_val,
+                "pin_locked": True,
+                "drive_time": timing_now["drive_label"],
+                "total_time": timing_now["total_label"],
+                "status": "PIN Issued · Locked",
             })
-            flash_msg = f"Routed {pending_cnt} appointments to {insp_label} in {terr}."
+            flash_msg = f"Assigned {insp_label} to {pending_cnt} appointments · Issued PIN {pin_val} & locked route."
 
     pending_appts = [a for a in appts if not a.get("completed")]
     timing = _estimate_route_timing(len(pending_appts), is_inspector=True)
+    d5_routes = [r for r in routes if isinstance(r, dict) and r.get("role") == "D5"]
     return render_template(
         "d2_d5_stage.html",
         tenant=t,
         appointments=appts,
         pending_count=len(pending_appts),
         timing=timing,
+        d5_routes=d5_routes,
         flash_msg=flash_msg,
     )
+
 
 @app.route("/d2/d5-live", methods=["GET", "POST"])
 def d2_d5_live():
