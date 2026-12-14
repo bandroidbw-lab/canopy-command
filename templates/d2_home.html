@@ -111,6 +111,12 @@
     #d2-ham-open { display:inline-flex !important;align-items:center !important;justify-content:center !important;visibility:visible !important;opacity:1 !important; }
     .ham-backdrop { z-index:90 !important; }
     .ham-drawer { z-index:100 !important; }
+  
+    /* Shorten and indent Buy Leads button relative to Scoreboard */
+    .d2-action-row .buy-leads-btn { width:56% !important;max-width:520px !important;min-width:240px !important;padding:9px 24px !important;font-size:0.94rem !important; }
+    @media (max-width: 720px) {
+      .d2-action-row .buy-leads-btn { width:100% !important;max-width:none !important; }
+    }
   </style>
 </head>
 <body>
@@ -216,7 +222,7 @@
         <section class="card d2-action-row">
       <div class="d2-action-pills"></div>
       <div class="d2-action-center">
-        <a href="/d2/buy-leads" class="buy-leads-btn" style="display:flex;justify-content:center;align-items:center;width:82%;max-width:960px;padding:11px 32px;font-size:0.98rem;">Buy Leads</a>
+        <a href="/d2/buy-leads" class="buy-leads-btn" style="display:flex;justify-content:center;align-items:center;width:56%;max-width:520px;min-width:240px;padding:9px 24px;font-size:0.94rem;">Buy Leads</a>
       </div>
     </section>
 
