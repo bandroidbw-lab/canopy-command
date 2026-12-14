@@ -144,10 +144,8 @@
   </nav>
   <header class="topbar">
     <div class="topbar-left">
-      {% if not is_d3_session %}
-        {% if is_d2_admin %}<button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>{% endif %}
-      {% endif %}
-      <div class="crew-title">{{ crew_name or "Bailey's Canvassers #1" }}</div>
+      <button type="button" class="ham-btn" id="ham-open" aria-label="Open menu">&#9776;</button>
+      <div class="crew-title">Canvasser</div>
     </div>
     <div class="brand-center">Canopy Command</div>
     <div class="topbar-right">
