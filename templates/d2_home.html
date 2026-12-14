@@ -163,7 +163,7 @@
     <section id="d2-hourly-strip" aria-label="Hourly Weather" style="background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
         <span style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#94a3b8;">Hourly Weather</span>
-        <span style="font-size:0.74rem;color:#64748b;">Hour-by-hour day outlook</span>
+        <span id="d2-territory-clock" data-tz="{{ territory_tz if territory_tz is defined and territory_tz else 'America/New_York' }}" style="font-size:0.74rem;font-weight:700;color:#94a3b8;white-space:nowrap;">Local Time</span>
       </div>
       {% if wx.hourly_slots %}
       <div class="d2-hourly-grid">
@@ -281,6 +281,29 @@
         const setOpen = (v) => { hd.classList.toggle("open", v); hb.classList.toggle("open", v); };
         ho.onclick = () => setOpen(true); hc.onclick = () => setOpen(false); hb.onclick = () => setOpen(false);
       }
+    })();
+  </script>
+  <script>
+    (function() {
+      const el = document.getElementById("d2-territory-clock");
+      if (!el) return;
+      const tz = el.getAttribute("data-tz") || "America/New_York";
+      function tick() {
+        try {
+          const now = new Date();
+          const tStr = now.toLocaleTimeString("en-US", {
+            timeZone: tz,
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short"
+          });
+          el.textContent = tStr;
+        } catch (e) {
+          el.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        }
+      }
+      tick();
+      setInterval(tick, 15000);
     })();
   </script>
 </body>

@@ -1182,7 +1182,7 @@ def _live_zip_weather(zips, td=None):
     if not hourly_slots or baro_trend == "pending" or canvasser_light == "pending":
         _, _vz, _vplace, _vslots, _vtrend, _vlight = _vitals_zips_and_seed(clean_zips, {"short_name": short_name})
         if not hourly_slots:
-            hourly_slots = _clock_aligned_24h_slots()
+            hourly_slots = _clock_aligned_24h_slots(utc_offset_seconds=(w_data or {}).get("utc_offset_seconds") if "w_data" in locals() else None)
         if baro_trend == "pending":
             baro_trend = _vtrend
         if canvasser_light == "pending":
@@ -2443,9 +2443,18 @@ def _d2_24h_with_6h_lead(rows):
     now_idx = next((i for i, r in enumerate(items) if str(r.get("label", r.get("hour", ""))).strip().lower() == "now"), 0)
     return items[now_idx:now_idx + 8]
 
-# --- Clock-aligned 24h/6h-lead fallback builder ---
-def _clock_aligned_24h_slots(base_temp_f=50, base_pop=15, base_wind=7):
-    now_dt = datetime.now().replace(minute=0, second=0, microsecond=0)
+# --- Clock-aligned 8h fallback builder (territory timezone aware) ---
+def _clock_aligned_24h_slots(base_temp_f=50, base_pop=15, base_wind=7, tz_name="America/New_York", utc_offset_seconds=None):
+    from datetime import datetime, timezone, timedelta
+    from zoneinfo import ZoneInfo
+    if utc_offset_seconds is not None:
+        tz = timezone(timedelta(seconds=int(utc_offset_seconds)))
+    else:
+        try:
+            tz = ZoneInfo(tz_name or "America/New_York")
+        except Exception:
+            tz = timezone(timedelta(hours=-5))
+    now_dt = datetime.now(tz).replace(minute=0, second=0, microsecond=0)
     slots = []
     for offset in range(0, 8):
         dt = now_dt + timedelta(hours=offset)
