@@ -113,6 +113,17 @@
     .gps-title { font-weight: 700; color: #38bdf8; }
     .gps-stops { color: #cbd5e1; font-size: 0.8rem; }
     #route-map { width: 100%; flex: 1; min-height: 200px; }
+  
+    .topbar { padding: 6px clamp(10px, 2.5vw, 20px) !important; }
+    .counter-strip { padding: 4px 10px !important; font-size: 0.8rem !important; }
+    .shell { padding: 6px clamp(10px, 2.5vw, 20px) 8px !important; gap: 6px !important; }
+    .lead-card { padding: 8px 12px !important; gap: 10px !important; }
+    .lead-thumb { height: 58px !important; }
+    .ctrl-btn { min-height: 34px !important; padding: 6px 8px !important; font-size: 0.84rem !important; }
+    .stat-card { padding: 6px 8px !important; }
+    .stat-val { font-size: 0.98rem !important; }
+    .gps-card { min-height: 145px !important; flex: 0 0 auto !important; }
+    #route-map { min-height: 120px !important; height: 145px !important; flex: 0 0 auto !important; }
   </style>
 </head>
 <body>
@@ -203,6 +214,12 @@
       <button type="button" class="ctrl-btn btn-stop" id="btn-stop">Stop</button>
       <button type="button" class="ctrl-btn btn-nav" id="btn-next">Next &#9654;</button>
     </section>
+
+        <form method="POST" class="outcomes-row" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;max-width:560px;margin:0 auto;">
+      <button type="submit" name="action" value="log_drop" class="ctrl-btn btn-nav" style="border:1px solid #64748b;">Dropped</button>
+      <button type="submit" name="action" value="set_appointment" class="ctrl-btn btn-start">Appointment Set</button>
+      <button type="submit" name="action" value="log_callback" class="ctrl-btn btn-nav" style="border:1px solid #f59e0b;color:#fde68a;">Callback</button>
+    </form>
 
     <section class="stats-grid">
       <div class="stat-card">

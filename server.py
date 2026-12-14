@@ -2652,6 +2652,17 @@ def d2_help():
 @app.route("/d2/d3-live", methods=["GET", "POST"])
 def d2_d3_live():
     t = current_tenant()
+
+    if request.method == "POST":
+        _act = (request.form.get("action") or "").strip()
+        if _act in ("log_drop", "set_appointment", "log_callback"):
+            _st = t.setdefault("d3_live_state", {"drops": 0, "appointments_set": 0, "callbacks": 0})
+            if _act == "log_drop":
+                _st["drops"] = int(_st.get("drops") or 0) + 1
+            elif _act == "set_appointment":
+                _st["appointments_set"] = int(_st.get("appointments_set") or 0) + 1
+            elif _act == "log_callback":
+                _st["callbacks"] = int(_st.get("callbacks") or 0) + 1
     if not t:
         return redirect(url_for("login"))
     return render_template("canvasser_live.html", tenant=t)
