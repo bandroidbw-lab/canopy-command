@@ -2653,19 +2653,48 @@ def d2_help():
 def d2_d3_live():
     t = current_tenant()
 
+
     if request.method == "POST":
         _act = (request.form.get("action") or "").strip()
-        if _act in ("log_drop", "set_appointment", "log_callback"):
-            _st = t.setdefault("d3_live_state", {"drops": 0, "appointments_set": 0, "callbacks": 0})
-            if _act == "log_drop":
-                _st["drops"] = int(_st.get("drops") or 0) + 1
-            elif _act == "set_appointment":
-                _st["appointments_set"] = int(_st.get("appointments_set") or 0) + 1
-            elif _act == "log_callback":
-                _st["callbacks"] = int(_st.get("callbacks") or 0) + 1
+        _st = t.setdefault("d3_live_state", {"drops": 0, "appointments_set": 0, "callbacks": 0, "log": []})
+        if _act == "log_drop":
+            _ts = (request.form.get("dropped_at") or "").strip()
+            _st["drops"] = int(_st.get("drops") or 0) + 1
+            _st.setdefault("log", []).append({"outcome": "Dropped", "at": _ts})
+        elif _act == "set_appointment":
+            _dt = (request.form.get("appt_date") or "").strip()
+            _tm = (request.form.get("appt_time") or "02:00 PM").strip()
+            _ho = (request.form.get("homeowner") or "Homeowner").strip()
+            _st["appointments_set"] = int(_st.get("appointments_set") or 0) + 1
+            _st.setdefault("log", []).append({"outcome": "Appointment Set", "date": _dt, "time": _tm})
+            d5_st = t.setdefault("d5_state", {"appointments": [], "current_index": 0})
+            appts = list(d5_st.get("appointments") or [])
+            cur_addr = f"Canvasser Set Lead #{len(appts) + 1}"
+            staged_d3 = [r for r in (t.get("staged_routes") or []) if isinstance(r, dict) and r.get("role") == "D3"]
+            if staged_d3 and staged_d3[0].get("stops"):
+                stops = staged_d3[0]["stops"]
+                if stops and isinstance(stops[0], dict):
+                    cur_addr = stops[0].get("address") or cur_addr
+            appts.append({
+                "address": cur_addr,
+                "date": _dt,
+                "time": _tm,
+                "homeowner": _ho,
+                "outcome": "Scheduled",
+                "completed": False,
+            })
+            if "_parse_appt_sort_key" in globals():
+                appts.sort(key=lambda a: _parse_appt_sort_key(a.get("time")))
+            d5_st["appointments"] = appts
+        elif _act == "log_callback":
+            _dt = (request.form.get("callback_date") or "").strip()
+            _tm = (request.form.get("callback_time") or "02:00 PM").strip()
+            _ph = (request.form.get("callback_phone") or "").strip()
+            _st["callbacks"] = int(_st.get("callbacks") or 0) + 1
+            _st.setdefault("log", []).append({"outcome": "Callback", "date": _dt, "time": _tm, "phone": _ph})
     if not t:
         return redirect(url_for("login"))
-    return render_template("canvasser_live.html", tenant=t)
+    return render_template("canvasser_live.html", booked_times=[a.get("time") for a in (t.get("d5_state", {}).get("appointments") or []) if isinstance(a, dict) and not a.get("completed") and a.get("time")], tenant=t)
 
 # --- D2 24h weather with 6h lead helper ---
 def _d2_24h_with_6h_lead(rows):
