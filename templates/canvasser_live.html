@@ -134,8 +134,22 @@
     <div class="ham-drawer-head">
       <span>Canopy Command</span>
       <button type="button" class="ham-btn" id="ham-close" aria-label="Close menu">&times;</button>
-    </div>
+    
     <a href="/d2/home" class="ham-link">Home</a>
+    <div style="border-top:1px solid #334155;margin:6px 0 2px;padding-top:8px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Responses</div>
+    <form method="POST" style="display:flex;flex-direction:column;gap:6px;">
+      <button type="submit" name="action" value="log_drop" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #64748b;cursor:pointer;">Dropped</button>
+      <button type="submit" name="action" value="set_appointment" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;cursor:pointer;">Appointment Set</button>
+      <button type="submit" name="action" value="log_callback" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #f59e0b;color:#fde68a;cursor:pointer;">Callback</button>
+    </form>
+  </div>
+        <a href="/d2/home" class="ham-link">Home</a>
+    <div style="border-top:1px solid #334155;margin:6px 0 2px;padding-top:8px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Responses</div>
+    <form method="POST" style="display:flex;flex-direction:column;gap:6px;">
+      <button type="submit" name="action" value="log_drop" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #64748b;cursor:pointer;">Dropped</button>
+      <button type="submit" name="action" value="set_appointment" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;cursor:pointer;">Appointment Set</button>
+      <button type="submit" name="action" value="log_callback" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #f59e0b;color:#fde68a;cursor:pointer;">Callback</button>
+    </form>
     <a href="/d2/buy-leads" class="ham-link">Buy Leads</a>
     <a href="/d2/d3-live" class="ham-link active">Canvasser Live</a>
     <a href="/d2/d5-live" class="ham-link">Inspector Live</a>
@@ -152,6 +166,12 @@
       <button type="button" id="ham-close" style="background:none;border:none;color:#f8fafc;font-size:1.2rem;cursor:pointer;">&times;</button>
     </div>
     <a href="/d2/home" class="ham-link">Home</a>
+    <div style="border-top:1px solid #334155;margin:6px 0 2px;padding-top:8px;font-size:0.75rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;">Responses</div>
+    <form method="POST" style="display:flex;flex-direction:column;gap:6px;">
+      <button type="submit" name="action" value="log_drop" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #64748b;cursor:pointer;">Dropped</button>
+      <button type="submit" name="action" value="set_appointment" class="ham-link" style="text-align:left;background:#064e3b;border:1px solid #10b981;color:#ecfdf5;cursor:pointer;">Appointment Set</button>
+      <button type="submit" name="action" value="log_callback" class="ham-link" style="text-align:left;background:#0f172a;border:1px solid #f59e0b;color:#fde68a;cursor:pointer;">Callback</button>
+    </form>
   </nav>
   <header class="topbar">
     <div class="topbar-left">
@@ -214,12 +234,6 @@
       <button type="button" class="ctrl-btn btn-stop" id="btn-stop">Stop</button>
       <button type="button" class="ctrl-btn btn-nav" id="btn-next">Next &#9654;</button>
     </section>
-
-        <form method="POST" class="outcomes-row" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;max-width:560px;margin:0 auto;">
-      <button type="submit" name="action" value="log_drop" class="ctrl-btn btn-nav" style="border:1px solid #64748b;">Dropped</button>
-      <button type="submit" name="action" value="set_appointment" class="ctrl-btn btn-start">Appointment Set</button>
-      <button type="submit" name="action" value="log_callback" class="ctrl-btn btn-nav" style="border:1px solid #f59e0b;color:#fde68a;">Callback</button>
-    </form>
 
     <section class="stats-grid">
       <div class="stat-card">
