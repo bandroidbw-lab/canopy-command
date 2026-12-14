@@ -134,6 +134,14 @@
 {% endif %}
   {% endif %}
 
+    <div class="ham-backdrop" id="ham-backdrop"></div>
+  <nav class="ham-drawer" id="ham-drawer" aria-label="Live Navigation">
+    <div class="ham-drawer-head">
+      <span>Menu</span>
+      <button type="button" id="ham-close" style="background:none;border:none;color:#f8fafc;font-size:1.2rem;cursor:pointer;">&times;</button>
+    </div>
+    <a href="/d2/home" class="ham-link">Home</a>
+  </nav>
   <header class="topbar">
     <div class="topbar-left">
       {% if not is_d3_session %}
