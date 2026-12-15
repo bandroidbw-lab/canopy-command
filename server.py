@@ -2629,7 +2629,8 @@ def d2_reports():
     t = current_tenant()
     if not t:
         return redirect(url_for("login"))
-    return render_template("d2_reports.html", tenant=t)
+    d7_st = _d7_ensure_state(t)
+    return render_template("d2_reports.html", tenant=t, d7_report_stats=d7_st)
 
 
 @app.route("/d2/account", methods=["GET", "POST"])
@@ -2637,7 +2638,25 @@ def d2_account():
     t = current_tenant()
     if not t:
         return redirect(url_for("login"))
-    return render_template("d2_account.html", tenant=t)
+    _d7_ensure_state(t)
+    flash_msg = None
+    if request.method == "POST":
+        act = (request.form.get("action") or "").strip()
+        if act == "add_d7_user":
+            uname = (request.form.get("d7_username") or "").strip()
+            pwd = (request.form.get("d7_password") or "").strip()
+            if uname and pwd:
+                users = [u for u in (t.get("d7_users") or []) if u.get("username") != uname]
+                users.append({"username": uname, "password": pwd, "locked_out": False})
+                t["d7_users"] = users
+                flash_msg = f"Added D7 user '{uname}'."
+        elif act == "toggle_d7_lockout":
+            uname = (request.form.get("d7_username") or "").strip()
+            for u in (t.get("d7_users") or []):
+                if u.get("username") == uname:
+                    u["locked_out"] = not bool(u.get("locked_out"))
+                    flash_msg = f"D7 user '{uname}' is now {'Locked Out' if u['locked_out'] else 'Active'}."
+    return render_template("d2_account.html", tenant=t, flash_msg=flash_msg)
 
 
 @app.route("/d2/help", methods=["GET"])
@@ -2732,6 +2751,214 @@ def _clock_aligned_24h_slots(base_temp_f=50, base_pop=15, base_wind=7, tz_name="
             "baro_arrow": "",
         })
     return slots
+
+
+def _d7_ensure_state(t):
+    if not isinstance(t, dict):
+        return {}
+    st = t.setdefault("d7_state", {})
+    st.setdefault("anchor_address", "")
+    st.setdefault("window_days", 14)
+    st.setdefault("appointments_set", 0)
+    st.setdefault("callbacks", 0)
+    st.setdefault("no_answer", 0)
+    st.setdefault("overrides", 0)
+    st.setdefault("stop_calling_me", 0)
+    st.setdefault("opt_outs", [])
+    st.setdefault("lead_history", {})
+    t.setdefault("d7_users", [])
+    return st
+
+def _d7_sold_followup_cards(t, window_days=14, pool_filter="all"):
+    st = _d7_ensure_state(t)
+    hist_map = st.get("lead_history") or {}
+    opt_outs = set(st.get("opt_outs") or [])
+    raw_items = []
+    for key in ("sold_leads", "leads", "callbacks", "d2_callbacks"):
+        seq = t.get(key)
+        if isinstance(seq, list):
+            for idx_i, item in enumerate(seq):
+                if isinstance(item, dict):
+                    raw_items.append((key, idx_i, item))
+    cards = []
+    for src_key, idx_i, item in raw_items:
+        status_l = str(item.get("status") or item.get("outcome") or "").strip().lower()
+        is_sold = bool(item.get("sold")) or ("sold" in status_l) or (src_key == "sold_leads")
+        has_drop = bool(item.get("dropped")) or ("drop" in status_l)
+        has_cb = bool(item.get("callback_scheduled")) or ("callback" in status_l) or (src_key in ("callbacks", "d2_callbacks"))
+        if not (is_sold or has_drop or has_cb):
+            continue
+        lid = str(item.get("id") or f"{src_key}_{idx_i}")
+        if lid in opt_outs or item.get("stop_calling_me"):
+            continue
+        phone_raw = str(item.get("phone") or item.get("homeowner_phone") or "").strip()
+        digits = "".join(ch for ch in phone_raw if ch.isdigit())
+        if not digits:
+            continue
+        bought_concerns = item.get("bought_concerns") or item.get("purchased_concerns") or []
+        has_bought_concerns = bool(bought_concerns) or bool(item.get("has_bought_concerns"))
+        if isinstance(bought_concerns, list):
+            concerns_txt = ", ".join(str(x) for x in bought_concerns if x)
+        else:
+            concerns_txt = str(bought_concerns or "")
+        tier_num = 1 if has_cb else 2
+        tier_label = "Tier 1 · Interested Callback" if tier_num == 1 else "Tier 2 · Pitched / Follow-Up"
+        if pool_filter == "tier1_callbacks" and tier_num != 1:
+            continue
+        if pool_filter == "tier2_pitched" and tier_num != 2:
+            continue
+        if pool_filter == "no_contact" and not has_drop:
+            continue
+        entries = list(hist_map.get(lid) or [])
+        cards.append({
+            "id": lid,
+            "homeowner": str(item.get("homeowner") or item.get("name") or "Homeowner"),
+            "address": str(item.get("address") or ""),
+            "phone": phone_raw,
+            "phone_href": f"tel:{digits}",
+            "status": item.get("status") or ("Sold" if is_sold else ("Dropped" if has_drop else "Callback")),
+            "last_touch": item.get("last_touch") or (entries[-1] if entries else "Prior record"),
+            "tier_num": tier_num,
+            "tier_label": tier_label,
+            "has_bought_concerns": has_bought_concerns,
+            "bought_concerns_summary": concerns_txt,
+            "call_history": entries,
+        })
+    cards.sort(key=lambda c: c["tier_num"])
+    return cards
+
+
+@app.route("/d7/login", methods=["GET", "POST"])
+def d7_login():
+    t = current_tenant() or next((v for v in (TENANTS or {}).values() if isinstance(v, dict)), None)
+    if not t:
+        return render_template("d7_login.html", error_msg="No active D2 account found.")
+    _d7_ensure_state(t)
+    if request.method == "POST":
+        uname = (request.form.get("username") or "").strip()
+        pwd = (request.form.get("password") or "").strip()
+        for u in (t.get("d7_users") or []):
+            if u.get("username") == uname and u.get("password") == pwd:
+                if u.get("locked_out"):
+                    return render_template("d7_login.html", error_msg="This D7 account is locked out.")
+                session["d7_authenticated"] = True
+                session["d7_user"] = uname
+                return redirect(url_for("d7_live"))
+        return render_template("d7_login.html", error_msg="Invalid D7 username or password.")
+    return render_template("d7_login.html", error_msg=None)
+
+@app.route("/d7/logout", methods=["GET"])
+def d7_logout():
+    session.pop("d7_authenticated", None)
+    session.pop("d7_user", None)
+    return redirect(url_for("d7_login"))
+
+@app.route("/d7/live", methods=["GET", "POST"])
+def d7_live():
+    t = current_tenant() or next((v for v in (TENANTS or {}).values() if isinstance(v, dict)), None)
+    if not t:
+        return redirect(url_for("d7_login"))
+    st = _d7_ensure_state(t)
+    d7_user = session.get("d7_user") or ("Admin Preview" if (session.get("role") == "admin" or session.get("admin_logged_in")) else "")
+    if not session.get("d7_authenticated") and not d7_user:
+        return redirect(url_for("d7_login"))
+    if d7_user and d7_user != "Admin Preview":
+        matched_u = next((u for u in (t.get("d7_users") or []) if u.get("username") == d7_user), None)
+        if matched_u and matched_u.get("locked_out"):
+            session.pop("d7_authenticated", None)
+            return render_template("d7_login.html", error_msg="This D7 account has been locked out.")
+
+    flash_msg = None
+    conflict_msg = None
+    window_days = int(request.values.get("window_days") or st.get("window_days") or 14)
+    if window_days not in (14, 21, 30):
+        window_days = 14
+    st["window_days"] = window_days
+    pool_filter = (request.values.get("pool_filter") or "all").strip()
+    card_index = max(0, int(request.values.get("idx") or 0))
+
+    d5_st = t.setdefault("d5_state", {"appointments": [], "current_index": 0})
+    booked_times = [
+        str(a.get("time")).strip()
+        for a in (d5_st.get("appointments") or [])
+        if isinstance(a, dict) and not a.get("completed") and a.get("time")
+    ]
+
+    if request.method == "POST":
+        act = (request.form.get("action") or "").strip()
+        if act == "set_anchor":
+            st["anchor_address"] = (request.form.get("anchor_address") or "").strip()
+            flash_msg = "Anchor address updated."
+        else:
+            lid = (request.form.get("lead_id") or "").strip()
+            slot_tm = (request.form.get("slot_time") or "").strip()
+            override_ok = bool(request.form.get("human_override"))
+            stop_cb = bool(request.form.get("stop_calling_me"))
+            stamp = datetime.now().strftime("%Y-%m-%d %I:%M %p")
+            hist = st.setdefault("lead_history", {}).setdefault(lid, [])
+
+            if stop_cb or act == "apply_stop_calling":
+                st["stop_calling_me"] = int(st.get("stop_calling_me") or 0) + 1
+                st.setdefault("opt_outs", []).append(lid)
+                hist.append(f"{stamp} — Stop Calling Me (D7)")
+                flash_msg = "Marked as Stop Calling Me."
+            elif act in ("set_appointment", "log_callback") and slot_tm in booked_times and not override_ok:
+                conflict_msg = f"Slot '{slot_tm}' is already booked. Check Human Override in Hamstack to confirm for this case."
+            else:
+                if override_ok:
+                    st["overrides"] = int(st.get("overrides") or 0) + 1
+                if act == "set_appointment":
+                    st["appointments_set"] = int(st.get("appointments_set") or 0) + 1
+                    hist.append(f"{stamp} — Appointment Set at {slot_tm} (D7)")
+                    appts = list(d5_st.get("appointments") or [])
+                    appts.append({
+                        "address": (request.form.get("address") or st.get("anchor_address") or "D7 Callback Lead").strip(),
+                        "date": datetime.now().strftime("%Y-%m-%d"),
+                        "time": slot_tm,
+                        "homeowner": (request.form.get("homeowner") or "Homeowner").strip(),
+                        "outcome": "Scheduled",
+                        "completed": False,
+                    })
+                    d5_st["appointments"] = appts
+                    flash_msg = f"Appointment Set for {slot_tm}."
+                elif act == "log_callback":
+                    st["callbacks"] = int(st.get("callbacks") or 0) + 1
+                    hist.append(f"{stamp} — Callback at {slot_tm} (D7)")
+                    flash_msg = f"Callback logged for {slot_tm}."
+                elif act == "no_answer":
+                    st["no_answer"] = int(st.get("no_answer") or 0) + 1
+                    hist.append(f"{stamp} — No Answer (D7)")
+                    flash_msg = "Logged No Answer."
+
+    cards = _d7_sold_followup_cards(t, window_days=window_days, pool_filter=pool_filter)
+    total_cards = len(cards)
+    if total_cards:
+        card_index = card_index % total_cards
+        current_card = cards[card_index]
+        prev_idx = (card_index - 1) % total_cards
+        next_idx = (card_index + 1) % total_cards
+    else:
+        card_index = 0
+        current_card = None
+        prev_idx = 0
+        next_idx = 0
+
+    return render_template(
+        "d7_live.html",
+        tenant=t,
+        d7_user=d7_user or "D7 Caller",
+        anchor_address=st.get("anchor_address") or "",
+        window_days=window_days,
+        pool_filter=pool_filter,
+        current_card=current_card,
+        card_index=card_index,
+        total_cards=total_cards,
+        prev_idx=prev_idx,
+        next_idx=next_idx,
+        booked_times=booked_times,
+        flash_msg=flash_msg,
+        conflict_msg=conflict_msg,
+    )
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)

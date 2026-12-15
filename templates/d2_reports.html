@@ -248,6 +248,19 @@
           </tbody>
         </table>
       </div></details>
+    
+    {% set _d7s = d7_report_stats if d7_report_stats is defined and d7_report_stats else {} %}
+    <section class="panel" id="d7-reports-panel">
+      <h2>D7 Callback Results Roll-Up</h2>
+      <div class="metrics-row">
+        <span>D7 Appointments Set: {{ _d7s.appointments_set or 0 }}</span>
+        <span>D7 Callbacks: {{ _d7s.callbacks or 0 }}</span>
+        <span>D7 No Answer: {{ _d7s.no_answer or 0 }}</span>
+        <span>Overrides Approved: {{ _d7s.overrides or 0 }}</span>
+        <span>Stop Calling Me: {{ _d7s.stop_calling_me or 0 }}</span>
+      </div>
+    </section>
+
     </main>
 
   <script>

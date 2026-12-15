@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — D7 Callback Sign In</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; background: #0f172a; color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .card {
+      width: 100%; max-width: 400px; background: #1e293b; border: 1px solid #334155;
+      border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px;
+    }
+    h1 { margin: 0; font-size: 1.2rem; color: #38bdf8; }
+    p { margin: 0; font-size: 0.86rem; color: #94a3b8; line-height: 1.45; }
+    label { display: block; font-size: 0.8rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px; }
+    input {
+      width: 100%; min-height: 40px; padding: 0 12px; border-radius: 8px;
+      border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.95rem;
+    }
+    button {
+      min-height: 42px; border-radius: 8px; border: 1px solid #0284c7;
+      background: #0284c7; color: #ffffff; font-weight: 800; font-size: 0.95rem; cursor: pointer;
+    }
+    .err {
+      background: #450a0a; border: 1px solid #ef4444; color: #fecaca;
+      border-radius: 8px; padding: 10px 12px; font-size: 0.86rem; font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <form class="card" method="POST" action="/d7/login">
+    <div>
+      <div style="font-size:0.75rem;font-weight:800;color:#38bdf8;text-transform:uppercase;letter-spacing:0.04em;">Canopy Command &bull; D7</div>
+      <h1>D7 Callback Desk Sign In</h1>
+      <p>Sign in with your D7 username and password. Works on existing laptops, tablets, or phones.</p>
+    </div>
+    {% if error_msg %}
+      <div class="err">{{ error_msg }}</div>
+    {% endif %}
+    <div>
+      <label for="d7_username">Username</label>
+      <input id="d7_username" name="username" type="text" required autocomplete="username" />
+    </div>
+    <div>
+      <label for="d7_password">Password</label>
+      <input id="d7_password" name="password" type="password" required autocomplete="current-password" />
+    </div>
+    <button type="submit">Enter D7 Callback Desk</button>
+  </form>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Canopy Command — D7 Follow-Up</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100dvh; background: #0f172a; color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif; display: flex; flex-direction: column;
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px clamp(12px, 3vw, 24px); background: #1e293b; border-bottom: 1px solid #334155;
+    }
+    .anchor-banner {
+      background: #172554; border-bottom: 1px solid #3b82f6;
+      padding: 10px clamp(12px, 3vw, 24px);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .anchor-text { font-size: 0.92rem; font-weight: 700; color: #dbeafe; }
+    .controls-bar {
+      width: 100%; max-width: 780px; margin: 12px auto 0; padding: 0 12px;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: end;
+    }
+    .ctrl-box { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; }
+    label { font-size: 0.74rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; }
+    select, input[type="text"] {
+      min-height: 36px; padding: 0 10px; border-radius: 8px;
+      border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.88rem;
+    }
+    .stage {
+      width: 100%; max-width: 780px; margin: 14px auto 28px; padding: 0 12px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .lead-card {
+      width: 100%; max-width: 560px; background: #1e293b; border: 1px solid #334155;
+      border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .flip-btn {
+      padding: 5px 11px; border-radius: 8px; border: 1px solid #38bdf8;
+      background: #0f172a; color: #38bdf8; font-weight: 700; font-size: 0.8rem; cursor: pointer;
+    }
+    .nav-call-bar {
+      width: 100%; max-width: 560px; display: flex; flex-wrap: wrap; gap: 8px;
+      justify-content: center; align-items: center;
+    }
+    .btn {
+      min-height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid #475569;
+      background: #1e293b; color: #f8fafc; font-weight: 700; font-size: 0.86rem;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .btn-primary { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+    .btn-warn { background: #451a03; border-color: #f59e0b; color: #fde68a; }
+    .history-panel {
+      width: 100%; max-width: 560px; background: #1e293b; border: 1px solid #334155;
+      border-radius: 12px; padding: 12px 14px;
+    }
+    .history-title { font-size: 0.78rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px; }
+    .history-item { font-size: 0.84rem; color: #e2e8f0; padding: 4px 0; border-bottom: 1px solid #0f172a; }
+    .history-item:last-child { border-bottom: none; }
+    .ham-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 1090; }
+    .ham-backdrop.open { display: block; }
+    .ham-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: min(340px, 90vw);
+      background: #1e293b; border-left: 1px solid #334155; padding: 16px;
+      transform: translateX(100%); transition: transform 0.2s ease; z-index: 1100;
+      display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
+    }
+    .ham-drawer.open { transform: translateX(0); }
+    .notice { width: 100%; max-width: 780px; margin: 10px auto 0; padding: 0 12px; }
+    .notice-box {
+      background: #064e3b; border: 1px solid #10b981; color: #d1fae5;
+      border-radius: 10px; padding: 9px 14px; font-size: 0.86rem; font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <strong>Canopy Command &middot; D7</strong>
+      <span style="color:#94a3b8;font-size:0.84rem;margin-left:8px;">Caller: {{ d7_user }}</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button type="button" class="btn btn-primary" id="d7-ham-open">Hamstack Dispositions</button>
+      <a href="/d7/logout" class="btn">Sign Out</a>
+    </div>
+  </header>
+
+  <div class="anchor-banner">
+    <div class="anchor-text">
+      Active Anchor (persists across multi-day jobs): <span>{{ anchor_address or "Not set yet" }}</span>
+    </div>
+    <form method="POST" action="/d7/live" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+      <input type="hidden" name="action" value="set_anchor" />
+      <input type="hidden" name="window_days" value="{{ window_days }}" />
+      <input type="hidden" name="idx" value="{{ card_index }}" />
+      <input type="text" name="anchor_address" value="{{ anchor_address }}" placeholder="Set/update anchor address..." />
+      <button type="submit" class="btn btn-primary">Save Anchor</button>
+    </form>
+  </div>
+
+  {% if flash_msg %}
+    <div class="notice"><div class="notice-box">{{ flash_msg }}</div></div>
+  {% endif %}
+  {% if conflict_msg %}
+    <div class="notice"><div class="notice-box" style="background:#451a03;border-color:#f59e0b;color:#fde68a;">{{ conflict_msg }}</div></div>
+  {% endif %}
+
+  <form class="controls-bar" method="GET" action="/d7/live">
+    <div class="ctrl-box">
+      <label for="window_days">Follow-Up Window</label>
+      <select id="window_days" name="window_days" onchange="this.form.submit()">
+        <option value="14" {{ "selected" if window_days == 14 else "" }}>2 Weeks (Default)</option>
+        <option value="21" {{ "selected" if window_days == 21 else "" }}>3 Weeks</option>
+        <option value="30" {{ "selected" if window_days == 30 else "" }}>30 Days</option>
+      </select>
+    </div>
+    <div class="ctrl-box">
+      <label for="pool_filter">Lead Pool</label>
+      <select id="pool_filter" name="pool_filter" onchange="this.form.submit()">
+        <option value="all" {{ "selected" if pool_filter == "all" else "" }}>All Sold Follow-Ups (Tier 1 &amp; Tier 2)</option>
+        <option value="tier1_callbacks" {{ "selected" if pool_filter == "tier1_callbacks" else "" }}>Tier 1: Interested Callbacks</option>
+        <option value="tier2_pitched" {{ "selected" if pool_filter == "tier2_pitched" else "" }}>Tier 2: Pitched, Not Sold</option>
+        <option value="no_contact" {{ "selected" if pool_filter == "no_contact" else "" }}>No-Contact / Prior Drop Numbers</option>
+      </select>
+    </div>
+    <input type="hidden" name="idx" value="0" />
+  </form>
+
+  <main class="stage">
+    {% if current_card %}
+      <article class="lead-card" id="d7-lead-card">
+        <div class="card-top">
+          <span style="font-size:0.78rem;font-weight:800;color:#38bdf8;">
+            Card {{ card_index + 1 }} of {{ total_cards }} &bull; {{ current_card.tier_label }}
+          </span>
+          {% if current_card.has_bought_concerns %}
+            <button type="button" class="flip-btn" id="d7-flip-btn" onclick="toggleConcernsFlip()">Flip to Concerns</button>
+          {% endif %}
+        </div>
+
+        <div id="d7-front-face">
+          <div style="font-size:1.05rem;font-weight:800;">{{ current_card.homeowner or "Homeowner" }}</div>
+          <div style="font-size:0.9rem;color:#cbd5e1;">{{ current_card.address or "Address on file" }}</div>
+          <div style="font-size:0.92rem;color:#38bdf8;font-weight:700;margin-top:4px;">
+            Phone: {{ current_card.phone or "No phone" }}
+          </div>
+          <div style="font-size:0.82rem;color:#94a3b8;margin-top:4px;">
+            Status: {{ current_card.status or "Sold" }} &bull; Last touch: {{ current_card.last_touch or "Prior record" }}
+          </div>
+        </div>
+
+        {% if current_card.has_bought_concerns %}
+          <div id="d7-concerns-face" style="display:none;background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;">
+            <div style="font-size:0.8rem;font-weight:800;color:#fbbf24;margin-bottom:4px;">Purchased Tree Concerns</div>
+            <div style="font-size:0.88rem;color:#e2e8f0;">{{ current_card.bought_concerns_summary or "Tree of Concern items purchased on this lead." }}</div>
+          </div>
+        {% endif %}
+      </article>
+
+      <div class="nav-call-bar">
+        <a class="btn" href="/d7/live?window_days={{ window_days }}&amp;pool_filter={{ pool_filter }}&amp;idx={{ prev_idx }}">&larr; Back</a>
+        <a class="btn" href="/d7/live?window_days={{ window_days }}&amp;pool_filter={{ pool_filter }}&amp;idx={{ next_idx }}">Next &rarr;</a>
+        {% if current_card.phone_href %}
+          <a class="btn btn-primary" href="{{ current_card.phone_href }}">Call Now</a>
+        {% endif %}
+        {% if current_card.phone %}
+          <button type="button" class="btn" onclick="copyPhone('{{ current_card.phone|e }}')">Copy Number</button>
+        {% endif %}
+        <button type="button" class="btn btn-warn" onclick="openHamstack()">Dispositions (Hamstack)</button>
+      </div>
+
+      <section class="history-panel">
+        <div class="history-title">Call History</div>
+        {% if current_card.call_history %}
+          {% for h in current_card.call_history %}
+            <div class="history-item">{{ h }}</div>
+          {% endfor %}
+        {% else %}
+          <div class="history-item" style="color:#94a3b8;">No prior call entries recorded on this card yet.</div>
+        {% endif %}
+      </section>
+    {% else %}
+      <div class="lead-card" style="text-align:center;">
+        <div style="font-weight:800;color:#38bdf8;">No Sold Follow-Up Cards in Current Selection</div>
+        <p style="margin:6px 0 0;font-size:0.86rem;color:#94a3b8;">
+          Try switching the follow-up window (2 Weeks / 3 Weeks / 30 Days) or pool filter above, or update the active anchor address.
+        </p>
+      </div>
+    {% endif %}
+  </main>
+
+  <div class="ham-backdrop" id="d7-ham-backdrop" onclick="closeHamstack()"></div>
+  <aside class="ham-drawer" id="d7-ham-drawer" aria-label="D7 Call Dispositions">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:8px;">
+      <strong style="color:#38bdf8;">Hamstack Call Dispositions</strong>
+      <button type="button" class="btn" onclick="closeHamstack()">&times;</button>
+    </div>
+
+    {% if current_card %}
+      <form method="POST" action="/d7/live" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="hidden" name="lead_id" value="{{ current_card.id }}" />
+        <input type="hidden" name="homeowner" value="{{ current_card.homeowner }}" />
+        <input type="hidden" name="address" value="{{ current_card.address }}" />
+        <input type="hidden" name="phone" value="{{ current_card.phone }}" />
+        <input type="hidden" name="window_days" value="{{ window_days }}" />
+        <input type="hidden" name="pool_filter" value="{{ pool_filter }}" />
+        <input type="hidden" name="idx" value="{{ card_index }}" />
+
+        <div>
+          <label for="slot_time">Time Slot (Booked in D5: {{ booked_times|join(', ') if booked_times else 'None' }})</label>
+          <input id="slot_time" name="slot_time" type="text" value="02:00 PM" />
+        </div>
+
+        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:0.84rem;color:#fde68a;cursor:pointer;">
+          <input type="checkbox" name="human_override" value="1" />
+          <span>Human Override (confirm conflict / override for this case)</span>
+        </label>
+
+        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:0.84rem;color:#fca5a5;cursor:pointer;">
+          <input type="checkbox" name="stop_calling_me" value="1" />
+          <span>Stop Calling Me (opt out of future calls)</span>
+        </label>
+
+        <button type="submit" name="action" value="set_appointment" class="btn btn-primary">Appointment Set</button>
+        <button type="submit" name="action" value="log_callback" class="btn">Callback</button>
+        <button type="submit" name="action" value="no_answer" class="btn">No Answer</button>
+        <button type="submit" name="action" value="apply_stop_calling" class="btn btn-warn">Save Stop Calling Me</button>
+      </form>
+    {% endif %}
+  </aside>
+
+  <script>
+    function toggleConcernsFlip() {
+      var front = document.getElementById("d7-front-face");
+      var back = document.getElementById("d7-concerns-face");
+      var btn = document.getElementById("d7-flip-btn");
+      if (!front || !back || !btn) return;
+      var showBack = back.style.display === "none";
+      back.style.display = showBack ? "block" : "none";
+      front.style.display = showBack ? "none" : "block";
+      btn.textContent = showBack ? "Flip to Lead Details" : "Flip to Concerns";
+    }
+    function openHamstack() {
+      document.getElementById("d7-ham-drawer").classList.add("open");
+      document.getElementById("d7-ham-backdrop").classList.add("open");
+    }
+    function closeHamstack() {
+      document.getElementById("d7-ham-drawer").classList.remove("open");
+      document.getElementById("d7-ham-backdrop").classList.remove("open");
+    }
+    function copyPhone(num) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(num).catch(function(){});
+      }
+    }
+    var hamOpenBtn = document.getElementById("d7-ham-open");
+    if (hamOpenBtn) hamOpenBtn.addEventListener("click", openHamstack);
+  </script>
+</body>
+</html>

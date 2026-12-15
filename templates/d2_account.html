@@ -301,6 +301,51 @@
       </div>
     </section>
     {% endif %}
+  
+    <section class="panel" id="d7-accounts-panel">
+      <div class="panel-head">
+        <h2>D7 Callback Users &amp; Shared Site Link</h2>
+        <span class="badge-ro">One Shared Link &bull; Instant Lockout</span>
+      </div>
+      <p>Shared D7 Link for all callers: <a href="/d7/login" style="color:#38bdf8;font-weight:700;">/d7/login</a> &middot; <a href="/d7/live" style="color:#38bdf8;font-weight:700;">Open D7 Live</a></p>
+      <form method="POST" action="/d2/account" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;">
+        <input type="hidden" name="action" value="add_d7_user" />
+        <div>
+          <label for="d7_new_user" class="vital-label" style="display:block;">Add a D7 Username</label>
+          <input id="d7_new_user" name="d7_username" type="text" required placeholder="e.g. home_caller_1"
+                 style="width:100%;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;" />
+        </div>
+        <div>
+          <label for="d7_new_pass" class="vital-label" style="display:block;">D7 Password</label>
+          <input id="d7_new_pass" name="d7_password" type="password" required minlength="4"
+                 style="width:100%;min-height:38px;padding:0 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#f8fafc;" />
+        </div>
+        <div>
+          <button type="submit" class="btn-stripe" style="width:100%;border-color:#0284c7;background:#0369a1;color:#f0f9ff;">Add a D7</button>
+        </div>
+      </form>
+      {% set d7_users = tenant.get("d7_users") if tenant and tenant.get("d7_users") else [] %}
+      {% if d7_users %}
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+          {% for u in d7_users %}
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;">
+              <div>
+                <strong>{{ u.username }}</strong>
+                <span style="margin-left:8px;font-size:0.78rem;color:{{ '#fca5a5' if u.locked_out else '#6ee7b7' }};font-weight:700;">
+                  {{ 'Locked Out' if u.locked_out else 'Active' }}
+                </span>
+              </div>
+              <form method="POST" action="/d2/account" style="margin:0;">
+                <input type="hidden" name="action" value="toggle_d7_lockout" />
+                <input type="hidden" name="d7_username" value="{{ u.username }}" />
+                <button type="submit" class="btn-stripe">{{ 'Unlock D7' if u.locked_out else 'Lock Out D7' }}</button>
+              </form>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+
   </main>
 
   <script>
