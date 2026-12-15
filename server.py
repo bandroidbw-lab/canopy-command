@@ -2126,25 +2126,24 @@ def d2_buy_leads():
     shelby_rows = [_mk_row(z) for z in ("28150", "28152")]
     adjoining_rows = [_mk_row(z) for z in ("28073", "28086", "28090")]
 
-    anchor_addr = (request.args.get("anchor_address") or t.get("anchor_address") or "101 N Lafayette St, Shelby, NC 28150").strip()
+    anchor_addr = (request.args.get("anchor_address") or t.get("anchor_address") or "").strip()
     radius_mi = (request.args.get("radius_mi") or "3").strip()
-    m_zip = re.search(r"\b(28\d{3})\b", anchor_addr)
-    a_zip = m_zip.group(1) if m_zip else "28150"
-    a_city = city_map.get(a_zip, "Shelby")
     try:
         r_float = float(radius_mi)
     except Exception:
         r_float = 3.0
-    radius_factor = max(0.05, min(0.85, (r_float / 3.0) * 0.25))
-    base_z = next((r for r in shelby_rows + adjoining_rows if r["zip"] == a_zip), shelby_rows[0])
-    a_haz = max(1, int(round(base_z["hazard_count"] * radius_factor)))
-    a_con = max(1, int(round(base_z["concern_count"] * radius_factor)))
+    m_zip = re.search(r"\b(28\d{3})\b", anchor_addr)
+    a_zip = m_zip.group(1) if m_zip else ""
+    a_city = city_map.get(a_zip, "")
+    h_keys, c_keys, _ = _anchor_radius_match(anchor_addr, r_float, t) if anchor_addr else ([], [], None)
+    a_haz = len(h_keys)
+    a_con = len(c_keys)
     a_tot = a_haz + a_con
     anchor_state = {
         "anchor_address": anchor_addr,
         "radius_mi": radius_mi,
-        "city": f"{a_city} ({radius_mi} mi)",
-        "zip": f"{a_zip} Anchor",
+        "city": f"{a_city} ({radius_mi} mi)" if a_city else f"{radius_mi} mi",
+        "zip": f"{a_zip} Anchor".strip() if a_zip else "Anchor",
         "total_count": a_tot,
         "hazard_count": a_haz,
         "concern_count": a_con,

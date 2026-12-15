@@ -66,8 +66,8 @@
         <div>Stage</div>
       </div>
 
-      <!-- 2-Line Anchor Address Row -->
-      <div class="zip-row" style="border-color:#38bdf8;">
+      <!-- Anchor Address Row (unboxed) -->
+      <div style="padding:8px 0 10px;border-bottom:1px solid #1e293b;">
         <form method="get" action="/d2/buy-leads" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
           <input type="text" name="anchor_address" value="{{ anchor_state.anchor_address }}" placeholder="Anchor address (street / city / ZIP)" style="flex:1;min-width:220px;" />
           <button type="submit" class="btn secondary">Search</button>
@@ -88,6 +88,7 @@
             <a class="btn" href="/d2/stage?scope=anchor&city={{ anchor_state.city|urlencode }}&zip={{ anchor_state.zip|urlencode }}&anchor_address={{ anchor_state.anchor_address|urlencode }}&radius_mi={{ anchor_state.radius_mi|urlencode }}&total={{ anchor_state.total_count }}&hazard={{ anchor_state.hazard_count }}&concern={{ anchor_state.concern_count }}">Stage</a>
           </div>
         </div>
+      </div>
       </div>
 
       <div class="sec-title">Shelby ZIPs</div>
