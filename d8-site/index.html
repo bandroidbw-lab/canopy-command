@@ -303,6 +303,30 @@
       table, thead, tbody, tr, th, td { white-space: normal !important; }
     }
 
+  /* Tightened Topbar & 4-Board Grid */
+    .topbar-inner { height: 58px; gap: 16px; }
+    .brand { flex-shrink: 0; white-space: nowrap; }
+    .nav { flex-wrap: nowrap; white-space: nowrap; gap: 16px; }
+    .topbar-inner .btn { flex-shrink: 0; white-space: nowrap; }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      align-items: stretch;
+    }
+    .mini-card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 16px;
+    }
+    .mini-card p { margin-top: auto; padding-top: 4px; }
+
+    @media (max-width: 900px) {
+      .grid-4 { grid-template-columns: 1fr; }
+      .nav { gap: 10px; }
+    }
   </style>
 </head>
 <body>
