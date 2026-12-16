@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>D9 — Ad &amp; Territory Outreach Desk | Canopy Command</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #1e293b;
+      --card-alt: #162033;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --dim: #94a3b8;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --sky: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+    .topbar {
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { font-weight: 900; font-size: 1.08rem; display: flex; align-items: center; gap: 10px; }
+    .badge {
+      background: var(--amber);
+      color: #0b1120;
+      font-weight: 900;
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 5px;
+      text-transform: uppercase;
+    }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.88rem; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-weight: 600; }
+    .nav-links a:hover { color: var(--amber); }
+
+    .container { max-width: 1180px; margin: 24px auto; padding: 0 20px; }
+    .pricing-strip {
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+      font-size: 0.88rem;
+    }
+    .pricing-strip strong { color: var(--amber); }
+    .partner-pill {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+    }
+
+    .grid-main {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 22px;
+      align-items: start;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+    .card h2 { font-size: 1.12rem; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
+    .sub { font-size: 0.86rem; color: var(--dim); margin-bottom: 14px; }
+
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.84rem; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    select, input[type="text"], textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.92rem;
+      font-family: inherit;
+    }
+    textarea { min-height: 185px; resize: vertical; line-height: 1.5; }
+    select:focus, input:focus, textarea:focus { outline: none; border-color: var(--amber); }
+
+    .preview-box {
+      background: #090e1a;
+      border: 1px solid var(--amber);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 12px;
+    }
+    .preview-box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #fcd34d;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .preview-render {
+      white-space: pre-wrap;
+      font-size: 0.91rem;
+      color: var(--text);
+      background: var(--card-alt);
+      padding: 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-amber { background: var(--amber); color: #0b1120; }
+    .btn-emerald { background: var(--emerald); color: #06281e; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-outline:hover { border-color: var(--amber); color: var(--amber); }
+
+    .quota-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .quota-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .quota-box small { display: block; color: var(--dim); font-size: 0.76rem; text-transform: uppercase; }
+    .quota-box strong { font-size: 1.15rem; color: var(--emerald); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--dim); font-size: 0.76rem; text-transform: uppercase; }
+    .tag-open {
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.76rem;
+    }
+    .status-msg {
+      display: none;
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid var(--emerald);
+      color: #ecfdf5;
+      font-size: 0.88rem;
+    }
+    @media (max-width: 920px) { .grid-main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>CANOPY COMMAND</span>
+      <span class="badge">D9 Outreach Desk</span>
+    </div>
+    <nav class="nav-links">
+      <a href="/d2">D2 Board</a>
+      <a href="/d6">D6 Switchboard</a>
+      <a href="/d6/tenants">Tenants</a>
+      <a href="/d9">D9 Outreach</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <div class="pricing-strip">
+      <div>
+        <strong>Sitewide Stage 1 Pricing Active:</strong>
+        $1.00 Start Hold &bull; 20 Leads @ $8.00/Lead All-In ($160, SMS Included) &bull; $0/Mo Trial Hold &bull; $99.00/Mo 6-ZIP Cluster After Trial
+      </div>
+      <div class="partner-pill">Johnny (NC 40-ZIP Territory): Founding Pre-Release Partner &mdash; $0 Due (Free Until Further Notice)</div>
+    </div>
+
+    <div class="grid-main">
+      <div>
+        <div class="card">
+          <h2>
+            <span>Daily D8 Ad &amp; Hook Composer</span>
+            <span style="font-size:0.78rem; color:var(--amber);">Anti-Duplicate Rotator</span>
+          </h2>
+          <p class="sub">Suggests a fresh daily hook for your highest-priority open territory, enforces daily rate limits, and shows the complete resulting post before saving/posting.</p>
+
+          <div class="quota-bar">
+            <div class="quota-box">
+              <small>Auto Page/API Posts Today</small>
+              <strong id="autoQuota">{{ stats.auto_used }} / {{ stats.auto_cap }}</strong>
+            </div>
+            <div class="quota-box">
+              <small>Group / Board Shares Today</small>
+              <strong id="manualQuota">{{ stats.manual_used }} / {{ stats.manual_cap }}</strong>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="targetCluster">1. Target Open Territory Cluster (Auto-Ranked by Inventory)</label>
+            <select id="targetCluster">
+              {% for c in clusters %}
+              <option value="{{ c.region }}" data-zips="{{ c.zips }}" data-count="{{ c.lead_count }}">
+                {{ c.region }} &mdash; {{ c.lead_count }} Flagged Trees (Center {{ c.center_zip }} + {{ c.adjoining_count }} Adjoining)
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="hookAngle">2. Daily Hook Angle (Rotates Automatically Each Day)</label>
+            <select id="hookAngle">
+              <option value="anti_shared" {% if default_angle == 'anti_shared' %}selected{% endif %}>Hook A: Anti-Shared Lead (FB Tree-Service Groups)</option>
+              <option value="fuel_cluster" {% if default_angle == 'fuel_cluster' %}selected{% endif %}>Hook B: Tight 6-ZIP Drive-Time / Fuel Saver</option>
+              <option value="no_link_question" {% if default_angle == 'no_link_question' %}selected{% endif %}>Hook C: Conversation Starter (Strict No-Link FB Groups)</option>
+              <option value="craigslist" {% if default_angle == 'craigslist' %}selected{% endif %}>Hook D: Craigslist Skilled Trade / Small Biz Ad</option>
+              <option value="marketplace" {% if default_angle == 'marketplace' %}selected{% endif %}>Hook E: Facebook Marketplace Commercial / B2B Listing</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="d8Url">3. D8 Recruitment Landing URL</label>
+            <input type="text" id="d8Url" value="{{ d8_url }}" />
+          </div>
+
+          <div class="field">
+            <label for="postBody">4. Editable Post Draft</label>
+            <textarea id="postBody"></textarea>
+          </div>
+
+          <div class="preview-box">
+            <div class="preview-box-head">
+              <span>Complete Resulting Post Preview (Exact Final Output)</span>
+              <span id="charCount">0 chars</span>
+            </div>
+            <div class="preview-render" id="resultingPost"></div>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-amber" id="saveAndPostBtn">Save &amp; Post (Auto-Publish + Log)</button>
+            <button type="button" class="btn btn-emerald" id="copyAndOpenBtn">Save, Copy Post &amp; Open Target Group</button>
+            <button type="button" class="btn btn-outline" id="regenerateBtn">Rotate Fresh Hook</button>
+          </div>
+
+          <div class="status-msg" id="statusMsg"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2><span>Target Audience &amp; Channel Investigation</span></h2>
+          <p class="sub">Best free channels to post today's resulting hook for the selected territory.</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Channel / Target Group</th>
+                <th>Audience Fit</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in targets %}
+              <tr>
+                <td><strong>{{ t.name }}</strong><br><span style="font-size:0.78rem; color:var(--dim);">{{ t.note }}</span></td>
+                <td><span class="tag-open">{{ t.channel }}</span></td>
+                <td><a href="{{ t.url }}" target="_blank" rel="noopener" style="color:var(--amber); font-weight:800; font-size:0.82rem;">Open &rarr;</a></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2><span>Recent D9 Posting History</span></h2>
+          <p class="sub">Complete resulting posts saved &amp; published (prevents duplicate repeats).</p>
+          <div id="historyList" style="display:grid; gap:10px; font-size:0.85rem;">
+            {% if history %}
+              {% for item in history %}
+              <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:10px 12px;">
+                <div style="display:flex; justify-content:space-between; color:var(--amber); font-weight:800; margin-bottom:4px;">
+                  <span>{{ item.region }} ({{ item.mode }})</span>
+                  <span style="color:var(--dim); font-weight:600;">{{ item.created_at }}</span>
+                </div>
+                <div style="color:var(--muted); white-space:pre-wrap; max-height:95px; overflow:auto;">{{ item.resulting_post }}</div>
+              </div>
+              {% endfor %}
+            {% else %}
+              <div style="color:var(--dim);">No posts logged yet today. Click <strong>Save &amp; Post</strong> to publish and record your first daily post.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const clusterSel = document.getElementById("targetCluster");
+    const angleSel = document.getElementById("hookAngle");
+    const urlInput = document.getElementById("d8Url");
+    const bodyArea = document.getElementById("postBody");
+    const resultingPost = document.getElementById("resultingPost");
+    const charCount = document.getElementById("charCount");
+    const statusMsg = document.getElementById("statusMsg");
+
+    function buildHookTemplate() {
+      const opt = clusterSel.options[clusterSel.selectedIndex];
+      const region = opt.value;
+      const count = Number(opt.dataset.count || 0).toLocaleString();
+      const zips = opt.dataset.zips || "";
+      const angle = angleSel.value;
+      const link = urlInput.value.trim();
+
+      if (angle === "fuel_cluster") {
+        return (
+          `Stop burning diesel driving 40 minutes between single-tree bids.\n\n` +
+          `For ${region} tree-service owners: we mapped ${count} residential properties with visible Hazard Trees and canopy/roof concerns (${zips}) and lock only ONE operator per 6-ZIP cluster.\n\n` +
+          `• $1.00 card hold to reserve your Center Seed ZIP (credited to your starter pack)\n` +
+          `• 20 guaranteed starter leads at $8.00/lead all-in (SMS texting included — $160 total)\n` +
+          `• $0/mo territory hold during your 20-lead trial, then $99/mo flat for your Center ZIP + up to 5 Adjoining ZIPs\n\n` +
+          `Preview your 6-ZIP cluster up front here: ${link}`
+        );
+      }
+      if (angle === "no_link_question") {
+        return (
+          `Question for 1- to 4-truck tree-service owners working ${region}:\n\n` +
+          `We just mapped ${count} residential lots showing visible tree hazards (deadwood, roof leaners, storm limbs) and preventive canopy concerns across ${zips}, and we are opening 1 exclusive Stage 1 Founding Partner slot per 6-ZIP cluster.\n\n` +
+          `Setup is simple: $1.00 to reserve your center ZIP, 20 leads to start at $8.00/lead all-in (SMS included) with $0/mo territory hold during the trial, and $99/mo total afterward for all 6 ZIPs.\n\n` +
+          `Anyone running crews in ${region} looking to fill their estimator board without bidding against shared lead sites? Happy to share the ZIP availability map.`
+        );
+      }
+      if (angle === "craigslist") {
+        return (
+          `Exclusive Tree Service Leads & 6-ZIP Territory Lock — ${region} ($1.00 to Reserve)\n\n` +
+          `Attention Tree Service & Arborist Owners in ${region}:\n` +
+          `Canopy Command has mapped ${count} residential Hazard Trees & Trees of Concern across ${zips} and is opening Stage 1 Founding Territory slots (1 exclusive operator per Center Seed ZIP + up to 5 Adjoining ZIPs).\n\n` +
+          `- $1.00 reservation hold (credited toward your starter pack)\n` +
+          `- 20 Guaranteed Starter Leads @ $8.00/lead all-in (SMS texting included — $160 total)\n` +
+          `- $0.00/month territory fee during your 20-lead trial\n` +
+          `- $99.00/month total after trial to keep all 6 ZIPs locked exclusively to your crew\n` +
+          `- Includes live mobile boards for field canvassing, estimator scheduling, and home callback follow-ups\n\n` +
+          `Check your yard address & 6-ZIP cluster online: ${link}`
+        );
+      }
+      if (angle === "marketplace") {
+        return (
+          `Exclusive 6-ZIP Tree Service Territory & 20 Pre-Flagged Leads — ${region} ($8/Lead All-In)\n\n` +
+          `Built for working tree-service owners in ${region} (${count} residential tree hazards & canopy concerns mapped across ${zips}).\n\n` +
+          `Reserve your Center Seed ZIP + up to 5 Adjoining ZIPs for $1.00 to start. Includes 20 verified leads ($8.00/lead, SMS included), $0/mo territory hold during your trial, and $99/mo Stage 1 Founding Lock for all 6 ZIPs afterward — plus live crew, estimator, and home callback boards.\n\n` +
+          `Preview your exact 6-ZIP cluster at: ${link}`
+        );
+      }
+      return (
+        `Tired of paying $45–$100+ for tree leads that get sold to 4 other crews?\n\n` +
+        `We just mapped ${count} residential Hazard Trees (dead crowns, roof leaners, storm limbs) and Trees of Concern across ${region} (${zips}) and are opening ONE Stage 1 Founding Partner slot per 6-ZIP cluster.\n\n` +
+        `• $1.00 card hold to reserve your Center Seed ZIP (credited straight to your starter pack)\n` +
+        `• 20 exclusive leads at $8.00/lead all-in (SMS texting included — $160 total regardless of ZIP capacity)\n` +
+        `• $0/mo territory hold during your 20-lead trial, then $99/mo total to lock your Center ZIP + up to 5 Adjoining ZIPs\n` +
+        `• Includes live field canvassing, estimator queue, and home callback boards on day one\n\n` +
+        `Enter your yard address and ZIP here to preview your 6-ZIP cluster: ${link}`
+      );
+    }
+
+    function syncPreview() {
+      const text = bodyArea.value;
+      resultingPost.textContent = text;
+      charCount.textContent = text.length + " chars";
+    }
+
+    function refreshTemplate() {
+      bodyArea.value = buildHookTemplate();
+      syncPreview();
+    }
+
+    clusterSel.addEventListener("change", refreshTemplate);
+    angleSel.addEventListener("change", refreshTemplate);
+    urlInput.addEventListener("input", refreshTemplate);
+    bodyArea.addEventListener("input", syncPreview);
+    document.getElementById("regenerateBtn").addEventListener("click", () => {
+      angleSel.selectedIndex = (angleSel.selectedIndex + 1) % angleSel.options.length;
+      refreshTemplate();
+    });
+
+    async function submitOutreach(mode) {
+      const payload = {
+        region: clusterSel.value,
+        angle: angleSel.value,
+        d8_url: urlInput.value.trim(),
+        resulting_post: bodyArea.value.trim(),
+        mode: mode
+      };
+      const res = await fetch("/api/d9/save-and-post", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      statusMsg.style.display = "block";
+      if (!res.ok) {
+        statusMsg.style.borderColor = "#f59e0b";
+        statusMsg.textContent = data.error || "Daily limit reached.";
+        return;
+      }
+      document.getElementById("autoQuota").textContent = data.stats.auto_used + " / " + data.stats.auto_cap;
+      document.getElementById("manualQuota").textContent = data.stats.manual_used + " / " + data.stats.manual_cap;
+      statusMsg.style.borderColor = "#10b981";
+      statusMsg.textContent = data.message;
+      if (mode === "manual_group" && navigator.clipboard) {
+        try { await navigator.clipboard.writeText(payload.resulting_post); } catch (_) {}
+        window.open("https://www.facebook.com/groups/feed/", "_blank", "noopener");
+      }
+    }
+
+    document.getElementById("saveAndPostBtn").addEventListener("click", () => submitOutreach("auto_page"));
+    document.getElementById("copyAndOpenBtn").addEventListener("click", () => submitOutreach("manual_group"));
+
+    refreshTemplate();
+  </script>
+</body>
+</html>

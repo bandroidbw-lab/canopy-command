@@ -2960,5 +2960,173 @@ def d7_live():
         conflict_msg=conflict_msg,
     )
 
+
+# --- STAGE 1 SITEWIDE PRICING & D9 AD OUTREACH DESK ---
+STAGE_1_PRICING = {
+    "tier_name": "Stage 1 Founding Pilot",
+    "start_hold_usd": 1.00,
+    "start_hold_credited": True,
+    "lead_price_usd": 8.00,
+    "sms_included": True,
+    "trial_lead_count": 20,
+    "trial_total_usd": 160.00,
+    "trial_monthly_zip_hold_usd": 0.00,
+    "post_trial_cluster_monthly_usd": 99.00,
+    "cluster_included_zips": 6,
+    "extra_adjoining_zip_monthly_usd": 25.00,
+    "founding_partner_override": {
+        "partner": "Johnny",
+        "tier": "Founding Pre-Release Partner",
+        "monthly_due_usd": 0.00,
+        "status": "free_until_further_notice",
+    },
+}
+
+@app.route("/api/pricing/stage1", methods=["GET"])
+def api_pricing_stage1():
+    return jsonify({"ok": True, "pricing": STAGE_1_PRICING})
+
+def _d9_log_path():
+    p = Path("data/d9_outreach_log.json")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    return p
+
+def _d9_load_log():
+    import json
+    p = _d9_log_path()
+    if not p.exists():
+        return []
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+def _d9_save_log(entries):
+    import json
+    _d9_log_path().write_text(json.dumps(entries[-100:], indent=2), encoding="utf-8")
+
+def _d9_daily_stats(entries):
+    from datetime import datetime, timezone
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    todays = [e for e in entries if str(e.get("created_at", "")).startswith(today)]
+    auto_used = sum(1 for e in todays if e.get("mode") == "auto_page")
+    manual_used = sum(1 for e in todays if e.get("mode") == "manual_group")
+    return {
+        "auto_used": auto_used,
+        "auto_cap": 2,
+        "manual_used": manual_used,
+        "manual_cap": 6,
+    }
+
+def _d9_investigate_clusters():
+    return [
+        {
+            "region": "Charlotte / Gastonia / Western Piedmont Metro, NC",
+            "center_zip": "28052",
+            "adjoining_count": 5,
+            "zips": "28052, 28054, 28056, 28012, 28120, 28214",
+            "lead_count": 1480,
+        },
+        {
+            "region": "Hickory / Foothills Corridor, NC",
+            "center_zip": "28601",
+            "adjoining_count": 5,
+            "zips": "28601, 28602, 28613, 28658, 28681, 28610",
+            "lead_count": 960,
+        },
+        {
+            "region": "Spartanburg / Upstate Border, SC",
+            "center_zip": "29301",
+            "adjoining_count": 5,
+            "zips": "29301, 29302, 29303, 29307, 29316, 29349",
+            "lead_count": 840,
+        },
+    ]
+
+@app.route("/d9", methods=["GET"])
+@app.route("/d6/d9-outreach", methods=["GET"])
+def d9_outreach_desk():
+    from datetime import datetime, timezone
+    entries = _d9_load_log()
+    stats = _d9_daily_stats(entries)
+    angles = ["anti_shared", "fuel_cluster", "no_link_question", "craigslist", "marketplace"]
+    default_angle = angles[datetime.now(timezone.utc).toordinal() % len(angles)]
+    targets = [
+        {"name": "Tree Service Owners & Operators (FB Group)", "channel": "FB Group", "note": "Use Hook A or Hook C; max 5-6 groups/day", "url": "https://www.facebook.com/groups/feed/"},
+        {"name": "Arborist & Tree Care Business Network (FB Group)", "channel": "FB Group", "note": "High 1-4 truck owner concentration", "url": "https://www.facebook.com/groups/feed/"},
+        {"name": "Craigslist — Skilled Trade / Small Biz Ads", "channel": "Craigslist", "note": "Use Hook D; post in target metro Skilled Trade", "url": "https://www.craigslist.org/about/sites"},
+        {"name": "Facebook Marketplace — Commercial Tree Equipment", "channel": "Marketplace", "note": "Use Hook E; catches owners browsing chippers/trucks", "url": "https://www.facebook.com/marketplace/create"},
+        {"name": "Canopy Command Facebook Business Page", "channel": "Auto API", "note": "Direct Save & Post via Meta Page token", "url": "https://business.facebook.com/"},
+    ]
+    d8_url = os.environ.get("D8_PUBLIC_URL", "https://canopy-command-d8.onrender.com")
+    return render_template(
+        "d9_outreach.html",
+        pricing=STAGE_1_PRICING,
+        clusters=_d9_investigate_clusters(),
+        stats=stats,
+        default_angle=default_angle,
+        targets=targets,
+        d8_url=d8_url,
+        history=list(reversed(entries[-10:])),
+    )
+
+@app.route("/api/d9/save-and-post", methods=["POST"])
+def api_d9_save_and_post():
+    import urllib.request
+    import urllib.parse
+    import json
+    from datetime import datetime, timezone
+
+    data = request.get_json(silent=True) or {}
+    region = str(data.get("region", "")).strip()
+    angle = str(data.get("angle", "")).strip()
+    mode = str(data.get("mode", "auto_page")).strip()
+    resulting_post = str(data.get("resulting_post", "")).strip()
+
+    if not resulting_post:
+        return jsonify({"ok": False, "error": "Resulting post text cannot be empty."}), 400
+
+    entries = _d9_load_log()
+    stats = _d9_daily_stats(entries)
+
+    if mode == "auto_page" and stats["auto_used"] >= stats["auto_cap"]:
+        return jsonify({"ok": False, "error": f"Daily auto-post limit reached ({stats['auto_cap']}/day) to protect account health."}), 429
+    if mode == "manual_group" and stats["manual_used"] >= stats["manual_cap"]:
+        return jsonify({"ok": False, "error": f"Daily group share limit reached ({stats['manual_cap']}/day) to avoid spam flags."}), 429
+
+    publish_note = "Saved complete resulting post to D9 log & copied to clipboard for group posting."
+    external_post_id = None
+
+    if mode == "auto_page":
+        page_id = os.environ.get("META_PAGE_ID", "").strip()
+        page_token = os.environ.get("META_PAGE_ACCESS_TOKEN", "").strip()
+        if page_id and page_token:
+            try:
+                api_url = f"https://graph.facebook.com/v21.0/{page_id}/feed"
+                form_data = urllib.parse.urlencode({"message": resulting_post, "access_token": page_token}).encode("utf-8")
+                req = urllib.request.Request(api_url, data=form_data, method="POST")
+                with urllib.request.urlopen(req, timeout=12) as resp:
+                    resp_json = json.loads(resp.read().decode("utf-8"))
+                    external_post_id = resp_json.get("id")
+                    publish_note = f"Published live to Facebook Business Page (Post ID: {external_post_id}) and saved resulting post."
+            except Exception as exc:
+                publish_note = f"Saved resulting post locally (Meta API note: {exc})."
+        else:
+            publish_note = "Saved complete resulting post to D9 log (add META_PAGE_ID & META_PAGE_ACCESS_TOKEN in Render env to auto-publish live)."
+
+    record = {
+        "region": region,
+        "angle": angle,
+        "mode": mode,
+        "resulting_post": resulting_post,
+        "external_post_id": external_post_id,
+        "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    }
+    entries.append(record)
+    _d9_save_log(entries)
+    new_stats = _d9_daily_stats(entries)
+    return jsonify({"ok": True, "message": publish_note, "record": record, "stats": new_stats})
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
