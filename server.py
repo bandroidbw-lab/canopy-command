@@ -1630,6 +1630,11 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
     def _add_rec(rec, fallback_zip="", is_seed=False):
         if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock"):
             return
+        if "has_structure" in rec and not rec.get("has_structure"):
+            return
+        owner_val = str(rec.get("homeowner") or rec.get("owner_name") or "").strip()
+        if ("homeowner" in rec or "owner_name" in rec) and not owner_val:
+            return
         if is_seed and not rec.get("verified") and not include_unverified:
             return
         rz = str(rec.get("zip") or rec.get("postal_code") or fallback_zip or "").strip()
