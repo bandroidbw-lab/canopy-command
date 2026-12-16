@@ -1591,6 +1591,24 @@ def _is_verified_sellable_lead(rec, enforce_dns_buffer=True):
     return True
 
 
+def filter_sellable_leads(records, enforce_dns_buffer=True):
+    """Automatically filter and deduplicate any lead list so only verified sellable leads pass."""
+    out = []
+    seen = set()
+    for rec in (records or []):
+        if not isinstance(rec, dict):
+            continue
+        if not _is_verified_sellable_lead(rec, enforce_dns_buffer=enforce_dns_buffer):
+            continue
+        z = str(rec.get("zip") or rec.get("postal_code") or "").strip()[:5]
+        key = (_norm_street_key(rec), z)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(rec)
+    return out
+
+
 def _tenant_can_receive_leads(tenant):
     if not isinstance(tenant, dict):
         return False, "Invalid tenant record"
