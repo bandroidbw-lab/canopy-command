@@ -1,10 +1,11 @@
 import os
+import json
 from pathlib import Path
 import pytest
 from playwright.sync_api import Page, expect
 
 BASE_URL = os.environ.get("TEST_BASE_URL", "http://127.0.0.1:5000")
-D8_FILE_URI = Path("d8-site/index.html").resolve().as_uri()
+D8_URL = os.environ.get("TEST_D8_URL", Path("d8-site/index.html").resolve().as_uri())
 TEST_USERNAME = os.environ.get("TEST_USERNAME", "")
 TEST_PASSWORD = os.environ.get("TEST_PASSWORD", "")
 
@@ -25,11 +26,20 @@ def _login_to_d2(page: Page):
     assert "/login" not in page.url, "D2 login failed — check TEST_USERNAME and TEST_PASSWORD."
 
 
-def test_d8_static_site_cluster_preview_and_agreement(page: Page):
+def test_d8_site_cluster_preview_and_supabase_payload(page: Page):
     errors = []
+    captured_payloads = []
     page.on("pageerror", lambda err: errors.append(str(err)))
 
-    page.goto(D8_FILE_URI)
+    # Intercept Supabase REST insert so automated tests verify the exact payload without polluting production DB
+    def handle_supabase(route):
+        body = route.request.post_data_json
+        captured_payloads.append(body)
+        route.fulfill(status=201, content_type="application/json", body="")
+
+    page.route("**/rest/v1/d8_pilot_leads*", handle_supabase)
+
+    page.goto(D8_URL)
     expect(page.locator("h1")).to_contain_text("$1.00")
 
     # Test ROI calculator sliders
@@ -50,6 +60,12 @@ def test_d8_static_site_cluster_preview_and_agreement(page: Page):
     page.check("#agreeTerms")
     page.click("#pilotForm button[type='submit']")
     expect(page.locator("#successBanner")).to_be_visible()
+
+    assert len(captured_payloads) == 1, "Expected 1 Supabase insert request from D8 form"
+    sent = captured_payloads[0]
+    assert sent["company_name"] == "Test Ridge Tree Care"
+    assert sent["primary_zip"] == "28150"
+    assert sent["agreed_terms"] is True
     assert not errors, f"Uncaught JS errors on D8: {errors}"
 
 
@@ -87,12 +103,10 @@ def test_authenticated_d2_buy_leads_drawer_zip_counts_and_nav(page: Page):
     page.goto(f"{BASE_URL}/d2")
     page.wait_for_load_state("networkidle")
 
-    # Open hamburger drawer if collapsed
     ham_open = page.locator("#d2-ham-open, [data-drawer-open], button:has-text('Menu')").first
     if ham_open.count() > 0 and ham_open.is_visible():
         ham_open.click()
 
-    # Check Buy Leads drawer / details accordion & ZIP counts (28150 / Shelby cluster)
     buy_leads_toggle = page.locator("summary:has-text('Buy Leads'), a:has-text('Buy Leads'), button:has-text('Buy Leads')").first
     expect(buy_leads_toggle).to_be_visible()
     buy_leads_toggle.click()
@@ -102,7 +116,6 @@ def test_authenticated_d2_buy_leads_drawer_zip_counts_and_nav(page: Page):
         "Expected Shelby cluster ZIP counts (28150/28152/28073/28086/28090) in D2 Buy Leads view."
     )
 
-    # Verify D3, D5, D7, and D9 navigation links resolve without 404 or 500
     nav_hrefs = page.eval_on_selector_all(
         "a[href]",
         "els => [...new Set(els.map(e => e.getAttribute('href')).filter(h => h && h.startsWith('/')))]"

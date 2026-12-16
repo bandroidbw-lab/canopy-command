@@ -3,935 +3,444 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Canopy Command — Stage 1 Exclusive Tree Territory Pilot ($1.00 to Start)</title>
-  <meta name="description" content="Lock your Center Seed ZIP + up to 5 Adjoining ZIPs. $1.00 to start, $0/mo ZIP hold during your 20-lead trial ($8.00/lead SMS included), then $99/mo Stage 1 Founding Cluster Lock." />
+  <title>Canopy Command — Stage 1 Exclusive 6-ZIP Tree Territory ($1.00 to Start)</title>
   <style>
     :root {
-      --bg-deep: #0b1120;
-      --bg-slate: #0f172a;
-      --bg-card: #1e293b;
-      --bg-card-alt: #162033;
-      --border: #334155;
-      --text-main: #f8fafc;
-      --text-muted: #cbd5e1;
-      --text-dim: #94a3b8;
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #1a2234;
+      --border: #273248;
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --dim: #94a3b8;
       --amber: #f59e0b;
       --amber-hover: #d97706;
       --emerald: #10b981;
       --emerald-soft: rgba(16, 185, 129, 0.14);
-      --sky: #38bdf8;
-      --sky-soft: rgba(56, 189, 248, 0.12);
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-      background: var(--bg-deep);
-      color: var(--text-main);
-      line-height: 1.55;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
-
     a { color: inherit; text-decoration: none; }
-    .container { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
 
+    /* Minimal Top Bar */
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      background: rgba(11, 17, 32, 0.93);
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(9, 13, 22, 0.92);
       backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
     }
     .topbar-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      height: 64px;
-      gap: 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 60px; gap: 12px;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 800;
-      font-size: 1.1rem;
-      letter-spacing: 0.02em;
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; letter-spacing: 0.03em; font-size: 1rem; }
+    .tag {
+      background: rgba(245, 158, 11, 0.16); color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; text-transform: uppercase;
     }
-    .brand-badge {
-      background: var(--amber);
-      color: #0b1120;
-      font-weight: 900;
-      font-size: 0.72rem;
-      padding: 3px 8px;
-      border-radius: 5px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-    }
-    .nav-actions { display: flex; align-items: center; gap: 14px; }
-    .nav-link { font-size: 0.9rem; color: var(--text-muted); font-weight: 600; }
-    .nav-link:hover { color: var(--amber); }
+    .nav { display: flex; align-items: center; gap: 18px; font-size: 0.88rem; color: var(--muted); font-weight: 600; }
+    .nav a:hover { color: var(--amber); }
 
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      font-weight: 800;
-      border-radius: 8px;
-      padding: 12px 20px;
-      cursor: pointer;
-      border: none;
-      transition: transform 0.12s ease, background 0.15s ease;
-      font-size: 0.98rem;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 800; border-radius: 8px; padding: 11px 18px; cursor: pointer;
+      border: none; font-size: 0.94rem; transition: background 0.15s ease, transform 0.1s ease;
     }
     .btn:active { transform: translateY(1px); }
-    .btn-amber {
-      background: var(--amber);
-      color: #0b1120;
-      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.25);
-    }
+    .btn-amber { background: var(--amber); color: #090d16; }
     .btn-amber:hover { background: var(--amber-hover); }
-    .btn-outline {
-      background: transparent;
-      color: var(--text-main);
-      border: 1px solid var(--border);
-    }
-    .btn-outline:hover { border-color: var(--amber); color: var(--amber); }
-    .btn-sm { padding: 8px 14px; font-size: 0.88rem; }
+    .btn-sm { padding: 7px 13px; font-size: 0.84rem; }
 
+    /* Compact Split Hero + Live Territory Check */
     .hero {
-      position: relative;
-      padding: 60px 0 54px;
+      padding: 40px 0 44px;
       border-bottom: 1px solid var(--border);
       background:
-        linear-gradient(180deg, rgba(11, 17, 32, 0.87) 0%, rgba(15, 23, 42, 0.95) 68%, #0b1120 100%),
-        url("https://images.pexels.com/photos/5976315/pexels-photo-5976315.jpeg?auto=compress&cs=tinysrgb&w=1400") center/cover no-repeat;
+        radial-gradient(circle at 18% 15%, rgba(245, 158, 11, 0.09), transparent 45%),
+        radial-gradient(circle at 85% 25%, rgba(16, 185, 129, 0.08), transparent 45%),
+        var(--bg);
     }
     .hero-grid {
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 36px;
-      align-items: center;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 32px;
+      align-items: start;
     }
     .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--emerald-soft);
-      border: 1px solid rgba(16, 185, 129, 0.4);
+      display: inline-block;
       color: #6ee7b7;
-      font-size: 0.8rem;
-      font-weight: 800;
-      padding: 5px 12px;
-      border-radius: 999px;
-      margin-bottom: 16px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
+      background: var(--emerald-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 0.76rem; font-weight: 800; padding: 4px 11px;
+      border-radius: 999px; text-transform: uppercase; letter-spacing: 0.05em;
+      margin-bottom: 14px;
     }
     h1 {
-      font-size: clamp(2rem, 4vw, 2.95rem);
-      line-height: 1.14;
-      font-weight: 900;
-      margin-bottom: 16px;
-      letter-spacing: -0.02em;
+      font-size: clamp(1.9rem, 3.6vw, 2.7rem);
+      font-weight: 900; line-height: 1.13; letter-spacing: -0.02em;
+      margin-bottom: 14px;
     }
     h1 span { color: var(--amber); }
-    .hero-sub {
-      font-size: 1.08rem;
-      color: var(--text-muted);
-      margin-bottom: 22px;
-      max-width: 600px;
-    }
-    .hero-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 26px;
-    }
-    .pill {
-      background: rgba(30, 41, 59, 0.92);
-      border: 1px solid var(--border);
-      padding: 7px 12px;
-      border-radius: 7px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-    .pill strong { color: var(--emerald); }
+    .lead-copy { color: var(--muted); font-size: 1rem; margin-bottom: 20px; }
 
-    .offer-card {
-      background: var(--bg-card);
-      border: 2px solid var(--amber);
+    .price-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      margin-bottom: 20px;
+    }
+    .price-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px;
+    }
+    .price-box small { display: block; font-size: 0.72rem; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+    .price-box strong { display: block; font-size: 1.22rem; color: var(--text); font-weight: 900; margin-top: 2px; }
+    .price-box span { font-size: 0.78rem; color: #6ee7b7; font-weight: 600; }
+
+    .bullets { list-style: none; display: grid; gap: 9px; font-size: 0.91rem; color: var(--muted); margin-bottom: 22px; }
+    .bullets li { display: flex; gap: 9px; align-items: flex-start; }
+    .bullets b { color: var(--emerald); }
+
+    /* Live Preview Card inside Left Column */
+    .preview-panel {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .preview-top {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; gap: 8px;
+    }
+    .status-pill {
+      font-size: 0.76rem; font-weight: 800; color: #6ee7b7;
+      background: var(--emerald-soft); padding: 3px 9px; border-radius: 999px;
+    }
+    .zip-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .zip-chip {
+      font-size: 0.8rem; font-weight: 700; padding: 4px 9px; border-radius: 6px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+    }
+    .zip-chip.primary { border-color: var(--amber); color: #fcd34d; background: rgba(245, 158, 11, 0.12); }
+
+    /* Right Column: Clean Checkout Form */
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--amber);
       border-radius: 14px;
-      padding: 26px;
+      padding: 24px;
       box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
     }
-    .offer-tag {
-      display: inline-block;
-      background: rgba(245, 158, 11, 0.16);
-      color: #fcd34d;
-      font-weight: 800;
-      font-size: 0.78rem;
-      padding: 4px 10px;
-      border-radius: 5px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      margin-bottom: 10px;
+    .form-card h2 { font-size: 1.25rem; font-weight: 900; margin-bottom: 4px; }
+    .form-sub { font-size: 0.86rem; color: var(--dim); margin-bottom: 16px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.82rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .field input {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--bg);
+      color: var(--text); font-size: 0.94rem;
     }
-    .price-row {
-      display: flex;
-      align-items: baseline;
-      gap: 10px;
-      margin-bottom: 4px;
-    }
-    .price-big {
-      font-size: 2.65rem;
-      font-weight: 900;
-      color: var(--text-main);
-      line-height: 1;
-    }
-    .price-unit {
-      font-size: 0.98rem;
-      color: var(--text-muted);
-      font-weight: 700;
-    }
-    .offer-note {
-      font-size: 0.92rem;
-      color: #6ee7b7;
-      font-weight: 700;
-      margin-bottom: 14px;
-    }
-    .tier-callout {
-      background: var(--bg-deep);
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      padding: 11px 13px;
-      margin-bottom: 16px;
-      font-size: 0.88rem;
-      color: var(--text-muted);
-    }
-    .tier-callout strong { color: #fcd34d; }
-    .offer-list {
-      list-style: none;
-      display: grid;
-      gap: 10px;
-      margin-bottom: 20px;
-      font-size: 0.92rem;
-      color: var(--text-muted);
-    }
-    .offer-list li {
-      display: flex;
-      align-items: flex-start;
-      gap: 9px;
-    }
-    .check {
-      color: var(--emerald);
-      font-weight: 900;
-      flex-shrink: 0;
-    }
+    .field input:focus { outline: none; border-color: var(--amber); }
+    .row-2 { display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 10px; }
 
-    section { padding: 58px 0; border-bottom: 1px solid rgba(51, 65, 85, 0.55); }
-    .sec-head { max-width: 740px; margin-bottom: 32px; }
-    .sec-kicker {
-      color: var(--amber);
-      font-weight: 800;
-      font-size: 0.82rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      margin-bottom: 8px;
-    }
-    h2 {
-      font-size: clamp(1.55rem, 3vw, 2.2rem);
-      font-weight: 900;
-      line-height: 1.2;
-      margin-bottom: 10px;
-    }
-    .sec-desc { color: var(--text-muted); font-size: 1.02rem; }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 20px;
-    }
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 24px;
-    }
-    .card h3 {
-      font-size: 1.14rem;
-      font-weight: 800;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .card p { color: var(--text-muted); font-size: 0.94rem; }
-    .badge-sky {
-      background: var(--sky-soft);
-      color: var(--sky);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      font-size: 0.74rem;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 5px;
-      text-transform: uppercase;
-    }
-    .badge-amber {
-      background: rgba(245, 158, 11, 0.15);
-      color: #fcd34d;
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      font-size: 0.74rem;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 5px;
-      text-transform: uppercase;
-    }
-
-    .filter-box {
-      margin-top: 24px;
-      background: var(--bg-card-alt);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 24px;
-    }
-    .filter-box h3 { font-size: 1.08rem; margin-bottom: 14px; color: var(--text-main); }
-    .filter-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 18px;
-    }
-    .filter-item strong {
-      display: block;
-      color: var(--emerald);
-      font-size: 0.96rem;
-      margin-bottom: 4px;
-    }
-    .filter-item span { font-size: 0.9rem; color: var(--text-muted); }
-
-    .compare-wrap {
-      display: grid;
-      grid-template-columns: 1.1fr 0.9fr;
-      gap: 24px;
-      align-items: start;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      font-size: 0.92rem;
-    }
-    th, td {
-      padding: 13px 14px;
-      text-align: left;
-      border-bottom: 1px solid var(--border);
-    }
-    th {
-      background: #162033;
-      color: var(--text-dim);
-      font-size: 0.8rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    tr.highlight-row {
-      background: rgba(16, 185, 129, 0.1);
-    }
-    tr.highlight-row td {
-      color: var(--text-main);
-      font-weight: 700;
-      border-bottom: none;
-    }
-
-    .calc-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 24px;
-    }
-    .calc-card h3 { font-size: 1.15rem; margin-bottom: 14px; }
-    .slider-group { margin-bottom: 16px; }
-    .slider-label {
-      display: flex;
-      justify-content: space-between;
-      font-size: 0.9rem;
-      font-weight: 700;
-      margin-bottom: 6px;
-      color: var(--text-muted);
-    }
-    .slider-label span { color: var(--amber); }
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--amber);
-      cursor: pointer;
-    }
-    .calc-results {
-      background: var(--bg-deep);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin-top: 10px;
-    }
-    .calc-stat small {
-      display: block;
-      font-size: 0.78rem;
-      color: var(--text-dim);
-      text-transform: uppercase;
-    }
-    .calc-stat strong {
-      font-size: 1.35rem;
-      color: var(--emerald);
-      font-weight: 900;
-    }
-
-    .apply-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 28px;
-      align-items: start;
-    }
-    .form-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 28px;
-    }
-    .field { margin-bottom: 15px; }
-    .field label {
-      display: block;
-      font-size: 0.88rem;
-      font-weight: 700;
-      margin-bottom: 6px;
-      color: var(--text-muted);
-    }
-    .field label .req { color: var(--amber); }
-    .field input[type="text"],
-    .field input[type="tel"] {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--bg-deep);
-      color: var(--text-main);
-      font-size: 0.98rem;
-    }
-    .field input:focus {
-      outline: none;
-      border-color: var(--amber);
-    }
     .agree-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      margin: 16px 0 18px;
-      font-size: 0.88rem;
-      color: var(--text-muted);
-      background: var(--bg-deep);
-      border: 1px solid var(--border);
-      padding: 12px;
-      border-radius: 8px;
+      display: flex; align-items: flex-start; gap: 9px;
+      background: var(--bg); border: 1px solid var(--border);
+      padding: 10px 11px; border-radius: 8px; margin: 12px 0 14px;
+      font-size: 0.81rem; color: var(--muted);
     }
-    .agree-row input[type="checkbox"] {
-      margin-top: 3px;
-      width: 17px;
-      height: 17px;
-      accent-color: var(--amber);
-      flex-shrink: 0;
-      cursor: pointer;
-    }
-    .agree-row a {
-      color: var(--amber);
-      text-decoration: underline;
-    }
-
-    .territory-card {
-      background: var(--bg-card-alt);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 26px;
-    }
-    .territory-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 14px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    .status-dot {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.82rem;
-      font-weight: 800;
-      color: var(--emerald);
-      background: var(--emerald-soft);
-      padding: 4px 10px;
-      border-radius: 999px;
-    }
-    .zip-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 14px 0 18px;
-    }
-    .zip-chip {
-      padding: 6px 11px;
-      border-radius: 7px;
-      font-size: 0.86rem;
-      font-weight: 700;
-      border: 1px solid var(--border);
-      background: var(--bg-card);
-      color: var(--text-muted);
-    }
-    .zip-chip.primary {
-      border-color: var(--amber);
-      background: rgba(245, 158, 11, 0.15);
-      color: #fcd34d;
-    }
-    .territory-summary {
-      background: var(--bg-deep);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 15px;
-      font-size: 0.9rem;
-      color: var(--text-muted);
-      display: grid;
-      gap: 8px;
-    }
+    .agree-row input { margin-top: 3px; accent-color: var(--amber); width: 15px; height: 15px; flex-shrink: 0; }
+    .agree-row a { color: var(--amber); text-decoration: underline; }
 
     .success-banner {
-      display: none;
-      margin-top: 16px;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid var(--emerald);
-      border-radius: 10px;
-      padding: 18px;
-      color: #ecfdf5;
+      display: none; margin-top: 12px; padding: 13px; border-radius: 8px;
+      background: rgba(16, 185, 129, 0.14); border: 1px solid var(--emerald);
+      font-size: 0.86rem; color: #ecfdf5;
     }
-    .success-banner h4 { color: #6ee7b7; margin-bottom: 6px; font-size: 1.05rem; }
+    .success-banner strong { display: block; color: #6ee7b7; margin-bottom: 3px; }
 
-    .agreement-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 16px;
-    }
-    .clause {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 18px 20px;
-    }
-    .clause h4 {
-      font-size: 0.98rem;
-      font-weight: 800;
-      color: var(--text-main);
-      margin-bottom: 6px;
-    }
-    .clause p {
-      font-size: 0.89rem;
-      color: var(--text-muted);
-    }
+    /* Compact Tabs / Grid Section */
+    .sec { padding: 44px 0; border-bottom: 1px solid var(--border); }
+    .sec-title { font-size: 1.45rem; font-weight: 900; margin-bottom: 6px; }
+    .sec-sub { color: var(--dim); font-size: 0.93rem; margin-bottom: 22px; }
 
-    footer {
-      padding: 36px 0 48px;
-      color: var(--text-dim);
-      font-size: 0.86rem;
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .mini-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px;
     }
-    .disclaimer-box {
-      background: rgba(30, 41, 59, 0.55);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px 18px;
-      margin-bottom: 18px;
-      line-height: 1.5;
-      color: var(--text-muted);
+    .mini-card .kicker { font-size: 0.72rem; font-weight: 800; color: var(--amber); text-transform: uppercase; margin-bottom: 5px; }
+    .mini-card h3 { font-size: 0.98rem; font-weight: 800; margin-bottom: 6px; }
+    .mini-card p { font-size: 0.84rem; color: var(--muted); }
+
+    .split-2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 20px; align-items: start; }
+    table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 0.87rem; }
+    th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface-2); color: var(--dim); font-size: 0.74rem; text-transform: uppercase; }
+    tr.win { background: rgba(16, 185, 129, 0.11); font-weight: 700; }
+
+    .calc { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+    .calc h3 { font-size: 1rem; margin-bottom: 12px; }
+    .s-row { margin-bottom: 12px; }
+    .s-lbl { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+    .s-lbl span { color: var(--amber); }
+    input[type="range"] { width: 100%; accent-color: var(--amber); }
+    .calc-out { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+    .calc-out small { display: block; font-size: 0.72rem; color: var(--dim); text-transform: uppercase; }
+    .calc-out strong { font-size: 1.25rem; color: var(--emerald); font-weight: 900; }
+
+    /* Clean Accordion Agreement */
+    details.terms-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 18px;
     }
+    details.terms-box summary {
+      cursor: pointer; font-weight: 800; font-size: 0.96rem; color: var(--text);
+      list-style: none; display: flex; justify-content: space-between; align-items: center;
+    }
+    details.terms-box summary::-webkit-details-marker { display: none; }
+    .clauses {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+      margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+    }
+    .clause { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; font-size: 0.83rem; color: var(--muted); }
+    .clause strong { display: block; color: var(--text); margin-bottom: 3px; }
+
+    footer { padding: 28px 0 40px; color: var(--dim); font-size: 0.8rem; }
+    .notice { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; color: var(--muted); }
 
     @media (max-width: 900px) {
-      .hero-grid, .compare-wrap, .apply-grid, .grid-2, .filter-grid, .agreement-grid {
-        grid-template-columns: 1fr;
-      }
-      .nav-link.hide-mobile { display: none; }
+      .hero-grid, .split-2, .grid-4, .clauses, .price-strip, .row-2 { grid-template-columns: 1fr; }
+      .nav a.hide-m { display: none; }
     }
   </style>
 </head>
 <body>
-
   <header class="topbar">
-    <div class="container topbar-inner">
-      <a href="#" class="brand">
-        <span>CANOPY COMMAND</span>
-        <span class="brand-badge">Stage 1 Pilot</span>
-      </a>
-      <nav class="nav-actions">
-        <a href="#how-it-works" class="nav-link hide-mobile">How Flagging Works</a>
-        <a href="#boards" class="nav-link hide-mobile">4 Live Boards</a>
-        <a href="#compare" class="nav-link hide-mobile">Pricing &amp; ROI</a>
-        <a href="#agreement" class="nav-link hide-mobile">Pilot Agreement</a>
+    <div class="wrap topbar-inner">
+      <a href="#" class="brand">CANOPY COMMAND <span class="tag">Stage 1 Pilot</span></a>
+      <nav class="nav">
+        <a href="#system" class="hide-m">4 Live Boards</a>
+        <a href="#roi" class="hide-m">Pricing &amp; ROI</a>
+        <a href="#agreement" class="hide-m">Pilot Terms</a>
         <a href="#apply" class="btn btn-amber btn-sm">$1.00 Territory Lock</a>
       </nav>
     </div>
   </header>
 
-  <section class="hero">
-    <div class="container hero-grid">
+  <section class="hero" id="apply">
+    <div class="wrap hero-grid">
       <div>
-        <div class="eyebrow">Stage 1 Founding Tier &bull; Limited Territory Slots</div>
-        <h1>Lock Your Exclusive ZIP Cluster &mdash; <span>$1.00</span> to Start.</h1>
-        <p class="hero-sub">
-          Start with <strong>20 verified tree hazard and tree-of-concern leads</strong> at <strong>$8.00/lead all-in (SMS included)</strong> with <strong>$0/month territory hold during your trial</strong>. After your 20-lead trial, lock your <strong>Center Seed ZIP + up to 5 Adjoining ZIPs</strong> at the Stage 1 Founding Rate of <strong>$99.00/month</strong> total.
+        <div class="eyebrow">Exclusive 6-ZIP Territory Lock</div>
+        <h1>Lock Your Tree Territory &mdash; <span>$1.00</span> to Start.</h1>
+        <p class="lead-copy">
+          Get <strong>20 verified residential tree hazard &amp; canopy-concern leads</strong> clustered around your yard at <strong>$8.00/lead all-in (SMS included)</strong>. Monthly ZIP hold is <strong>$0/mo during your trial</strong>, then <strong>$99/mo</strong> flat for your Center ZIP + up to 5 Adjoining ZIPs.
         </p>
-        <div class="hero-pills">
-          <div class="pill"><strong>$1.00</strong> Card Hold (Credited)</div>
-          <div class="pill"><strong>$0/mo</strong> ZIP Hold During Trial</div>
-          <div class="pill"><strong>$99/mo</strong> 6-ZIP Cluster After Trial</div>
-          <div class="pill"><strong>20 Leads</strong> @ $8.00 All-In</div>
-        </div>
-        <div style="display:flex; flex-wrap:wrap; gap:12px;">
-          <a href="#apply" class="btn btn-amber">Preview Your 6-ZIP Cluster &amp; Start for $1</a>
-          <a href="#agreement" class="btn btn-outline">Read Stage 1 Pilot Agreement</a>
-        </div>
-      </div>
 
-      <aside class="offer-card">
-        <div class="offer-tag">Stage 1 Founding Pilot Offer</div>
-        <div class="price-row">
-          <div class="price-big">$1.00</div>
-          <div class="price-unit">to reserve &bull; credited to trial</div>
+        <div class="price-strip">
+          <div class="price-box">
+            <small>Start Hold</small>
+            <strong>$1.00</strong>
+            <span>Credited to trial</span>
+          </div>
+          <div class="price-box">
+            <small>20-Lead Pool</small>
+            <strong>$8.00 / lead</strong>
+            <span>$160 total &bull; SMS incl.</span>
+          </div>
+          <div class="price-box">
+            <small>6-ZIP Cluster</small>
+            <strong>$0 &rarr; $99/mo</strong>
+            <span>$0 trial, $99/mo after</span>
+          </div>
         </div>
-        <div class="offer-note">Then 20 Leads @ $8.00/Lead ($160 Total, SMS Included)</div>
-        <div class="tier-callout">
-          <strong>Monthly Territory Hold:</strong> <strong>$0.00/month</strong> waived during your 20-lead trial. After trial, retain exclusive lock on your <strong>Center Seed ZIP + up to 5 Adjoining ZIPs</strong> for <strong>$99.00/month</strong> total (Stage 1 Founding Rate; extra ZIPs $25/mo).
-        </div>
-        <ul class="offer-list">
-          <li><span class="check">&#10003;</span><span><strong>20 Leads Regardless of ZIP Capacity:</strong> Anchored at your yard address with clear Primary + Adjoining ZIP mapping.</span></li>
-          <li><span class="check">&#10003;</span><span><strong>Hazards + Trees of Concern:</strong> Real residential lots flagged for urgent removals or preventive canopy work.</span></li>
-          <li><span class="check">&#10003;</span><span><strong>All 4 Live Boards Included:</strong> Owner Board, Field Canvassing (D3), Estimator Queue (D5), and Home Callback Desk (D7).</span></li>
-          <li><span class="check">&#10003;</span><span><strong>Month-to-Month Freedom:</strong> No long-term contracts; cancel future monthly holds anytime.</span></li>
+
+        <ul class="bullets">
+          <li><b>&#10003;</b><span><strong>Pre-Flagged Residential Lots:</strong> Urgent dead/leaning hazard trees plus preventive roof-overhang concerns&mdash;no vacant lots or duplicates.</span></li>
+          <li><b>&#10003;</b><span><strong>Tight Yard-Anchored Clustering:</strong> 20 leads regardless of ZIP capacity, grouped in your Center Seed ZIP + up to 5 Adjoining ZIPs.</span></li>
+          <li><b>&#10003;</b><span><strong>All 4 Crew &amp; Office Boards Included:</strong> Owner Board, Field Canvassing (D3), Estimator Queue (D5), and Home Callback Desk (D7).</span></li>
         </ul>
-        <a href="#apply" class="btn btn-amber" style="width:100%;">Reserve My Stage 1 Territory ($1.00)</a>
-      </aside>
-    </div>
-  </section>
 
-  <section id="how-it-works">
-    <div class="container">
-      <div class="sec-head">
-        <div class="sec-kicker">Plain-English Lead Quality</div>
-        <h2>How Trees Are Flagged &amp; Filtered Before You Spend a Dollar</h2>
-        <p class="sec-desc">No scraped phone books and no mystery buzzwords. Every lead in your 20-lead starter pool fits one of two clear categories and passes three common-sense checks.</p>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h3><span class="badge-amber">Urgent</span> How Hazard Trees Are Flagged</h3>
-          <p>
-            We flag residential properties showing clear signs of high-risk tree trouble&mdash;dead or dying crowns, heavy lean toward a roof or driveway, storm-damaged limbs, or overgrown trees crowding structures and service drops. Instead of guessing which streets to drive down, your crew sees lots that already have visible removal urgency.
-          </p>
-        </div>
-        <div class="card">
-          <h3><span class="badge-sky">Preventive</span> How Trees of Concern Work</h3>
-          <p>
-            Not every tree is falling tomorrow, so we also flag properties with Preventive &amp; Maintenance Concerns&mdash;dense canopy overhang above roofs, limbs rubbing siding or gutters, crowded yard trees, and root or clearance issues homeowners want cleaned up before storm season hits.
-          </p>
-        </div>
-      </div>
-
-      <div class="filter-box">
-        <h3>Plain-English Validity Filters (Why You Don't Waste Fuel or Time)</h3>
-        <div class="filter-grid">
-          <div class="filter-item">
-            <strong>1. Real Residential Property Match</strong>
-            <span>Filters out vacant lots, commercial parks, and duplicate entries so your estimator only visits real homeowners.</span>
-          </div>
-          <div class="filter-item">
-            <strong>2. Reachable Homeowner Contact</strong>
-            <span>Confirms a valid, callable and textable homeowner phone number and automatically blocks any opt-out requests.</span>
-          </div>
-          <div class="filter-item">
-            <strong>3. Tight Drive-Time Clustering</strong>
-            <span>Groups your 20 starter leads in your Center Seed ZIP and immediate adjoining ZIPs around your yard&mdash;never scattered across the county.</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="boards">
-    <div class="container">
-      <div class="sec-head">
-        <div class="sec-kicker">Included With Your 20 Leads</div>
-        <h2>Four Simple Boards Built for Tree Crews &amp; Home Offices</h2>
-        <p class="sec-desc">Nothing to install and no expensive phone hardware to buy. Run everything from your smartphone, tablet, or home computer on Day 1.</p>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h3><span class="badge-amber">Owner</span> 1. Owner Command Board</h3>
-          <p>
-            <strong>Your home base on phone or laptop.</strong> See your locked 6-ZIP cluster, remaining leads in your 20-lead starter pool, today's booked estimates, and overall job scoreboard&mdash;plus one-tap switches to add or lock out crew logins anytime.
-          </p>
-        </div>
-
-        <div class="card">
-          <h3><span class="badge-sky">D3 Live</span> 2. Field Canvassing Board</h3>
-          <p>
-            <strong>Turn one active tree job into two or three on the same block.</strong> Gives your ground person or crew a simple neighborhood map and door-knocking list around the street you're already working, logging quick yard conversations and booking next-door estimates right from their phone.
-          </p>
-        </div>
-
-        <div class="card">
-          <h3><span class="badge-sky">D5 Live</span> 3. Estimator &amp; Inspection Board</h3>
-          <p>
-            <strong>Your clean daily schedule and bid sheet.</strong> Shows every booked appointment in time order with the homeowner's name, address, phone number, and exact flagged tree hazard or concern&mdash;while automatically preventing double-booked time slots.
-          </p>
-        </div>
-
-        <div class="card">
-          <h3><span class="badge-sky">D7 Live</span> 4. Office-at-Home Callback Desk</h3>
-          <p>
-            <strong>Zero-hardware follow-up from the kitchen table.</strong> Runs on any existing home laptop, tablet, or phone so your spouse or office helper can work warm callbacks and follow up on unsold quotes&mdash;with one-tap calling, a card flip showing the exact trees on the lot, and built-in do-not-call protection.
-          </p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="compare">
-    <div class="container">
-      <div class="sec-head">
-        <div class="sec-kicker">Simple Stage 1 Math</div>
-        <h2>Why $8.00/Lead + $99/Mo Cluster Lock Beats Shared Ads</h2>
-        <p class="sec-desc">Start for $1.00, pay $0/mo territory hold during your 20-lead trial, and keep your whole 6-ZIP cluster locked for $99/month once you see jobs closing.</p>
-      </div>
-
-      <div class="compare-wrap">
-        <div>
-          <table>
-            <thead>
-              <tr>
-                <th>Lead Source</th>
-                <th>Cost / Lead</th>
-                <th>Territory Lock</th>
-                <th>20 Leads Cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Google Search Ads</td>
-                <td>$66 &ndash; $214</td>
-                <td>None (bid war)</td>
-                <td>$1,320 &ndash; $4,280</td>
-              </tr>
-              <tr>
-                <td>Google Local Services (LSA)</td>
-                <td>$36 &ndash; $55</td>
-                <td>Shared w/ up to 4 pros</td>
-                <td>$720 &ndash; $1,100</td>
-              </tr>
-              <tr>
-                <td>Angi / Thumbtack</td>
-                <td>$25 &ndash; $75+</td>
-                <td>Sold to 3&ndash;5+ crews</td>
-                <td>$500 &ndash; $1,500</td>
-              </tr>
-              <tr class="highlight-row">
-                <td>Canopy Command Stage 1</td>
-                <td>$8.00 All-In</td>
-                <td>$0/mo Trial &bull; $99/mo 6-ZIPs</td>
-                <td>$160 ($1 Start)</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="calc-card">
-          <h3>20-Lead Starter ROI Estimator</h3>
-          <div class="slider-group">
-            <div class="slider-label">
-              <label for="ticketRange">Your Average Tree Job Ticket</label>
-              <span id="ticketVal">$1,800</span>
-            </div>
-            <input type="range" id="ticketRange" min="600" max="5000" step="100" value="1800" />
-          </div>
-          <div class="slider-group">
-            <div class="slider-label">
-              <label for="closeRange">Jobs Sold Out of 20 Leads</label>
-              <span id="closeVal">3 jobs (15%)</span>
-            </div>
-            <input type="range" id="closeRange" min="1" max="10" step="1" value="3" />
-          </div>
-          <div class="calc-results">
-            <div class="calc-stat">
-              <small>20-Lead Trial Cost</small>
-              <strong>$160</strong>
-            </div>
-            <div class="calc-stat">
-              <small>Est. Gross Revenue</small>
-              <strong id="revVal">$5,400</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="apply">
-    <div class="container">
-      <div class="sec-head">
-        <div class="sec-kicker">Step 1 &bull; Territory Seed Check</div>
-        <h2>Enter Your Yard Address &amp; ZIP to Preview Your 6-ZIP Cluster</h2>
-        <p class="sec-desc">Enter your yard address and center ZIP below to see your Center Seed ZIP plus up to 5 Adjoining ZIPs covered under the Stage 1 $99/month Founding Rate (waived during your 20-lead trial).</p>
-      </div>
-
-      <div class="apply-grid">
-        <form class="form-card" id="pilotForm">
-          <div class="field">
-            <label for="companyName">Company Name <span class="req">*</span></label>
-            <input type="text" id="companyName" name="company_name" placeholder="e.g., RidgeLine Tree &amp; Stump LLC" required />
-          </div>
-
-          <div class="field">
-            <label for="ownerName">Owner / Contact Name <span class="req">*</span></label>
-            <input type="text" id="ownerName" name="owner_name" placeholder="e.g., Mike Carter" required />
-          </div>
-
-          <div class="field">
-            <label for="mobilePhone">Mobile Phone (for Territory Confirmation Text/Call) <span class="req">*</span></label>
-            <input type="tel" id="mobilePhone" name="mobile_phone" placeholder="(555) 234-5678" required />
-          </div>
-
-          <div class="field">
-            <label for="yardAddress">Yard / Business Street Address <span class="req">*</span></label>
-            <input type="text" id="yardAddress" name="yard_address" placeholder="e.g., 412 Industrial Pkwy, Shelby, NC" required />
-          </div>
-
-          <div class="field">
-            <label for="primaryZip">Center Seed ZIP Code <span class="req">*</span></label>
-            <input type="text" id="primaryZip" name="primary_zip" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" placeholder="e.g., 28150" required />
-          </div>
-
-          <label class="agree-row" for="agreeTerms">
-            <input type="checkbox" id="agreeTerms" required />
-            <span>
-              I agree to the <a href="#agreement">Stage 1 Pilot Territory Agreement</a> ($1.00 start hold credited to my 20-lead pack at $8.00/lead all-in; $0/mo ZIP hold during trial; $99/mo Stage 1 Founding Cluster Lock after trial).
-            </span>
-          </label>
-
-          <button type="submit" class="btn btn-amber" style="width:100%; font-size:1.03rem;">
-            Reserve Territory &amp; Start for $1.00
-          </button>
-
-          <div class="success-banner" id="successBanner">
-            <h4>Stage 1 Territory Hold Request Logged!</h4>
-            <p id="successText">We have logged your Center Seed ZIP and adjoining ZIP cluster and will text/call shortly with your $1.00 verification link to activate your 20-lead trial.</p>
-          </div>
-        </form>
-
-        <aside class="territory-card" id="territoryPreview">
-          <div class="territory-header">
+        <div class="preview-panel">
+          <div class="preview-top">
             <div>
-              <div style="font-size:0.78rem; text-transform:uppercase; color:var(--text-dim); font-weight:800;">Live 6-ZIP Cluster Preview</div>
-              <div id="previewCity" style="font-size:1.2rem; font-weight:900; margin-top:2px;">Enter a 5-digit Center Seed ZIP</div>
+              <div style="font-size:0.72rem; text-transform:uppercase; color:var(--dim); font-weight:800;">Live 6-ZIP Cluster Preview</div>
+              <div id="previewCity" style="font-weight:900; font-size:1rem;">Enter your 5-digit Center Seed ZIP &rarr;</div>
             </div>
-            <div class="status-dot" id="previewStatus">&#9679; Ready to Seed</div>
+            <span class="status-pill" id="previewStatus">&#9679; Ready to Seed</span>
           </div>
-
-          <p style="font-size:0.92rem; color:var(--text-muted);">
-            Your <strong>20-lead starter pool ($160 total, $1.00 credited)</strong> anchors at your yard address. During your trial, monthly territory fees are <strong>$0.00/mo</strong>. Afterward, your entire <strong>Center Seed ZIP + up to 5 Adjoining ZIPs</strong> locks for <strong>$99.00/month</strong> total:
-          </p>
-
+          <div style="font-size:0.81rem; color:var(--dim);">Anchor Yard: <span id="previewAddress" style="color:var(--muted);">Waiting for street address...</span></div>
           <div class="zip-chips" id="zipChips">
             <span class="zip-chip primary">Center Seed ZIP: -----</span>
-            <span class="zip-chip">Up to 5 Adjoining ZIPs populate here</span>
+            <span class="zip-chip">+ Up to 5 Adjoining ZIPs populate live</span>
           </div>
+        </div>
+      </div>
 
-          <div class="territory-summary">
-            <div><strong>Anchor Yard:</strong> <span id="previewAddress">Waiting for street address...</span></div>
-            <div><strong>To Start Today:</strong> $1.00 verification hold (credited to your $160 20-lead pack)</div>
-            <div><strong>Trial Monthly Hold:</strong> $0.00/month waived during your 20-lead starter block</div>
-            <div><strong>Post-Trial Stage 1 Lock:</strong> $99.00/month for Center ZIP + up to 5 Adjoining ZIPs</div>
-            <div><strong>Included Boards:</strong> Owner Board + D3 Field + D5 Estimator + D7 Home Callback</div>
+      <form class="form-card" id="pilotForm">
+        <h2>Reserve Your Stage 1 Territory</h2>
+        <p class="form-sub">No Certificate of Insurance upload required to start. Month-to-month.</p>
+
+        <div class="field">
+          <label for="companyName">Company Name *</label>
+          <input type="text" id="companyName" placeholder="e.g., RidgeLine Tree &amp; Stump LLC" required />
+        </div>
+
+        <div class="field">
+          <label for="ownerName">Owner / Contact Name *</label>
+          <input type="text" id="ownerName" placeholder="e.g., Mike Carter" required />
+        </div>
+
+        <div class="field">
+          <label for="mobilePhone">Mobile Phone (for Territory Confirmation) *</label>
+          <input type="tel" id="mobilePhone" placeholder="(555) 234-5678" required />
+        </div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="yardAddress">Yard Street Address *</label>
+            <input type="text" id="yardAddress" placeholder="412 Industrial Pkwy, Shelby, NC" required />
           </div>
-        </aside>
+          <div class="field">
+            <label for="primaryZip">Center ZIP *</label>
+            <input type="text" id="primaryZip" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" placeholder="28150" required />
+          </div>
+        </div>
+
+        <label class="agree-row" for="agreeTerms">
+          <input type="checkbox" id="agreeTerms" required />
+          <span>I agree to the <a href="#agreement">Stage 1 Pilot Agreement</a> ($1.00 start hold credited to 20 leads @ $8/lead all-in; $0/mo trial hold; $99/mo 6-ZIP lock after trial).</span>
+        </label>
+
+        <button type="submit" class="btn btn-amber" style="width:100%; font-size:1rem;">
+          Reserve Territory &amp; Start for $1.00
+        </button>
+
+        <div class="success-banner" id="successBanner">
+          <strong>Stage 1 Territory Request Logged!</strong>
+          <span id="successText"></span>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="sec" id="system">
+    <div class="wrap">
+      <h2 class="sec-title">4 Live Boards Included on Day 1</h2>
+      <p class="sec-sub">Zero hardware to buy. Runs on any smartphone, tablet, or home computer.</p>
+      <div class="grid-4">
+        <div class="mini-card">
+          <div class="kicker">Owner</div>
+          <h3>1. Owner Board</h3>
+          <p>Tracks your 6-ZIP lock, remaining starter leads, booked bids, and crew login switches.</p>
+        </div>
+        <div class="mini-card">
+          <div class="kicker">D3 Live</div>
+          <h3>2. Field Canvassing</h3>
+          <p>Lets ground crews turn 1 active tree job into 2&ndash;3 estimates on the same street.</p>
+        </div>
+        <div class="mini-card">
+          <div class="kicker">D5 Live</div>
+          <h3>3. Estimator Queue</h3>
+          <p>Clean daily bid schedule with lot notes and automatic double-booking prevention.</p>
+        </div>
+        <div class="mini-card">
+          <div class="kicker">D7 Live</div>
+          <h3>4. Home Callback Desk</h3>
+          <p>Kitchen-table follow-up board with 1-tap calling, lot flip cards, and opt-out protection.</p>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="agreement">
-    <div class="container">
-      <div class="sec-head">
-        <div class="sec-kicker">Plain-English Terms &bull; No Hidden Fine Print</div>
-        <h2>Stage 1 Pilot Territory Agreement</h2>
-        <p class="sec-desc">Clear, straightforward rules designed to protect active tree-service operators and keep territories open for real working crews.</p>
+  <section class="sec" id="roi">
+    <div class="wrap">
+      <h2 class="sec-title">Simple Stage 1 Math vs. Shared Lead Sites</h2>
+      <p class="sec-sub">Lock 6 ZIPs exclusively instead of bidding against 4 other crews on every call.</p>
+      <div class="split-2">
+        <table>
+          <thead>
+            <tr>
+              <th>Lead Source</th>
+              <th>Cost / Lead</th>
+              <th>Territory Lock</th>
+              <th>20 Leads</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Google Search Ads</td>
+              <td>$66 &ndash; $214</td>
+              <td>None (bid war)</td>
+              <td>$1,320 &ndash; $4,280</td>
+            </tr>
+            <tr>
+              <td>Google LSA / Angi</td>
+              <td>$25 &ndash; $75+</td>
+              <td>Shared w/ 3&ndash;5 crews</td>
+              <td>$500 &ndash; $1,500</td>
+            </tr>
+            <tr class="win">
+              <td>Canopy Command Stage 1</td>
+              <td>$8.00 All-In</td>
+              <td>$0/mo Trial &bull; $99/mo 6-ZIPs</td>
+              <td>$160 ($1 Start)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="calc">
+          <h3>20-Lead Starter ROI Estimator</h3>
+          <div class="s-row">
+            <div class="s-lbl"><label for="ticketRange">Avg. Tree Job Ticket</label><span id="ticketVal">$1,800</span></div>
+            <input type="range" id="ticketRange" min="600" max="5000" step="100" value="1800" />
+          </div>
+          <div class="s-row">
+            <div class="s-lbl"><label for="closeRange">Jobs Sold Out of 20 Leads</label><span id="closeVal">3 jobs (15%)</span></div>
+            <input type="range" id="closeRange" min="1" max="10" step="1" value="3" />
+          </div>
+          <div class="calc-out">
+            <div><small>20-Lead Trial Cost</small><strong>$160</strong></div>
+            <div><small>Est. Gross Revenue</small><strong id="revVal">$5,400</strong></div>
+          </div>
+        </div>
       </div>
+    </div>
+  </section>
 
-      <div class="agreement-grid">
-        <div class="clause">
-          <h4>1. $1.00 Start Hold &amp; 20-Lead Trial Allocation</h4>
-          <p>
-            Your $1.00 start authorization verifies an active payment card and holds your Center Seed ZIP while availability is confirmed. Upon activation, your 20-lead starter pool is billed at <strong>$8.00/lead all-in ($160.00 total, SMS included, with your $1.00 credited)</strong> regardless of total ZIP capacity.
-          </p>
+  <section class="sec" id="agreement" style="border-bottom:none; padding-bottom:20px;">
+    <div class="wrap">
+      <details class="terms-box" open>
+        <summary>
+          <span>Stage 1 Pilot Territory Agreement (6 Plain-English Clauses)</span>
+          <span style="color:var(--amber); font-size:0.84rem;">Click to Collapse / Expand</span>
+        </summary>
+        <div class="clauses">
+          <div class="clause"><strong>1. $1.00 Hold &amp; 20-Lead Pack:</strong> $1.00 verifies your card and holds your Center Seed ZIP, credited toward your 20-lead pool at $8.00/lead all-in ($160 total, SMS included) regardless of ZIP capacity.</div>
+          <div class="clause"><strong>2. $0/Mo Trial &amp; $99/Mo Cluster Lock:</strong> $0.00/mo during your 20-lead trial; $99.00/mo total afterward for your Center ZIP + up to 5 Adjoining ZIPs (extra ZIPs $25/mo). Unpaid holds may be released.</div>
+          <div class="clause"><strong>3. Valid Residential Leads:</strong> Every lead is a residential lot flagged for a Tree Hazard or Tree of Concern with a reachable phone in your mapped cluster; delivered leads are non-refundable.</div>
+          <div class="clause"><strong>4. Independent Contractor &amp; Insurance Notice:</strong> You operate independently. No COI upload is required to start; verifying active General Liability/Workers' Comp rests with the homeowner (optional COI may be submitted later for Canopy Command Publications).</div>
+          <div class="clause"><strong>5. Opt-Out Compliance:</strong> You and your D3/D5/D7 team agree to honor all homeowner "Stop Calling Me" requests immediately and call only during lawful hours.</div>
+          <div class="clause"><strong>6. Month-to-Month &amp; Data Protection:</strong> Cancel future monthly holds anytime before renewal. Lead data and board logins are strictly for your own company's bids and may not be resold or shared.</div>
         </div>
-
-        <div class="clause">
-          <h4>2. $0/Mo Trial Waiver &amp; $99/Mo Stage 1 Cluster Lock</h4>
-          <p>
-            Monthly territory hold fees are <strong>$0.00/month during your initial 20-lead trial</strong>. After completing your 20-lead trial, retaining exclusive territory lock on your <strong>Center Seed ZIP + up to 5 Adjoining ZIPs</strong> is <strong>$99.00/month</strong> total (Stage 1 Founding Rate; additional adjoining ZIPs beyond 5 are $25.00/month each). Unpaid or inactive ZIP holds may be released to the next qualified operator.
-          </p>
-        </div>
-
-        <div class="clause">
-          <h4>3. Valid Residential Lead Standard</h4>
-          <p>
-            Every delivered lead ($8.00 all-in) represents a residential property flagged for a Tree Hazard or Tree of Concern with a reachable homeowner phone number clustered in your Center Seed or mapped Adjoining ZIPs. Delivered leads are non-refundable once released to your board.
-          </p>
-        </div>
-
-        <div class="clause">
-          <h4>4. Independent Contractor &amp; Homeowner Insurance Notice</h4>
-          <p>
-            You operate as an independent tree-service business&mdash;not an employee, partner, or subcontractor of Canopy Command. No Certificate of Insurance (COI) upload is required to start; verifying active General Liability, Workers' Compensation, and local licensing before work begins rests with the homeowner (optional COI proof may be submitted later to qualify for featured <em>Canopy Command Publications</em>).
-          </p>
-        </div>
-
-        <div class="clause">
-          <h4>5. Outbound Calling &amp; Opt-Out Compliance</h4>
-          <p>
-            You and your team (D3, D5, and D7 users) agree to honor all homeowner <em>"Stop Calling Me"</em> opt-out requests immediately and conduct follow-up calls only during lawful calling hours.
-          </p>
-        </div>
-
-        <div class="clause">
-          <h4>6. Month-to-Month Flexibility &amp; Data Protection</h4>
-          <p>
-            No long-term contracts&mdash;cancel future monthly ZIP holds anytime before your next billing date via text or email. Board logins (Owner Board, D3, D5, D7) and lead records are strictly for your own company's tree-service bids and may not be resold, exported for third parties, or shared.
-          </p>
-        </div>
-      </div>
+      </details>
     </div>
   </section>
 
   <footer>
-    <div class="container">
-      <div class="disclaimer-box">
-        <strong>Homeowner Insurance &amp; Qualification Notice:</strong> Canopy Command connects property owners with independent tree-service contractors. No Certificate of Insurance (COI) is required to reserve a Stage 1 Pilot territory; verifying active General Liability insurance, Workers' Compensation coverage, and any local licensing prior to starting work remains the responsibility of the homeowner. Partners who wish to be featured in <em>Canopy Command Publications</em> may optionally submit proof of insurance later to qualify for featured placement.
+    <div class="wrap">
+      <div class="notice">
+        <strong>Homeowner Insurance Notice:</strong> No Certificate of Insurance (COI) is required to reserve a Stage 1 Pilot territory; verifying active insurance and local licensing prior to work rests with the homeowner. Optional COI proof may be submitted later to qualify for featured <em>Canopy Command Publications</em>.
       </div>
-      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px;">
-        <span>&copy; 2026 Canopy Command. Exclusive Territory Tree Lead &amp; Crew Board System.</span>
-        <span>$1.00 Start &bull; $8.00/Lead All-In &bull; $99/Mo Stage 1 6-ZIP Cluster Lock</span>
-      </div>
+      <div>&copy; 2026 Canopy Command &bull; $1.00 Start &bull; $8.00/Lead All-In &bull; $99/Mo Stage 1 6-ZIP Cluster Lock</div>
     </div>
   </footer>
 
@@ -943,12 +452,10 @@
     const revVal = document.getElementById("revVal");
 
     function updateCalc() {
-      const ticket = Number(ticketRange.value);
-      const jobs = Number(closeRange.value);
-      const pct = Math.round((jobs / 20) * 100);
-      ticketVal.textContent = "$" + ticket.toLocaleString();
-      closeVal.textContent = jobs + (jobs === 1 ? " job (" : " jobs (") + pct + "%)";
-      revVal.textContent = "$" + (ticket * jobs).toLocaleString();
+      const t = Number(ticketRange.value), j = Number(closeRange.value);
+      ticketVal.textContent = "$" + t.toLocaleString();
+      closeVal.textContent = j + (j === 1 ? " job (" : " jobs (") + Math.round((j / 20) * 100) + "%)";
+      revVal.textContent = "$" + (t * j).toLocaleString();
     }
     ticketRange.addEventListener("input", updateCalc);
     closeRange.addEventListener("input", updateCalc);
@@ -960,16 +467,15 @@
     const previewAddress = document.getElementById("previewAddress");
     const previewStatus = document.getElementById("previewStatus");
     const zipChips = document.getElementById("zipChips");
-
     let latestSeedData = { primary: "", cityState: "", adjoining: [] };
 
     yardInput.addEventListener("input", () => {
       const val = yardInput.value.trim();
       previewAddress.textContent = val || "Waiting for street address...";
-      const zipMatch = val.match(/\b(\d{5})\b/);
-      if (zipMatch && zipInput.value.trim().length < 5) {
-        zipInput.value = zipMatch[1];
-        lookupZipTerritory(zipMatch[1]);
+      const m = val.match(/\b(\d{5})\b/);
+      if (m && zipInput.value.trim().length < 5) {
+        zipInput.value = m[1];
+        lookupZipTerritory(m[1]);
       }
     });
 
@@ -979,89 +485,103 @@
       if (clean.length === 5) {
         lookupZipTerritory(clean);
       } else {
-        previewCity.textContent = "Enter a 5-digit Center Seed ZIP";
+        previewCity.textContent = "Enter your 5-digit Center Seed ZIP →";
         previewStatus.textContent = "● Ready to Seed";
-        zipChips.innerHTML = '<span class="zip-chip primary">Center Seed ZIP: ' + (clean || "-----") + '</span><span class="zip-chip">Up to 5 Adjoining ZIPs populate here</span>';
+        zipChips.innerHTML = '<span class="zip-chip primary">Center Seed ZIP: ' + (clean || "-----") + '</span><span class="zip-chip">+ Up to 5 Adjoining ZIPs populate live</span>';
       }
     });
 
     function fallbackNearbyZips(zip) {
       const base = parseInt(zip, 10);
-      const offsets = [-2, -1, 1, 2, 3];
-      return offsets
-        .map(o => String(base + o).padStart(5, "0"))
-        .filter(z => z !== zip)
-        .slice(0, 5);
+      return [-2, -1, 1, 2, 3].map(o => String(base + o).padStart(5, "0")).filter(z => z !== zip).slice(0, 5);
     }
 
     async function lookupZipTerritory(zip) {
       previewStatus.textContent = "● Mapping 6-ZIP Cluster...";
       try {
         const res = await fetch("https://api.zippopotam.us/us/" + zip);
-        if (!res.ok) throw new Error("ZIP lookup unavailable");
+        if (!res.ok) throw new Error("ZIP unavailable");
         const data = await res.json();
         const place = data.places && data.places[0];
         const city = place ? place["place name"] : "Center Territory";
         const state = place ? place["state abbreviation"] : "";
-
         let adjoining = [];
         if (place) {
-          const citySlug = encodeURIComponent(city.toLowerCase());
-          const stateSlug = state.toLowerCase();
           try {
-            const areaRes = await fetch("https://api.zippopotam.us/us/" + stateSlug + "/" + citySlug);
+            const areaRes = await fetch("https://api.zippopotam.us/us/" + state.toLowerCase() + "/" + encodeURIComponent(city.toLowerCase()));
             if (areaRes.ok) {
               const areaData = await areaRes.json();
-              adjoining = (areaData.places || [])
-                .map(p => ({ z: p["post code"], name: p["place name"] }))
-                .filter(item => item.z && item.z !== zip);
+              adjoining = (areaData.places || []).map(p => ({ z: p["post code"] })).filter(i => i.z && i.z !== zip);
             }
           } catch (_) {}
         }
-
         if (adjoining.length < 5) {
-          const extras = fallbackNearbyZips(zip).map(z => ({ z, name: "Adjoining" }));
-          for (const ex of extras) {
-            if (!adjoining.some(a => a.z === ex.z) && adjoining.length < 5) {
-              adjoining.push(ex);
-            }
+          for (const z of fallbackNearbyZips(zip)) {
+            if (!adjoining.some(a => a.z === z) && adjoining.length < 5) adjoining.push({ z });
           }
         } else {
           adjoining = adjoining.slice(0, 5);
         }
-
-        latestSeedData = {
-          primary: zip,
-          cityState: city + (state ? ", " + state : ""),
-          adjoining: adjoining.map(a => a.z)
-        };
-
+        latestSeedData = { primary: zip, cityState: city + (state ? ", " + state : ""), adjoining: adjoining.map(a => a.z) };
         previewCity.textContent = latestSeedData.cityState + " (" + zip + ")";
         previewStatus.textContent = "● Open ($1.00 Start Hold)";
-
-        let html = '<span class="zip-chip primary">Center Seed: ' + zip + " (" + city + ")</span>";
-        adjoining.forEach(a => {
-          html += '<span class="zip-chip">Adjoining: ' + a.z + "</span>";
-        });
-        zipChips.innerHTML = html;
-      } catch (err) {
-        const fallback = fallbackNearbyZips(zip);
-        latestSeedData = { primary: zip, cityState: "ZIP " + zip, adjoining: fallback };
+        zipChips.innerHTML = '<span class="zip-chip primary">Center: ' + zip + " (" + city + ")</span>" +
+          adjoining.map(a => '<span class="zip-chip">Adjoining: ' + a.z + "</span>").join("");
+      } catch (_) {
+        const fb = fallbackNearbyZips(zip);
+        latestSeedData = { primary: zip, cityState: "ZIP " + zip, adjoining: fb };
         previewCity.textContent = "Territory Seed: ZIP " + zip;
         previewStatus.textContent = "● Open ($1.00 Start Hold)";
-        let html = '<span class="zip-chip primary">Center Seed: ' + zip + "</span>";
-        fallback.forEach(z => {
-          html += '<span class="zip-chip">Adjoining: ' + z + "</span>";
-        });
-        zipChips.innerHTML = html;
+        zipChips.innerHTML = '<span class="zip-chip primary">Center: ' + zip + "</span>" +
+          fb.map(z => '<span class="zip-chip">Adjoining: ' + z + "</span>").join("");
       }
     }
 
+    const SUPABASE_URL = "https://otavnjcevhbtkfsujyig.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_vDnCqVF6DOnzuvQB5ovXRw_98v732kX";
     const pilotForm = document.getElementById("pilotForm");
     const successBanner = document.getElementById("successBanner");
     const successText = document.getElementById("successText");
 
-    const SUPABASE_URL="https://otavnjcevhbtkfsujyig.supabase.co",SUPABASE_ANON_KEY="sb_publishable_vDnCqVF6DOnzuvQB5ovXRw_98v732kX";pilotForm.addEventListener("submit",async e=>{e.preventDefault();const b=pilotForm.querySelector("button[type=submit]"),o=b.textContent;b.disabled=true;b.textContent="Reserving...";const d={company_name:companyName.value.trim(),owner_name:ownerName.value.trim(),mobile_phone:mobilePhone.value.trim(),yard_address:yardAddress.value.trim(),primary_zip:primaryZip.value.trim(),city_state:latestSeedData.cityState||"",adjoining_zips:latestSeedData.adjoining||[],tier:"Stage 1 Founding ($1 Start / $8 Lead / $99 6-ZIP Cluster)",agreed_terms:true,source_url:location.href};try{const r=await fetch(SUPABASE_URL+"/rest/v1/d8_pilot_leads",{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,Prefer:"return=minimal"},body:JSON.stringify(d)});if(!r.ok)throw new Error(await r.text());successText.textContent="Thank you, "+d.owner_name+"! Territory request logged for "+d.company_name+" (ZIP "+d.primary_zip+"). We will text "+d.mobile_phone+" shortly with your $1.00 link.";successBanner.style.display="block";}catch(err){alert("Error saving: "+err.message);}finally{b.disabled=false;b.textContent=o;}});
+    pilotForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const b = pilotForm.querySelector("button[type='submit']");
+      const o = b.textContent;
+      b.disabled = true;
+      b.textContent = "Reserving...";
+      const d = {
+        company_name: document.getElementById("companyName").value.trim(),
+        owner_name: document.getElementById("ownerName").value.trim(),
+        mobile_phone: document.getElementById("mobilePhone").value.trim(),
+        yard_address: document.getElementById("yardAddress").value.trim(),
+        primary_zip: document.getElementById("primaryZip").value.trim(),
+        city_state: latestSeedData.cityState || "",
+        adjoining_zips: latestSeedData.adjoining || [],
+        tier: "Stage 1 Founding ($1 Start / $8 Lead / $99 6-ZIP Cluster)",
+        agreed_terms: true,
+        source_url: window.location.href
+      };
+      try {
+        const r = await fetch(SUPABASE_URL + "/rest/v1/d8_pilot_leads", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: "Bearer " + SUPABASE_ANON_KEY,
+            Prefer: "return=minimal"
+          },
+          body: JSON.stringify(d)
+        });
+        if (!r.ok) throw new Error(await r.text());
+        successText.textContent = "Thank you, " + d.owner_name + "! Territory request logged for " + d.company_name + " (ZIP " + d.primary_zip + "). We will text " + d.mobile_phone + " shortly with your $1.00 link.";
+        successBanner.style.display = "block";
+      } catch (err) {
+        alert("Error saving: " + err.message);
+      } finally {
+        b.disabled = false;
+        b.textContent = o;
+      }
+    });
   </script>
 </body>
 </html>
