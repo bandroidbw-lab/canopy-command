@@ -1275,6 +1275,7 @@ def d2_home():
         adjoining_zips = [str(z).strip() for z in raw_adj if str(z).strip()]
     elif isinstance(raw_adj, str):
         adjoining_zips = [z.strip() for z in raw_adj.split(",") if z.strip()]
+    adjoining_zips = _verified_adjoining_zips(adjoining_zips, exclude_zips=assigned_zips, max_count=6)
     if not adjoining_zips and assigned_zips:
         prefixes = {z[:3] for z in assigned_zips if len(z) >= 3}
         zc_map = globals().get("ZIP_CLUSTERS")
@@ -1286,6 +1287,7 @@ def d2_home():
                     if len(adjoining_zips) >= 6:
                         break
 
+    adjoining_zips = _verified_adjoining_zips(adjoining_zips, exclude_zips=assigned_zips, max_count=6)
     watch_zips = list(dict.fromkeys(assigned_zips + adjoining_zips))
 
     # Conditional Storm Watch only when notable local wind gusts, heavy snow, or flooding
@@ -1558,6 +1560,25 @@ def _tenant_can_receive_leads(tenant):
     return True, f"Pilot trial active ({claimed_cnt}/{cap} leads used)"
 
 
+def _verified_adjoining_zips(raw_zips, exclude_zips=None, max_count=6):
+    excl = {str(z).strip() for z in (exclude_zips or []) if str(z).strip()}
+    if "DO_NOT_SOLICIT_ZIPS" in globals():
+        excl.update(DO_NOT_SOLICIT_ZIPS)
+    verified = []
+    seen = set()
+    for z in (raw_zips or []):
+        zc = str(z or "").strip()
+        if not zc or len(zc) != 5 or not zc.isdigit() or zc in seen or zc in excl:
+            continue
+        seen.add(zc)
+        h_rows, c_rows = _d2_inventory_counts_for_zips([zc])
+        if len(h_rows) + len(c_rows) > 0:
+            verified.append(zc)
+            if max_count and len(verified) >= int(max_count):
+                break
+    return verified
+
+
 def _d2_inventory_counts_for_zips(zips, include_unverified=False):
     wanted = {str(z).strip() for z in (zips or []) if str(z).strip()}
     seen_h = set()
@@ -1692,7 +1713,7 @@ def _d2_hazard_only_counts(zips, extra_records=None):
                 h_cnt += 1
         seen = set()
         for rec in (extra_records or []):
-            if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock") or rec.get("verified") is False:
+            if not _is_verified_sellable_lead(rec):
                 continue
             if str(rec.get("zip") or rec.get("postal_code") or "").strip() != zs:
                 continue
@@ -2445,7 +2466,7 @@ def _anchor_radius_match(anchor_text, radius_mi, tenant):
     all_zips = ["28150", "28151", "28152", "28073", "28086", "28090"]
     h_rows, c_rows = _d2_inventory_counts_for_zips(all_zips)
     adj_rows = _load_adjoining_candidate_records()
-    pool = list(h_rows) + list(c_rows) + [r for r in adj_rows if isinstance(r, dict)]
+    pool = [r for r in (list(h_rows) + list(c_rows) + list(adj_rows or [])) if _is_verified_sellable_lead(r)]
     anchor_pt = None
     for r in pool:
         addr = str(r.get("address") or r.get("street_address") or r.get("property_address") or "").lower()
@@ -2481,10 +2502,22 @@ def _anchor_radius_match(anchor_text, radius_mi, tenant):
 
 
 def _apply_anchor_radius_deduction(tenant, anchor_address, radius_mi, claim=True):
+    can_rx, _ = _tenant_can_receive_leads(tenant)
+    if claim and not can_rx:
+        return 0, 0, None
     h_keys, c_keys, anchor_pt = _anchor_radius_match(anchor_address, radius_mi, tenant)
     matched_all = list(h_keys) + list(c_keys)
     if claim and matched_all:
         claimed = set(tenant.get("claimed_lead_keys") or [])
+        tier = str(tenant.get("tier") or "Pilot").strip().lower()
+        billing = str(tenant.get("billing_status") or "").strip().lower()
+        if tier not in ("member", "pre-release partner", "founding partner", "founding pre-release partner", "demo") and billing != "paid":
+            cap = int(tenant.get("trial_lead_cap") or DEFAULT_PILOT_TRIAL_LEADS)
+            remaining = max(0, cap - len(claimed))
+            matched_all = matched_all[:remaining]
+            h_set = set(h_keys)
+            h_keys = [k for k in matched_all if k in h_set]
+            c_keys = [k for k in matched_all if k not in h_set]
         claimed.update(matched_all)
         tenant["claimed_lead_keys"] = list(claimed)
     return len(h_keys), len(c_keys), anchor_pt
@@ -2493,9 +2526,19 @@ def _apply_anchor_radius_deduction(tenant, anchor_address, radius_mi, claim=True
 def _deduct_zip_hazard_leads_on_buy(tenant, zip_code, qty):
     zc = str(zip_code or "").strip()
     n = max(0, int(qty or 0))
-    if not zc or n <= 0:
+    if not zc or n <= 0 or zc in DO_NOT_SOLICIT_ZIPS:
+        return 0
+    can_rx, _ = _tenant_can_receive_leads(tenant)
+    if not can_rx:
         return 0
     claimed = set(tenant.get("claimed_lead_keys") or [])
+    tier = str(tenant.get("tier") or "Pilot").strip().lower()
+    billing = str(tenant.get("billing_status") or "").strip().lower()
+    if tier not in ("member", "pre-release partner", "founding partner", "founding pre-release partner", "demo") and billing != "paid":
+        cap = int(tenant.get("trial_lead_cap") or DEFAULT_PILOT_TRIAL_LEADS)
+        n = min(n, max(0, cap - len(claimed)))
+        if n <= 0:
+            return 0
     h_rows, c_rows = _d2_inventory_counts_for_zips([zc])
     c_keys = {
         (str(r.get("id") or r.get("lead_id") or r.get("parcel_id") or ""), " ".join(str(r.get("address") or r.get("street_address") or r.get("property_address") or "").strip().lower().split()))
