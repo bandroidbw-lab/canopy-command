@@ -3174,5 +3174,59 @@ def api_d6_smoke_check():
     })
 
 
+@app.route("/api/d2/zip-summary", methods=["GET"])
+def api_d2_zip_summary():
+    raw_zips = request.args.get("zips", "")
+    zips = [z.strip() for z in raw_zips.split(",") if z.strip()]
+    if not zips:
+        zips = ["28150", "28152", "28073", "28086", "28090"]
+
+    per_zip = []
+    total_hazard = 0
+    total_concern = 0
+    total_unique = 0
+
+    for z in zips:
+        h_rows, c_rows = _d2_inventory_counts_for_zips([z])
+        h_valid = [
+            r for r in h_rows
+            if r.get("has_structure", True)
+            and str(r.get("homeowner") or r.get("owner_name") or "").strip()
+        ]
+        c_valid = [
+            r for r in c_rows
+            if r.get("has_structure", True)
+            and str(r.get("homeowner") or r.get("owner_name") or "").strip()
+        ]
+        unique_keys = {
+            (str(r.get("parcel_id") or r.get("id") or r.get("address") or ""), str(r.get("zip") or z))
+            for r in (h_valid + c_valid)
+        }
+        h_cnt = len(h_valid)
+        c_cnt = len(c_valid)
+        u_cnt = len(unique_keys)
+
+        per_zip.append({
+            "zip": z,
+            "hazard": h_cnt,
+            "concern": c_cnt,
+            "unique_parcels": u_cnt,
+        })
+        total_hazard += h_cnt
+        total_concern += c_cnt
+        total_unique += u_cnt
+
+    return jsonify({
+        "ok": True,
+        "zips_checked": zips,
+        "per_zip": per_zip,
+        "totals": {
+            "hazard": total_hazard,
+            "concern": total_concern,
+            "unique_parcels": total_unique,
+        },
+    })
+
+
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
