@@ -5,6 +5,24 @@ from playwright.sync_api import Page, expect
 
 BASE_URL = os.environ.get("TEST_BASE_URL", "http://127.0.0.1:5000")
 D8_FILE_URI = Path("d8-site/index.html").resolve().as_uri()
+TEST_USERNAME = os.environ.get("TEST_USERNAME", "")
+TEST_PASSWORD = os.environ.get("TEST_PASSWORD", "")
+
+
+def _login_to_d2(page: Page):
+    page.goto(f"{BASE_URL}/login")
+    if "/login" not in page.url:
+        return
+    if not TEST_USERNAME or not TEST_PASSWORD:
+        pytest.skip("Set TEST_USERNAME and TEST_PASSWORD env vars to run authenticated D2 tests.")
+
+    user_input = page.locator("input[name='username'], input#username, input[type='text']").first
+    pass_input = page.locator("input[name='password'], input#password, input[type='password']").first
+    user_input.fill(TEST_USERNAME)
+    pass_input.fill(TEST_PASSWORD)
+    page.locator("button[type='submit'], input[type='submit']").first.click()
+    page.wait_for_load_state("networkidle")
+    assert "/login" not in page.url, "D2 login failed — check TEST_USERNAME and TEST_PASSWORD."
 
 
 def test_d8_static_site_cluster_preview_and_agreement(page: Page):
@@ -36,7 +54,6 @@ def test_d8_static_site_cluster_preview_and_agreement(page: Page):
 
 
 def test_stage1_pricing_api_and_d9_outreach_desk(page: Page):
-    # Verify sitewide Stage 1 pricing & Johnny's $0 Due override
     api_resp = page.request.get(f"{BASE_URL}/api/pricing/stage1")
     assert api_resp.ok, f"Expected 200 from /api/pricing/stage1, got {api_resp.status}"
     payload = api_resp.json()
@@ -46,7 +63,6 @@ def test_stage1_pricing_api_and_d9_outreach_desk(page: Page):
     assert payload["pricing"]["founding_partner_override"]["partner"] == "Johnny"
     assert payload["pricing"]["founding_partner_override"]["monthly_due_usd"] == 0.00
 
-    # Open D9 Outreach Desk, rotate hook, inspect complete resulting post, and test Save & Post
     page.goto(f"{BASE_URL}/d9")
     expect(page.locator("h2").first).to_contain_text("Daily D8 Ad & Hook Composer")
     initial_preview = page.locator("#resultingPost").inner_text()
@@ -63,8 +79,47 @@ def test_stage1_pricing_api_and_d9_outreach_desk(page: Page):
     expect(page.locator("#statusMsg")).to_be_visible()
 
 
+def test_authenticated_d2_buy_leads_drawer_zip_counts_and_nav(page: Page):
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+
+    _login_to_d2(page)
+    page.goto(f"{BASE_URL}/d2")
+    page.wait_for_load_state("networkidle")
+
+    # Open hamburger drawer if collapsed
+    ham_open = page.locator("#d2-ham-open, [data-drawer-open], button:has-text('Menu')").first
+    if ham_open.count() > 0 and ham_open.is_visible():
+        ham_open.click()
+
+    # Check Buy Leads drawer / details accordion & ZIP counts (28150 / Shelby cluster)
+    buy_leads_toggle = page.locator("summary:has-text('Buy Leads'), a:has-text('Buy Leads'), button:has-text('Buy Leads')").first
+    expect(buy_leads_toggle).to_be_visible()
+    buy_leads_toggle.click()
+
+    drawer_text = page.locator("body").inner_text()
+    assert any(z in drawer_text for z in ("28150", "28152", "28073", "28086", "28090")), (
+        "Expected Shelby cluster ZIP counts (28150/28152/28073/28086/28090) in D2 Buy Leads view."
+    )
+
+    # Verify D3, D5, D7, and D9 navigation links resolve without 404 or 500
+    nav_hrefs = page.eval_on_selector_all(
+        "a[href]",
+        "els => [...new Set(els.map(e => e.getAttribute('href')).filter(h => h && h.startsWith('/')))]"
+    )
+    target_paths = [
+        h for h in nav_hrefs
+        if any(seg in h.lower() for seg in ("d3", "d5", "d7", "d9", "buy", "lead"))
+    ]
+    for path in target_paths:
+        resp = page.request.get(f"{BASE_URL}{path}")
+        assert resp.status < 500, f"Server error {resp.status} on D2 nav link {path}"
+        assert resp.status != 404, f"Broken 404 on D2 nav link {path}"
+
+    assert not errors, f"Uncaught JS errors on D2: {errors}"
+
+
 def test_internal_links_health_check(page: Page):
-    # Crawls public/reachable links from /d9 and verifies zero 404/500 responses
     page.goto(f"{BASE_URL}/d9")
     hrefs = page.eval_on_selector_all(
         "a[href^='/']",
