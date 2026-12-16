@@ -241,7 +241,69 @@
       background: var(--surface); border: 1px solid var(--border);
       font-size: 0.82rem; color: var(--muted); line-height: 1.45;
     }
-</style>
+
+    .price-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 18px 0 16px;
+    }
+    .price-box {
+      background: var(--card, #121923);
+      border: 1px solid var(--border, #263244);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .price-box small { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--dim, #94a3b8); }
+    .price-box strong { display: block; font-size: 1.15rem; margin: 3px 0 2px; white-space: nowrap; }
+    .price-box span { display: block; font-size: 0.78rem; color: var(--muted, #cbd5e1); }
+
+    .bullets { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 8px; }
+    .reason-item {
+      background: rgba(18, 25, 35, 0.7);
+      border: 1px solid var(--border, #263244);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .reason-row { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; line-height: 1.4; }
+    .reason-acc { margin-top: 4px; font-size: 0.8rem; color: var(--dim, #94a3b8); }
+    .reason-acc summary { cursor: pointer; font-weight: 600; color: var(--amber, #f59e0b); display: inline-block; }
+    .reason-detail { margin-top: 6px; line-height: 1.45; color: var(--muted, #cbd5e1); }
+
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border, #263244); font-size: 0.88rem; vertical-align: middle; }
+    td:nth-child(2), td:nth-child(4), th:nth-child(2), th:nth-child(4) { white-space: nowrap; }
+
+    .calc {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+      background: var(--card, #121923);
+      border: 1px solid var(--border, #263244);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .calc-out {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .calc-out > div {
+      background: var(--bg, #0b0f17);
+      border: 1px solid var(--border, #263244);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .calc-out small { display: block; font-size: 0.72rem; text-transform: uppercase; color: var(--dim, #94a3b8); }
+    .calc-out strong { display: block; font-size: 1.25rem; margin-top: 4px; white-space: nowrap; }
+
+    @media (max-width: 820px) {
+      .price-strip, .calc-out { grid-template-columns: 1fr; }
+      table, thead, tbody, tr, th, td { white-space: normal !important; }
+    }
+
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -456,7 +518,7 @@
 
   <section class="sec" id="agreement" style="border-bottom:none; padding-bottom:20px;">
     <div class="wrap">
-      <details class="terms-box" open>
+      <details class="terms-box">
         <summary>
           <span>Stage 1 Pilot Territory Agreement (6 Plain-English Clauses)</span>
           <span style="color:var(--amber); font-size:0.84rem;">Click to Collapse / Expand</span>
@@ -475,9 +537,6 @@
 
   <footer>
     <div class="wrap">
-      <div class="notice">
-        <strong>Homeowner Insurance Notice:</strong> No Certificate of Insurance (COI) is required to reserve a Stage 1 Pilot territory; verifying active insurance and local licensing prior to work rests with the homeowner. Optional COI proof may be submitted later to qualify for featured <em>Canopy Command Publications</em>.
-      </div>
       <div>&copy; 2026 Canopy Command &bull; $1.00 Start &bull; $8.00/Lead All-In &bull; $99/Mo Stage 1 6-ZIP Cluster Lock</div>
     </div>
   </footer>
