@@ -1749,7 +1749,7 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
 
 def _d2_available_leads_for_zips(zips):
     hazard_rows, _ = _d2_inventory_counts_for_zips(zips)
-    return hazard_rows
+    return filter_sellable_leads(hazard_rows, enforce_dns_buffer=False)
 
 
 def _d2_claimed_keys():
