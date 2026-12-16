@@ -289,3 +289,21 @@
   })();
   </script>
 {% endblock %}
+
+<button type="button" id="d6SmokeBtn" style="background:#f59e0b;color:#0b1120;border:none;border-radius:6px;padding:6px 12px;font-weight:800;font-size:0.8rem;cursor:pointer;">Run Smoke Check</button>
+<div id="d6SmokeOut" style="display:none;margin:10px 24px 0;padding:10px 14px;border-radius:8px;background:#1e293b;border:1px solid #334155;font-size:0.84rem;color:#f8fafc;"></div>
+<script>
+document.getElementById("d6SmokeBtn")?.addEventListener("click", async () => {
+  const out = document.getElementById("d6SmokeOut");
+  out.style.display = "block";
+  out.textContent = "Running Stage 1 & route checks...";
+  try {
+    const res = await fetch("/api/d6/smoke-check");
+    const data = await res.json();
+    const summary = (data.checks || []).map(c => c.route + " (" + c.status + ")").join(" • ");
+    out.textContent = (data.ok ? "PASS: " : "CHECK: ") + "Stage 1 Pricing=" + (data.stage_1_pricing_verified ? "OK" : "MISMATCH") + " | " + summary;
+  } catch (e) {
+    out.textContent = "Smoke check error: " + e.message;
+  }
+});
+</script>
