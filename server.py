@@ -2987,6 +2987,7 @@ def api_pricing_stage1():
     return jsonify({"ok": True, "pricing": STAGE_1_PRICING})
 
 def _d9_log_path():
+    from pathlib import Path
     p = Path("data/d9_outreach_log.json")
     p.parent.mkdir(parents=True, exist_ok=True)
     return p
@@ -3046,6 +3047,8 @@ def _d9_investigate_clusters():
 @app.route("/d9", methods=["GET"])
 @app.route("/d6/d9-outreach", methods=["GET"])
 def d9_outreach_desk():
+    import os
+    from pathlib import Path
     from datetime import datetime, timezone
     entries = _d9_load_log()
     stats = _d9_daily_stats(entries)
@@ -3072,6 +3075,7 @@ def d9_outreach_desk():
 
 @app.route("/api/d9/save-and-post", methods=["POST"])
 def api_d9_save_and_post():
+    import os
     import urllib.request
     import urllib.parse
     import json
