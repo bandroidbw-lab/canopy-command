@@ -186,7 +186,6 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         t.setdefault("d5", {})
         t.setdefault("d5_state", {"queue": "Scheduled"})
 
-)
     johnny.setdefault("short_name", "Johnny")
     johnny.setdefault("company_name", "Johnny's Canopy & Storm Service")
     johnny.setdefault("company_legal_name", "Johnny's Canopy & Storm Service")
