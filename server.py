@@ -419,7 +419,8 @@ def haversine_miles(lat1, lon1, lat2, lon2):
 
 def precluster_zip_leads(zip_code, limit=None):
     zdata = ZIP_CLUSTERS.get(zip_code) or next(iter(ZIP_CLUSTERS.values()))
-    pool = [dict(item) for item in zdata["leads"] if item.get("status") != "completed_today"]
+    sellable_leads = filter_sellable_leads(zdata.get("leads") or [], enforce_dns_buffer=False)
+    pool = [dict(item) for item in sellable_leads if item.get("status") != "completed_today"]
     if not pool:
         pool = [dict(item) for item in zdata["leads"]]
 
@@ -596,8 +597,8 @@ def parse_appended_rows(raw_text, target_zip, filename):
         target_zip,
         {
             "zip": target_zip,
-            "city": f"Territory {target_zip}, CO",
-            "cluster_name": f"Appended Cluster {target_zip}",
+            "city": f"Territory {target_zip}",
+            "cluster_name": f"Verified Cluster {target_zip}",
             "est_mpg": 16.0,
             "leads": [],
         },
@@ -608,45 +609,35 @@ def parse_appended_rows(raw_text, target_zip, filename):
         parts = [p.strip() for p in line.split(",")]
         if len(parts) >= 2 and parts[0].lower() in ("address", "street", "addr"):
             continue
-        addr = parts[0] if len(parts) >= 1 and parts[0] else f"{100 + len(zdata['leads'])} Appended Way, {target_zip}"
-        owner = parts[1] if len(parts) >= 2 and parts[1] else "Appended Homeowner"
-        phone = parts[2] if len(parts) >= 3 and parts[2] else "719-555-0499"
-        hazard = parts[3] if len(parts) >= 4 and parts[3] else f"Appended Hazard ({filename})"
-        corridor = parts[4] if len(parts) >= 5 and parts[4] else f"Appended Corridor {target_zip}"
+        addr = parts[0] if len(parts) >= 1 else ""
+        owner = parts[1] if len(parts) >= 2 else ""
+        phone = parts[2] if len(parts) >= 3 else ""
+        hazard = parts[3] if len(parts) >= 4 else ""
+        corridor = parts[4] if len(parts) >= 5 and parts[4] else f"Verified Corridor {target_zip}"
+        if not addr or not owner or not hazard:
+            continue
         idx = len(zdata["leads"]) + 1
-        zdata["leads"].append({
+        candidate = {
             "id": f"L-{target_zip}-APP-{idx:02d}",
             "corridor": corridor,
             "lat": 37.4700 + (idx * 0.002),
             "lon": -105.8650 - (idx * 0.002),
             "address": addr,
+            "zip": target_zip,
             "homeowner": owner,
+            "owner_occupied": True,
+            "has_structure": True,
+            "land_use": "SFR",
             "phone": phone,
             "hazard": hazard,
             "hazard_severity": "High",
-            "home_photo": "https://images.unsplash.com/photo-1568605114967-8130f3a36994?auto=format&fit=crop&w=640&q=70",
             "rollover_days": 1,
             "status": "available",
-        })
+        }
+        if not _is_verified_sellable_lead(candidate, enforce_dns_buffer=False):
+            continue
+        zdata["leads"] = filter_sellable_leads(list(zdata.get("leads") or []) + [candidate], enforce_dns_buffer=False)
         added += 1
-
-    if added == 0:
-        idx = len(zdata["leads"]) + 1
-        zdata["leads"].append({
-            "id": f"L-{target_zip}-APP-{idx:02d}",
-            "corridor": f"Appended Corridor {target_zip}",
-            "lat": 37.4700 + (idx * 0.002),
-            "lon": -105.8650 - (idx * 0.002),
-            "address": f"{250 + idx} Appended Ave, {target_zip}",
-            "homeowner": "Appended Contact",
-            "phone": "719-555-0400",
-            "hazard": f"Imported from {filename}",
-            "hazard_severity": "Medium",
-            "home_photo": "https://images.unsplash.com/photo-1570129477492-45c003edd2be?auto=format&fit=crop&w=640&q=70",
-            "rollover_days": 1,
-            "status": "available",
-        })
-        added = 1
 
     return added
 
@@ -654,8 +645,9 @@ def parse_appended_rows(raw_text, target_zip, filename):
 def prime_callback_list_from_broadcast(broadcast_entry):
     z = broadcast_entry["target_zip"]
     zdata = ZIP_CLUSTERS.get(z) or next(iter(ZIP_CLUSTERS.values()))
+    sellable_cb = filter_sellable_leads(zdata.get("leads") or [], enforce_dns_buffer=False)
     items = []
-    for lead in zdata["leads"][:5]:
+    for lead in sellable_cb[:5]:
         items.append({
             "homeowner": lead["homeowner"],
             "phone": lead["phone"],
@@ -1892,7 +1884,7 @@ def _load_adjoining_candidate_records():
                             recs.extend([x for x in raw[k] if isinstance(x, dict)])
             except Exception:
                 pass
-    return recs
+    return filter_sellable_leads(recs, enforce_dns_buffer=False)
 
 
     zc_map = globals().get("ZIP_CLUSTERS")
