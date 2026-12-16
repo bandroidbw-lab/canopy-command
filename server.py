@@ -2212,16 +2212,21 @@ def d2_buy_leads():
     if not t:
         return redirect(url_for("login"))
     city_map = {'28150': 'Shelby', '28152': 'Shelby', '28073': 'Grover', '28086': 'Kings Mountain', '28090': 'Lawndale'}
-    adj_recs = _load_adjoining_candidate_records()
     all_zips = ["28150", "28152", "28073", "28086", "28090"]
-    h_map = _d2_hazard_only_counts(all_zips, extra_records=adj_recs)
-    b_map = {x["zip"]: x["total_count"] for x in _d2_zip_breakdown(all_zips, min_bank=0, extra_records=adj_recs)}
+    h_rows, c_rows = _d2_inventory_counts_for_zips(all_zips)
+    h_map = {}
+    c_map = {}
+    for r in h_rows:
+        zz = str(r.get("zip") or "").strip()[:5]
+        h_map[zz] = h_map.get(zz, 0) + 1
+    for r in c_rows:
+        zz = str(r.get("zip") or "").strip()[:5]
+        c_map[zz] = c_map.get(zz, 0) + 1
 
     def _mk_row(z):
-        tot = int(b_map.get(z) or 0)
         haz = int(h_map.get(z) or 0)
-        con = max(0, tot - haz)
-        return {"city": city_map.get(z, "Shelby"), "zip": z, "total_count": tot, "hazard_count": haz, "concern_count": con}
+        con = int(c_map.get(z) or 0)
+        return {"city": city_map.get(z, "Shelby"), "zip": z, "total_count": haz + con, "hazard_count": haz, "concern_count": con}
 
     shelby_rows = [_mk_row(z) for z in ("28150", "28152")]
     adjoining_rows = [_mk_row(z) for z in ("28073", "28086", "28090")]
