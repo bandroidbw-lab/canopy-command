@@ -133,6 +133,7 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         "zips": ["28150", "28151", "28152"],
         "assigned_zips": ["28150", "28151", "28152"],
         "reserved_zips": ["28150", "28151", "28152"],
+        "adjoining_zips": ["28073", "28086", "28090"],
         "tier": "Pre-Release Partner",
         "is_founding_partner": True,
         "amount_due": 0,
@@ -159,6 +160,7 @@ def ensure_demo_and_partner_defaults(tenants_dict):
     baileys.setdefault("company_legal_name", "Bailey's Complete Tree Service")
     baileys.setdefault("vitals_address", "1138 Bridges Street, Shelby, NC 28150")
     baileys.setdefault("zips", ["28150", "28151", "28152"])
+    baileys.setdefault("adjoining_zips", ["28073", "28086", "28090"])
     baileys.setdefault("email", "baileystreeservicetoday@gmail.com")
     baileys.setdefault("is_founding_partner", True)
     baileys.setdefault("amount_due", 0)
