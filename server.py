@@ -1560,10 +1560,29 @@ def _tenant_can_receive_leads(tenant):
     return True, f"Pilot trial active ({claimed_cnt}/{cap} leads used)"
 
 
-def _verified_adjoining_zips(raw_zips, exclude_zips=None, max_count=6):
+def _all_d2_locked_zips(exclude_tenant_id=None):
+    locked = set(DO_NOT_SOLICIT_ZIPS) if "DO_NOT_SOLICIT_ZIPS" in globals() else set()
+    excl_tid = str(exclude_tenant_id or "").strip().lower()
+    for tid, td in (TENANTS or {}).items():
+        if not isinstance(td, dict):
+            continue
+        if str(tid).strip().lower() in ("demo", excl_tid):
+            continue
+        for key in ("assigned_zips", "zips", "adjoining_zips"):
+            vals = td.get(key) or []
+            if isinstance(vals, str):
+                vals = [v.strip() for v in vals.split(",") if v.strip()]
+            for z in vals:
+                zc = str(z or "").strip()
+                if len(zc) == 5 and zc.isdigit():
+                    locked.add(zc)
+    return locked
+
+
+def _verified_adjoining_zips(raw_zips, exclude_zips=None, max_count=6, tenant_id=None):
     excl = {str(z).strip() for z in (exclude_zips or []) if str(z).strip()}
-    if "DO_NOT_SOLICIT_ZIPS" in globals():
-        excl.update(DO_NOT_SOLICIT_ZIPS)
+    if "_all_d2_locked_zips" in globals():
+        excl.update(_all_d2_locked_zips(exclude_tenant_id=tenant_id))
     verified = []
     seen = set()
     for z in (raw_zips or []):
@@ -2526,7 +2545,8 @@ def _apply_anchor_radius_deduction(tenant, anchor_address, radius_mi, claim=True
 def _deduct_zip_hazard_leads_on_buy(tenant, zip_code, qty):
     zc = str(zip_code or "").strip()
     n = max(0, int(qty or 0))
-    if not zc or n <= 0 or zc in DO_NOT_SOLICIT_ZIPS:
+    tid_self = str(tenant.get("id") or tenant.get("slug") or "").strip().lower()
+    if not zc or n <= 0 or zc in _all_d2_locked_zips(exclude_tenant_id=tid_self):
         return 0
     can_rx, _ = _tenant_can_receive_leads(tenant)
     if not can_rx:
