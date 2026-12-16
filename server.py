@@ -1889,7 +1889,7 @@ def _load_d1_zip_partitions(tenant_obj=None):
     return parts
 
 
-DO_NOT_SOLICIT_ZIPS = {"28086", "28087", "28090"}
+DO_NOT_SOLICIT_ZIPS = {  }
 
 def _purge_johnny_tenant(tenants_dict):
     removed = False
