@@ -3,6 +3,8 @@
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -50,8 +52,29 @@ def validate_payload(payload, label):
     assert (th, tc, tu) == (6458, 6758, 13216), f"{label}: unexpected totals {(th, tc, tu)}"
 
 
+def fetch_live(url):
+    with urllib.request.urlopen(url, timeout=25) as live_resp:
+        assert live_resp.status == 200, f"Live HTTP {live_resp.status}"
+        return json.loads(live_resp.read().decode("utf-8"))
+
+
 def main():
-    local_only = "--local-only" in sys.argv
+    args = sys.argv[1:]
+    local_only = "--local-only" in args
+    wait_mode = "--wait" in args
+
+    max_wait_sec = 240
+    poll_interval_sec = 8
+    for i, arg in enumerate(args):
+        if arg == "--timeout" and i + 1 < len(args):
+            max_wait_sec = max(10, int(args[i + 1]))
+        elif arg.startswith("--timeout="):
+            max_wait_sec = max(10, int(arg.split("=", 1)[1]))
+        elif arg == "--interval" and i + 1 < len(args):
+            poll_interval_sec = max(2, int(args[i + 1]))
+        elif arg.startswith("--interval="):
+            poll_interval_sec = max(2, int(arg.split("=", 1)[1]))
+
     query = "/api/d2/zip-summary?zips=" + ",".join(TERRITORY_ZIPS)
 
     client = server.app.test_client()
@@ -65,15 +88,28 @@ def main():
     assert sorted(server._all_d2_locked_zips(exclude_tenant_id="baileys")) == [], "Bailey self-lock drift"
 
     if not local_only:
-        with urllib.request.urlopen(LIVE_BASE_URL + query, timeout=25) as live_resp:
-            assert live_resp.status == 200, f"Live HTTP {live_resp.status}"
-            live_data = json.loads(live_resp.read().decode("utf-8"))
-        validate_payload(live_data, "LIVE")
-        assert live_data["totals"] == local_data["totals"], (
-            f"Live vs local mismatch: {live_data['totals']} vs {local_data['totals']}"
-        )
+        deadline = time.monotonic() + (max_wait_sec if wait_mode else 0)
+        attempt = 0
+        last_err = None
+        while True:
+            attempt += 1
+            try:
+                live_data = fetch_live(LIVE_BASE_URL + query)
+                validate_payload(live_data, "LIVE")
+                assert live_data["totals"] == local_data["totals"], (
+                    f"Live vs local mismatch: {live_data['totals']} vs {local_data['totals']}"
+                )
+                break
+            except Exception as exc:
+                last_err = exc
+                if not wait_mode or time.monotonic() >= deadline:
+                    raise
+                print(
+                    f"[--wait] Attempt {attempt} not ready yet ({exc}); retrying in {poll_interval_sec}s..."
+                )
+                time.sleep(poll_interval_sec)
 
-    mode = "LOCAL ONLY" if local_only else "LOCAL + LIVE"
+    mode = "LOCAL ONLY" if local_only else ("LOCAL + LIVE (--wait)" if wait_mode else "LOCAL + LIVE")
     print(f"ALL VALIDATION CHECKS PASSED ({mode}): {json.dumps(local_data['totals'])}")
 
 
