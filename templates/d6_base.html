@@ -1,4 +1,26 @@
 
+<div id="d6SmokeBar" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 16px;background:#0f172a;border-bottom:1px solid #334155;">
+  <button type="button" id="d6SmokeBtn" style="background:#f59e0b;color:#0b1120;border:none;border-radius:6px;padding:6px 12px;font-weight:800;font-size:0.8rem;cursor:pointer;">Run Smoke Check</button>
+  <a href="https://canopy-command-d8.onrender.com" target="_blank" style="color:#93c5fd;font-size:0.8rem;font-weight:700;text-decoration:underline;">Open Live D8 Site</a>
+  <span id="d6SmokeOut" style="font-size:0.82rem;color:#e2e8f0;font-weight:600;"></span>
+</div>
+<script>
+document.getElementById("d6SmokeBtn")?.addEventListener("click", async () => {
+  const out = document.getElementById("d6SmokeOut");
+  out.textContent = "Running Stage 1 & route checks...";
+  try {
+    const res = await fetch("/api/d6/smoke-check");
+    const data = await res.json();
+    const summary = (data.checks || []).map(c => c.route + " (" + c.status + ")").join(" • ");
+    out.style.color = data.ok ? "#6ee7b7" : "#fca5a5";
+    out.textContent = (data.ok ? "PASS: " : "CHECK: ") + "Stage 1 Pricing=" + (data.stage_1_pricing_verified ? "OK" : "MISMATCH") + " | " + summary;
+  } catch (e) {
+    out.style.color = "#fca5a5";
+    out.textContent = "Smoke check error: " + e.message;
+  }
+});
+</script>
+
 <style id="d6-obsidian-theme">
   :root {
     --d6-bg: #0b1120;
@@ -290,20 +312,4 @@
   </script>
 {% endblock %}
 
-<button type="button" id="d6SmokeBtn" style="background:#f59e0b;color:#0b1120;border:none;border-radius:6px;padding:6px 12px;font-weight:800;font-size:0.8rem;cursor:pointer;">Run Smoke Check</button>
-<div id="d6SmokeOut" style="display:none;margin:10px 24px 0;padding:10px 14px;border-radius:8px;background:#1e293b;border:1px solid #334155;font-size:0.84rem;color:#f8fafc;"></div>
-<script>
-document.getElementById("d6SmokeBtn")?.addEventListener("click", async () => {
-  const out = document.getElementById("d6SmokeOut");
-  out.style.display = "block";
-  out.textContent = "Running Stage 1 & route checks...";
-  try {
-    const res = await fetch("/api/d6/smoke-check");
-    const data = await res.json();
-    const summary = (data.checks || []).map(c => c.route + " (" + c.status + ")").join(" • ");
-    out.textContent = (data.ok ? "PASS: " : "CHECK: ") + "Stage 1 Pricing=" + (data.stage_1_pricing_verified ? "OK" : "MISMATCH") + " | " + summary;
-  } catch (e) {
-    out.textContent = "Smoke check error: " + e.message;
-  }
-});
-</script>
+
