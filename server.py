@@ -186,34 +186,8 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         t.setdefault("d5", {})
         t.setdefault("d5_state", {"queue": "Scheduled"})
 
-    johnny.setdefault("short_name", "Johnny")
-    johnny.setdefault("company_name", "Johnny's Canopy & Storm Service")
-    johnny.setdefault("company_legal_name", "Johnny's Canopy & Storm Service")
-    johnny.setdefault("city", "Kings Mountain")
-    johnny.setdefault("state", "NC")
-    johnny.setdefault("zips", list(johnny_zips))
-    johnny.setdefault("assigned_zips", list(johnny_zips))
-    johnny.setdefault("reserved_zips", list(johnny_zips))
-    johnny.setdefault("tier", "Pre-Release Partner")
-    johnny.setdefault("is_founding_partner", True)
-    johnny.setdefault("amount_due", 0)
-    johnny.setdefault("status", "Active")
-    johnny.setdefault("active_route", {
-        "started": False,
-        "zip": johnny_zips[0],
-        "canvasser_routes": [],
-        "inspector_routes": [],
-        "current_index": 0,
-    })
-    johnny.setdefault("d5", {})
-    johnny.setdefault("d5_state", {"queue": "Scheduled"})
     for _tk, _tv in list(tenants_dict.items()):
         _enforce_cleared_zips(_tv)
-    if "save_tenant_to_supabase" in globals():
-        try:
-            save_tenant_to_supabase("johnny", johnny)
-        except Exception:
-            pass
 
     return tenants_dict
 # --- END_CANOPY_PILOT_DEMO_PARTNER_BLOCK ---
