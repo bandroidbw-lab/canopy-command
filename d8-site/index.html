@@ -221,7 +221,27 @@
       .hero-grid, .split-2, .grid-4, .clauses, .price-strip, .row-2 { grid-template-columns: 1fr; }
       .nav a.hide-m { display: none; }
     }
-  </style>
+      body { font-size: 14.5px; }
+    h1 { font-size: clamp(1.65rem, 2.8vw, 2.15rem) !important; margin-bottom: 10px !important; }
+    .lead-copy { font-size: 0.92rem !important; margin-bottom: 16px !important; }
+    .price-box { padding: 10px !important; }
+    .price-box strong { font-size: 1.05rem !important; }
+    .bullets { gap: 8px !important; font-size: 0.88rem !important; margin-bottom: 16px !important; }
+    .reason-item { display: block; width: 100%; }
+    .reason-row { display: flex; gap: 8px; align-items: flex-start; }
+    details.reason-acc { margin-top: 4px; }
+    details.reason-acc > summary {
+      cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 4px;
+      font-size: 0.78rem; font-weight: 700; color: var(--amber); user-select: none;
+    }
+    details.reason-acc > summary::-webkit-details-marker { display: none; }
+    details.reason-acc > summary:hover { text-decoration: underline; }
+    details.reason-acc .reason-detail {
+      margin-top: 6px; padding: 8px 10px; border-radius: 7px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 0.82rem; color: var(--muted); line-height: 1.45;
+    }
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -264,9 +284,27 @@
         </div>
 
         <ul class="bullets">
-          <li><b>&#10003;</b><span><strong>Pre-Flagged Residential Lots:</strong> Urgent dead/leaning hazard trees plus preventive roof-overhang concerns&mdash;no vacant lots or duplicates.</span></li>
-          <li><b>&#10003;</b><span><strong>Tight Yard-Anchored Clustering:</strong> 20 leads regardless of ZIP capacity, grouped in your Center Seed ZIP + up to 5 Adjoining ZIPs.</span></li>
-          <li><b>&#10003;</b><span><strong>All 4 Crew &amp; Office Boards Included:</strong> Owner Board, Field Canvassing (D3), Estimator Queue (D5), and Home Callback Desk (D7).</span></li>
+          <li class="reason-item">
+            <div class="reason-row"><b>&#10003;</b><span><strong>Verified residential lots only</strong> &mdash; $1.00 start, 20-lead cap, $8/lead SMS-included.</span></div>
+            <details class="reason-acc">
+              <summary>Why this matters</summary>
+              <div class="reason-detail">Every lead is filtered for an active structure and named homeowner with zero vacant lots or duplicates. You start with a $1.00 hold, $0/mo trial ZIP hold ($99/mo for 6 ZIPs after trial), and a flat 20-lead trial pool at $8.00/lead all-in.</div>
+            </details>
+          </li>
+          <li class="reason-item">
+            <div class="reason-row"><b>&#10003;</b><span><strong>Tight yard cluster + protected buffer</strong> &mdash; no wasted drive time or turf overlap.</span></div>
+            <details class="reason-acc">
+              <summary>Why this matters</summary>
+              <div class="reason-detail">Leads group around your Center ZIP and up to 5 adjoining ZIPs so crews spend time cutting and bidding rather than driving across the county, while excluded buffer ZIPs stay off limits.</div>
+            </details>
+          </li>
+          <li class="reason-item">
+            <div class="reason-row"><b>&#10003;</b><span><strong>4 crew &amp; callback boards on Day 1</strong> &mdash; built to turn one job into multiple bids.</span></div>
+            <details class="reason-acc">
+              <summary>Why this matters</summary>
+              <div class="reason-detail">Includes Owner Board, Field Canvassing (D3) for nearby street walk-ups, Estimator Queue (D5) for clean scheduling, and Home Callback Desk (D7) for fast follow-ups.</div>
+            </details>
+          </li>
         </ul>
 
         <div class="preview-panel">
