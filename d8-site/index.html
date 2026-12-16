@@ -1061,36 +1061,7 @@
     const successBanner = document.getElementById("successBanner");
     const successText = document.getElementById("successText");
 
-    pilotForm.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const payload = {
-        company_name: document.getElementById("companyName").value.trim(),
-        owner_name: document.getElementById("ownerName").value.trim(),
-        mobile_phone: document.getElementById("mobilePhone").value.trim(),
-        yard_address: document.getElementById("yardAddress").value.trim(),
-        primary_zip: document.getElementById("primaryZip").value.trim(),
-        adjoining_zips: latestSeedData.adjoining,
-        tier: "Stage 1 Founding ($1 Start / $8 Lead / $99 6-ZIP Cluster)",
-        agreed_terms: true,
-        submitted_at: new Date().toISOString()
-      };
-
-      try {
-        const existing = JSON.parse(localStorage.getItem("cc_d8_applications") || "[]");
-        existing.push(payload);
-        localStorage.setItem("cc_d8_applications", JSON.stringify(existing));
-      } catch (_) {}
-
-      const adjStr = payload.adjoining_zips.length
-        ? " + adjoining ZIPs " + payload.adjoining_zips.join(", ")
-        : "";
-      successText.textContent =
-        "Thank you, " + payload.owner_name + "! We logged your Stage 1 territory request for " +
-        payload.company_name + " anchored at " + payload.yard_address + " (Center Seed ZIP " +
-        payload.primary_zip + adjStr + "). We will text or call " + payload.mobile_phone +
-        " shortly with your $1.00 verification link to activate your 20-lead trial.";
-      successBanner.style.display = "block";
-    });
+    const SUPABASE_URL="https://otavnjcevhbtkfsujyig.supabase.co",SUPABASE_ANON_KEY="sb_publishable_vDnCqVF6DOnzuvQB5ovXRw_98v732kX";pilotForm.addEventListener("submit",async e=>{e.preventDefault();const b=pilotForm.querySelector("button[type=submit]"),o=b.textContent;b.disabled=true;b.textContent="Reserving...";const d={company_name:companyName.value.trim(),owner_name:ownerName.value.trim(),mobile_phone:mobilePhone.value.trim(),yard_address:yardAddress.value.trim(),primary_zip:primaryZip.value.trim(),city_state:latestSeedData.cityState||"",adjoining_zips:latestSeedData.adjoining||[],tier:"Stage 1 Founding ($1 Start / $8 Lead / $99 6-ZIP Cluster)",agreed_terms:true,source_url:location.href};try{const r=await fetch(SUPABASE_URL+"/rest/v1/d8_pilot_leads",{method:"POST",headers:{"Content-Type":"application/json",apikey:SUPABASE_ANON_KEY,Authorization:"Bearer "+SUPABASE_ANON_KEY,Prefer:"return=minimal"},body:JSON.stringify(d)});if(!r.ok)throw new Error(await r.text());successText.textContent="Thank you, "+d.owner_name+"! Territory request logged for "+d.company_name+" (ZIP "+d.primary_zip+"). We will text "+d.mobile_phone+" shortly with your $1.00 link.";successBanner.style.display="block";}catch(err){alert("Error saving: "+err.message);}finally{b.disabled=false;b.textContent=o;}});
   </script>
 </body>
 </html>
