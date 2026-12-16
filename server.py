@@ -86,11 +86,12 @@ def calculate_zip_monthly_capacity(zips_raw):
         zips = [str(z).strip() for z in zips_raw if str(z).strip()]
     return len(zips) * DEFAULT_MONTHLY_LEADS_PER_ZIP
 
-def calculate_pilot_trial_cap(zips_raw, pct=0.20):
-    monthly_vol = calculate_zip_monthly_capacity(zips_raw)
-    if monthly_vol <= 0:
+DEFAULT_PILOT_TRIAL_LEADS = 20
+
+def calculate_pilot_trial_cap(zips_raw, flat_leads=DEFAULT_PILOT_TRIAL_LEADS):
+    if not zips_raw:
         return 0
-    return max(1, round(monthly_vol * pct))
+    return int(flat_leads)
 
 def _enforce_cleared_zips(td):
     if isinstance(td, dict) and td.get("zips_cleared"):
@@ -1549,6 +1550,41 @@ def _vitals_zips_and_seed(zips, tenant_obj):
     return cleaned, primary, place, slots, trend, light
 
 
+def _is_verified_sellable_lead(rec, enforce_dns_buffer=True):
+    if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock"):
+        return False
+    if rec.get("has_structure") is not True:
+        return False
+    owner_val = str(rec.get("homeowner") or rec.get("owner_name") or "").strip()
+    if not owner_val:
+        return False
+    addr_val = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
+    zip_val = str(rec.get("zip") or rec.get("postal_code") or "").strip()
+    if not addr_val or not zip_val:
+        return False
+    if enforce_dns_buffer and "DO_NOT_SOLICIT_ZIPS" in globals() and zip_val in DO_NOT_SOLICIT_ZIPS:
+        return False
+    return True
+
+
+def _tenant_can_receive_leads(tenant):
+    if not isinstance(tenant, dict):
+        return False, "Invalid tenant record"
+    status = str(tenant.get("status") or "Active").strip().lower()
+    if status in ("paused", "inactive", "suspended", "canceled", "cancelled", "expired"):
+        return False, f"Account status is {status}"
+    tier = str(tenant.get("tier") or "Pilot").strip().lower()
+    billing = str(tenant.get("billing_status") or "").strip().lower()
+    if tier in ("member", "pre-release partner", "founding partner", "founding pre-release partner", "demo") or billing == "paid":
+        return True, "Active paid/partner tier"
+    # Pilot trial: hard cap at 20 leads unless converted to paid Member
+    cap = int(tenant.get("trial_lead_cap") or DEFAULT_PILOT_TRIAL_LEADS)
+    claimed_cnt = len(tenant.get("claimed_lead_keys") or [])
+    if tenant.get("trial_expired") or claimed_cnt >= cap:
+        return False, f"Pilot trial limit reached ({claimed_cnt}/{cap} leads) — upgrade to Member to continue"
+    return True, f"Pilot trial active ({claimed_cnt}/{cap} leads used)"
+
+
 def _d2_inventory_counts_for_zips(zips, include_unverified=False):
     wanted = {str(z).strip() for z in (zips or []) if str(z).strip()}
     seen_h = set()
@@ -1595,10 +1631,11 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
     def _add_rec(rec, fallback_zip="", is_seed=False):
         if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock"):
             return
-        if "has_structure" in rec and not rec.get("has_structure"):
+        if rec.get("has_structure") is not True:
             return
         owner_val = str(rec.get("homeowner") or rec.get("owner_name") or "").strip()
-        if ("homeowner" in rec or "owner_name" in rec) and not owner_val:
+        addr_val = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
+        if not owner_val or not addr_val:
             return
         if is_seed and not rec.get("verified") and not include_unverified:
             return
