@@ -1527,19 +1527,66 @@ def _vitals_zips_and_seed(zips, tenant_obj):
     return cleaned, primary, place, slots, trend, light
 
 
+_NON_RESIDENTIAL_TOKENS = (
+    " LLC", " L.L.C", " INC", " CORP", " LTD", " LP", " LLP",
+    " CHURCH", " BAPTIST", " METHODIST", " LUTHERAN", " PRESBYTERIAN",
+    " CITY OF", " COUNTY OF", " TOWN OF", " STATE OF", " USA",
+    " SCHOOL", " HOSPITAL", " PROPERTIES", " INVESTMENTS", " HOLDINGS",
+    " ENTERPRISES", " ASSOCIATES", " PARTNERS", " BANK", " REALTY",
+    " HOUSING AUTHORITY", " DEVELOPMENT", " TRUST"
+)
+
+_NON_RESIDENTIAL_USE_CODES = ("COMM", "IND", "EXEMPT", "GOV", "CHURCH", "VACANT", "AGRIC")
+
+
+def _norm_street_key(rec):
+    raw = str(
+        rec.get("address")
+        or rec.get("street_address")
+        or rec.get("property_address")
+        or ""
+    ).strip().lower()
+    return " ".join(raw.replace(".", "").replace(",", "").split())
+
+
 def _is_verified_sellable_lead(rec, enforce_dns_buffer=True):
     if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock"):
         return False
+    # 1. Structure must be verified present
     if rec.get("has_structure") is not True:
         return False
-    owner_val = str(rec.get("homeowner") or rec.get("owner_name") or "").strip()
+    # 2. Must have a real homeowner name and street address + 5-digit ZIP
+    owner_val = str(rec.get("homeowner") or rec.get("owner_name") or rec.get("owner") or "").strip()
     if not owner_val:
         return False
-    addr_val = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
-    zip_val = str(rec.get("zip") or rec.get("postal_code") or "").strip()
-    if not addr_val or not zip_val:
+    addr_val = _norm_street_key(rec)
+    zip_val = str(rec.get("zip") or rec.get("postal_code") or "").strip()[:5]
+    if not addr_val or len(zip_val) != 5 or not zip_val.isdigit():
         return False
-    if enforce_dns_buffer and "DO_NOT_SOLICIT_ZIPS" in globals() and zip_val in DO_NOT_SOLICIT_ZIPS:
+    # 3. Non-commercial residential only (block corporate/institutional owners & commercial land use)
+    owner_padded = f" {owner_val.upper()} "
+    if any(tok in owner_padded for tok in _NON_RESIDENTIAL_TOKENS):
+        return False
+    luse = str(
+        rec.get("land_use")
+        or rec.get("property_type")
+        or rec.get("property_class")
+        or rec.get("zoning")
+        or ""
+    ).upper()
+    if any(code in luse for code in _NON_RESIDENTIAL_USE_CODES):
+        return False
+    # 4. Verified owner-occupant (reject explicit absentee flags or mismatched mailing street)
+    occ = rec.get("owner_occupied")
+    if occ is False or str(occ).strip().lower() in ("false", "0", "no", "n", "absentee"):
+        return False
+    mail_raw = str(rec.get("mailing_address") or rec.get("mail_address") or "").strip().lower()
+    if mail_raw:
+        mail_norm = " ".join(mail_raw.replace(".", "").replace(",", "").split())
+        street_num = addr_val.split(" ", 1)[0]
+        if street_num and street_num not in mail_norm:
+            return False
+    if enforce_dns_buffer and "_all_d2_locked_zips" in globals() and zip_val in _all_d2_locked_zips():
         return False
     return True
 
@@ -1643,38 +1690,34 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
             or "concern" in lbl
         )
 
+    seen_any = set()
+
     def _add_rec(rec, fallback_zip="", is_seed=False):
-        if not isinstance(rec, dict) or rec.get("is_mock") or rec.get("mock"):
+        if not isinstance(rec, dict):
             return
-        if rec.get("has_structure") is not True:
+        probe = dict(rec)
+        if fallback_zip and not probe.get("zip") and not probe.get("postal_code"):
+            probe["zip"] = fallback_zip
+        if not _is_verified_sellable_lead(probe, enforce_dns_buffer=False):
             return
-        owner_val = str(rec.get("homeowner") or rec.get("owner_name") or "").strip()
-        addr_val = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
-        if not owner_val or not addr_val:
+        if is_seed and not probe.get("verified") and not include_unverified:
             return
-        if is_seed and not rec.get("verified") and not include_unverified:
-            return
-        rz = str(rec.get("zip") or rec.get("postal_code") or fallback_zip or "").strip()
+        rz = str(probe.get("zip") or probe.get("postal_code") or "").strip()[:5]
         if wanted and rz and rz not in wanted:
             return
-        addr = " ".join(str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip().lower().split())
-        rid = str(rec.get("id") or rec.get("lead_id") or "")
-        if _has_hazard(rec):
-            hk = ("h", rid or addr, rz)
-            if hk not in seen_h:
-                seen_h.add(hk)
-                item = dict(rec)
-                if rz and not item.get("zip"):
-                    item["zip"] = rz
-                hazard_rows.append(item)
-        if _has_concern(rec):
-            ck = ("c", rid or addr, rz)
-            if ck not in seen_c:
-                seen_c.add(ck)
-                item = dict(rec)
-                if rz and not item.get("zip"):
-                    item["zip"] = rz
-                concern_rows.append(item)
+        addr = _norm_street_key(probe)
+        dedup_key = (addr, rz)
+        if dedup_key in seen_any:
+            return
+        seen_any.add(dedup_key)
+        if rz and not probe.get("zip"):
+            probe["zip"] = rz
+        if _has_hazard(probe):
+            seen_h.add(dedup_key)
+            hazard_rows.append(probe)
+        elif _has_concern(probe):
+            seen_c.add(dedup_key)
+            concern_rows.append(probe)
 
     zc_map = globals().get("ZIP_CLUSTERS")
     if isinstance(zc_map, dict):
