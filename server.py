@@ -3143,7 +3143,7 @@ def api_d6_smoke_check():
 
     for path in ("/api/pricing/stage1", "/d9", "/d6", "/d6/tenants"):
         try:
-            req = urllib.request.Request(base + path, method="GET")
+            req = urllib.request.Request(base + path, headers={"Cookie": request.headers.get("Cookie", "")}, method="GET")
             with urllib.request.urlopen(req, timeout=8) as resp:
                 checks.append({"route": path, "status": resp.status, "ok": resp.status < 400})
         except urllib.error.HTTPError as he:
