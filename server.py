@@ -185,42 +185,7 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         t.setdefault("d5", {})
         t.setdefault("d5_state", {"queue": "Scheduled"})
 
-    johnny_zips = ["28086", "28087", "28090"]
-    johnny = tenants_dict.setdefault("johnny", {
-        "tenant_id": "T-JOHNNY",
-        "username": "johnny",
-        "password": os.environ.get("CANOPY_DEFAULT_TENANT_PASSWORD", ""),
-        "short_name": "Johnny",
-        "company_name": "Johnny's Canopy & Storm Service",
-        "company_legal_name": "Johnny's Canopy & Storm Service",
-        "vitals_address": "Kings Mountain, NC 28086",
-        "city": "Kings Mountain",
-        "state": "NC",
-        "service_area": "Kings Mountain, NC (28086, 28087, 28090)",
-        "zips": list(johnny_zips),
-        "assigned_zips": list(johnny_zips),
-        "reserved_zips": list(johnny_zips),
-        "tier": "Pre-Release Partner",
-        "is_founding_partner": True,
-        "amount_due": 0,
-        "status": "Active",
-        "email": "",
-        "emails": [],
-        "phones": [],
-        "leads_delivered": 0,
-        "value_delivered": 0,
-        "appt_spread_hours": 1.5,
-        "storm_watch_radius_miles": 75.0,
-        "active_route": {
-            "started": False,
-            "zip": johnny_zips[0],
-            "canvasser_routes": [],
-            "inspector_routes": [],
-            "current_index": 0,
-        },
-        "d5": {},
-        "d5_state": {"queue": "Scheduled"},
-    })
+)
     johnny.setdefault("short_name", "Johnny")
     johnny.setdefault("company_name", "Johnny's Canopy & Storm Service")
     johnny.setdefault("company_legal_name", "Johnny's Canopy & Storm Service")
@@ -1893,6 +1858,33 @@ def _load_d1_zip_partitions(tenant_obj=None):
     return parts
 
 
+DO_NOT_SOLICIT_ZIPS = {"28086", "28087", "28090"}
+
+def _purge_johnny_tenant(tenants_dict):
+    removed = False
+    if isinstance(tenants_dict, dict) and "johnny" in tenants_dict:
+        tenants_dict.pop("johnny", None)
+        removed = True
+    sb_url = (os.environ.get("SUPABASE_URL") or "").rstrip("/")
+    sb_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_ANON_KEY") or ""
+    if sb_url and sb_key:
+        try:
+            import urllib.request
+            req = urllib.request.Request(
+                f"{sb_url}/rest/v1/canopy-command?id=eq.johnny",
+                method="DELETE",
+                headers={
+                    "apikey": sb_key,
+                    "Authorization": f"Bearer {sb_key}",
+                    "Prefer": "return=minimal",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=8):
+                removed = True
+        except Exception:
+            pass
+    return removed
+
 @app.route("/d6/tenants", methods=["GET", "POST"])
 def d6_tenants():
     if 'ensure_demo_and_partner_defaults' in globals():
@@ -1951,10 +1943,18 @@ def d6_tenants():
                 target_t["tier"] = (request.form.get("tier") or target_t.get("tier") or "Pilot").strip()
                 if "save_tenant_to_supabase" in globals():
                     try:
-                        save_tenant_to_supabase(tkey or target_t.get("username") or "johnny", target_t)
+                        save_tenant_to_supabase(tkey or target_t.get("username") or "", target_t)
                     except Exception:
                         pass
                 flash_msg = f"Updated vitals for {target_t.get('short_name') or tkey}."
+        elif act == "purge_johnny":
+            did_remove = _purge_johnny_tenant(TENANTS)
+            flash_msg = (
+                "Removed invalid 'johnny' record from active tenants/database and kept DO_NOT_SOLICIT_ZIPS buffer active."
+                if did_remove else
+                "No active 'johnny' tenant record found; DO_NOT_SOLICIT_ZIPS buffer remains active."
+            )
+
 
     matched = []
     if search_q:
