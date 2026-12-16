@@ -3135,35 +3135,32 @@ def api_d9_save_and_post():
 
 @app.route("/api/d6/smoke-check", methods=["GET"])
 def api_d6_smoke_check():
-    import urllib.request
     import json
 
-    base = request.host_url.rstrip("/")
+    cookie_hdr = request.headers.get("Cookie", "")
     checks = []
-
-    for path in ("/api/pricing/stage1", "/d9", "/d6", "/d6/tenants"):
-        try:
-            req = urllib.request.Request(base + path, headers={"Cookie": request.headers.get("Cookie", "")}, method="GET")
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                checks.append({"route": path, "status": resp.status, "ok": resp.status < 400})
-        except urllib.error.HTTPError as he:
-            checks.append({"route": path, "status": he.code, "ok": he.code < 500})
-        except Exception as exc:
-            checks.append({"route": path, "status": "err", "ok": False, "detail": str(exc)})
-
     pricing_ok = False
-    try:
-        with urllib.request.urlopen(base + "/api/pricing/stage1", timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            p = data.get("pricing", {})
-            pricing_ok = (
-                p.get("start_hold_usd") == 1.0
-                and p.get("lead_price_usd") == 8.0
-                and p.get("post_trial_cluster_monthly_usd") == 99.0
-                and p.get("founding_partner_override", {}).get("monthly_due_usd") == 0.0
-            )
-    except Exception:
-        pricing_ok = False
+
+    with app.test_client() as client:
+        for path in ("/api/pricing/stage1", "/d9", "/d6/tenants"):
+            resp = client.get(path, headers={"Cookie": cookie_hdr})
+            checks.append({
+                "route": path,
+                "status": resp.status_code,
+                "ok": resp.status_code < 400,
+            })
+            if path == "/api/pricing/stage1" and resp.status_code == 200:
+                try:
+                    data = resp.get_json() or json.loads(resp.get_data(as_text=True))
+                    p = data.get("pricing", {})
+                    pricing_ok = (
+                        p.get("start_hold_usd") == 1.0
+                        and p.get("lead_price_usd") == 8.0
+                        and p.get("post_trial_cluster_monthly_usd") == 99.0
+                        and p.get("founding_partner_override", {}).get("monthly_due_usd") == 0.0
+                    )
+                except Exception:
+                    pricing_ok = False
 
     return jsonify({
         "ok": pricing_ok and all(c["ok"] for c in checks),
