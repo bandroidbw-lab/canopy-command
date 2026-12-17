@@ -482,6 +482,62 @@
       .canopy-split { grid-template-columns: 1fr; }
     }
 
+  
+    .comp-section {
+      padding: 32px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .comp-head {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .comp-head h2 {
+      font-size: clamp(1.3rem, 2.2vw, 1.7rem);
+      font-weight: 900;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .comp-head p {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+    .comp-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .comp-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+    }
+    .comp-card.rival { border-top: 3px solid #64748b; }
+    .comp-card.canopy { border-top: 3px solid #10b981; }
+    .comp-label {
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+    .comp-card.rival .comp-label { color: #94a3b8; }
+    .comp-card.canopy .comp-label { color: #6ee7b7; }
+    .comp-card h3 {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .comp-card p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    @media (max-width: 860px) {
+      .comp-grid { grid-template-columns: 1fr; }
+    }
+
   </style>
 </head>
 <body>
@@ -528,6 +584,33 @@
       </div>
     </div>
   </section>
+
+  <section class="comp-section" id="compare">
+    <div class="wrap">
+      <div class="comp-head">
+        <h2>Why Canopy Command Beats Shared &amp; Recycled Lead Lists</h2>
+        <p>Stop paying steep lead fees or bidding wars against other crews on cold inquiries.</p>
+      </div>
+      <div class="comp-grid">
+        <div class="comp-card rival">
+          <div class="comp-label">Ad Portals &amp; Pay-Per-Click</div>
+          <h3>High Cost &amp; Unfiltered Clicks</h3>
+          <p>Expensive cost per lead or click, zero exclusive ZIP lock, and budgets drained by homeowners shopping around.</p>
+        </div>
+        <div class="comp-card rival">
+          <div class="comp-label">Shared Lead &amp; Directory Sites</div>
+          <h3>Split Bids &amp; Wasted Windshield Time</h3>
+          <p>The same homeowner request goes out to multiple competing crews, turning follow-ups into a race to the bottom.</p>
+        </div>
+        <div class="comp-card canopy">
+          <div class="comp-label">Canopy Command</div>
+          <h3>$1 Start, $8/Lead Pool &amp; 6-ZIP Lock</h3>
+          <p>$1.00 start hold, $0/mo trial ZIP hold ($99/mo for Center ZIP + up to 5 adjoining ZIPs after trial), 20 leads at $8.00/lead all-in (SMS included), Hazard &amp; Trees of Concern filtering, and all 4 live boards.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
 
 
   <section class="hero" id="apply">
