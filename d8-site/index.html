@@ -351,8 +351,8 @@
 
   
     header.topbar {
-      min-height: 1.5in;
-      height: 1.5in;
+      min-height: 1in;
+      height: 1in;
       background: linear-gradient(90deg, #7dd3fc 0%, #38bdf8 55%, #0284c7 100%);
       border-bottom: 1px solid rgba(15, 23, 42, 0.25);
       backdrop-filter: none;
@@ -398,6 +398,17 @@
     }
     .indented-detail div + div { margin-top: 4px; }
 
+  
+    header.topbar .header-phone {
+      color: #000000;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    header.topbar .header-phone:hover { text-decoration: underline; }
+
   </style>
 </head>
 <body>
@@ -417,10 +428,7 @@
         </svg>
         <span class="brand-text">Canopy Command</span>
       </a>
-      <nav class="nav">
-        <a href="#system" class="hide-m">4 Live Boards</a>
-        <a href="#roi" class="hide-m">Pricing &amp; ROI</a>
-      </nav>
+      <nav class="nav"><a href="tel:18005550199" class="header-phone">1-800-555-0199</a></nav>
     </div>
   </header>
 
