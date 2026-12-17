@@ -538,6 +538,53 @@
       .comp-grid { grid-template-columns: 1fr; }
     }
 
+  
+    .comp-strip {
+      max-width: 900px;
+      margin: 0 auto;
+      display: grid;
+      gap: 10px;
+    }
+    .comp-row {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      align-items: center;
+      gap: 16px;
+      padding: 13px 18px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .comp-row.rival {
+      background: #0d1322;
+      border-left: 4px solid #475569;
+    }
+    .comp-row.canopy {
+      background: rgba(6, 78, 59, 0.35);
+      border: 1px solid #10b981;
+      border-left: 4px solid #10b981;
+    }
+    .comp-row-tag {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+    .comp-row.rival .comp-row-tag { color: #94a3b8; }
+    .comp-row.canopy .comp-row-tag { color: #6ee7b7; }
+    .comp-row-text {
+      font-size: 0.92rem;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+    .comp-row.canopy .comp-row-text {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+    @media (max-width: 700px) {
+      .comp-row { grid-template-columns: 1fr; gap: 4px; }
+    }
+
   </style>
 </head>
 <body>
@@ -588,24 +635,20 @@
   <section class="comp-section" id="compare">
     <div class="wrap">
       <div class="comp-head">
-        <h2>Why Canopy Command Beats Shared &amp; Recycled Lead Lists</h2>
-        <p>Stop paying steep lead fees or bidding wars against other crews on cold inquiries.</p>
+        <h2>Why Crews Ditch Resold Leads &amp; Spray-and-Pray Marketing</h2>
       </div>
-      <div class="comp-grid">
-        <div class="comp-card rival">
-          <div class="comp-label">Ad Portals &amp; Pay-Per-Click</div>
-          <h3>High Cost &amp; Unfiltered Clicks</h3>
-          <p>Expensive cost per lead or click, zero exclusive ZIP lock, and budgets drained by homeowners shopping around.</p>
+      <div class="comp-strip">
+        <div class="comp-row rival">
+          <div class="comp-row-tag">Resold Lead Portals</div>
+          <div class="comp-row-text">Same lead sold to multiple crews &mdash; crews hate fighting over recycled calls.</div>
         </div>
-        <div class="comp-card rival">
-          <div class="comp-label">Shared Lead &amp; Directory Sites</div>
-          <h3>Split Bids &amp; Wasted Windshield Time</h3>
-          <p>The same homeowner request goes out to multiple competing crews, turning follow-ups into a race to the bottom.</p>
+        <div class="comp-row rival">
+          <div class="comp-row-tag">Flyers, Texts &amp; Billboards</div>
+          <div class="comp-row-text">Floods the phone with tire-kickers and low-close &ldquo;no-sell&rdquo; estimates.</div>
         </div>
-        <div class="comp-card canopy">
-          <div class="comp-label">Canopy Command</div>
-          <h3>$1 Start, $8/Lead Pool &amp; 6-ZIP Lock</h3>
-          <p>$1.00 start hold, $0/mo trial ZIP hold ($99/mo for Center ZIP + up to 5 adjoining ZIPs after trial), 20 leads at $8.00/lead all-in (SMS included), Hazard &amp; Trees of Concern filtering, and all 4 live boards.</p>
+        <div class="comp-row canopy">
+          <div class="comp-row-tag">Canopy Command</div>
+          <div class="comp-row-text">Exclusive 6-ZIP lock, $1 start, $8/lead pool (SMS incl.), $0 trial / $99/mo after, and canopy-flagged lots.</div>
         </div>
       </div>
     </div>
