@@ -277,6 +277,21 @@ def _ensure_billing_and_voip_prerelease(tenant_obj):
     billing.setdefault("month_end_estimated_usd", 0.0)
     return {"voip_sms": voip, "billing_state": billing}
 
+
+def _evaluate_d2_cod_billing(lead_count: int, tenant_obj: dict) -> dict:
+    rules = AGREED_BILLING_RULES
+    state = _ensure_billing_and_voip_prerelease(tenant_obj)["billing_state"]
+    billable_leads = max(0, int(lead_count or 0))
+    total_usd = round(billable_leads * float(rules["lead_rate_usd"]), 2)
+    requires_stripe = billable_leads > int(rules["cod_stripe_lead_threshold"])
+    return {
+        "lead_count": billable_leads,
+        "total_usd": total_usd,
+        "payment_channel": "stripe" if requires_stripe else "cod_queue",
+        "requires_stripe": requires_stripe,
+        "live_billing_active": bool(state.get("live_billing_active", False)),
+    }
+
 app.jinja_env.globals['billing_rules'] = AGREED_BILLING_RULES
 
 app.secret_key = "canopy-command-local-dev-key-change-in-prod"
