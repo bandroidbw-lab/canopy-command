@@ -283,11 +283,22 @@ def _ensure_billing_and_voip_prerelease(tenant_obj):
 def _evaluate_d2_cod_billing(lead_count: int, tenant_obj: dict) -> dict:
     rules = AGREED_BILLING_RULES
     state = _ensure_billing_and_voip_prerelease(tenant_obj)["billing_state"]
-    billable_leads = max(0, int(lead_count or 0))
+    free_allowance = int(rules.get("trial_free_leads", 20))
+    trial_used = max(0, int(state.get("trial_leads_used", 0)))
+    trial_remaining = max(0, free_allowance - trial_used)
+
+    requested = max(0, int(lead_count or 0))
+    free_applied = min(requested, trial_remaining)
+    billable_leads = requested - free_applied
+
     total_usd = round(billable_leads * float(rules["lead_rate_usd"]), 2)
     requires_stripe = billable_leads > int(rules["cod_stripe_lead_threshold"])
     return {
-        "lead_count": billable_leads,
+        "lead_count": requested,
+        "trial_leads_used": trial_used,
+        "trial_free_remaining": trial_remaining,
+        "free_leads_applied": free_applied,
+        "billable_leads": billable_leads,
         "total_usd": total_usd,
         "payment_channel": "stripe" if requires_stripe else "cod_queue",
         "requires_stripe": requires_stripe,
