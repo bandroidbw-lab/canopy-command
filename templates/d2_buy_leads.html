@@ -62,7 +62,6 @@
         <div>ZIP</div>
         <div>Total</div>
         <div>Hazard</div>
-        <div>Trees of Concern</div>
         <div>Stage</div>
       </div>
 
@@ -83,7 +82,6 @@
           <div><strong>{{ anchor_state.zip }}</strong></div>
           <div><strong>{{ anchor_state.total_count }}</strong></div>
           <div>{{ anchor_state.hazard_count }}</div>
-          <div>{{ anchor_state.concern_count }}</div>
           <div>
             <a class="btn" href="/d2/stage?scope=anchor&city={{ anchor_state.city|urlencode }}&zip={{ anchor_state.zip|urlencode }}&anchor_address={{ anchor_state.anchor_address|urlencode }}&radius_mi={{ anchor_state.radius_mi|urlencode }}&total={{ anchor_state.total_count }}&hazard={{ anchor_state.hazard_count }}&concern={{ anchor_state.concern_count }}">Stage</a>
           </div>
@@ -98,7 +96,6 @@
           <div><strong>{{ z.zip }}</strong></div>
           <div><strong>{{ z.total_count }}</strong></div>
           <div>{{ z.hazard_count }}</div>
-          <div>{{ z.concern_count }}</div>
           <div>
             <a class="btn" href="/d2/stage?scope=zip&city={{ z.city|urlencode }}&zip={{ z.zip|urlencode }}&total={{ z.total_count }}&hazard={{ z.hazard_count }}&concern={{ z.concern_count }}">Stage</a>
           </div>
@@ -112,7 +109,6 @@
           <div><strong>{{ z.zip }}</strong></div>
           <div><strong>{{ z.total_count }}</strong></div>
           <div>{{ z.hazard_count }}</div>
-          <div>{{ z.concern_count }}</div>
           <div>
             <a class="btn" href="/d2/stage?scope=zip&city={{ z.city|urlencode }}&zip={{ z.zip|urlencode }}&total={{ z.total_count }}&hazard={{ z.hazard_count }}&concern={{ z.concern_count }}">Stage</a>
           </div>
