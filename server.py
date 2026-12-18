@@ -917,7 +917,7 @@ def _live_zip_weather(zips, td=None):
     cached = _LIVE_D2_WX_CACHE.get(primary_zip)
     if cached and (now_ts - cached.get("ts", 0)) < 600:
         cdata = cached.get("data") or {}
-        if cdata.get("hourly_slots") and cdata.get("barometer_trend") not in (None, "", "pending"):
+        if cdata.get("hourly_slots") and cdata.get("daily_slots") and cdata.get("barometer_trend") not in (None, "", "pending"):
             out = dict(cdata)
             out["d2_shortname"] = short_name
             return out
