@@ -117,6 +117,38 @@
     @media (max-width: 720px) {
       .d2-action-row .buy-leads-btn { width:100% !important;max-width:none !important; }
     }
+  
+    /* Compact hourly + 7-day strip scoped to D2 Home */
+    #d2-hourly-strip { padding: 5px 10px !important; }
+    #d2-hourly-strip .d2-hourly-grid { gap: 5px !important; overflow-x: auto; }
+    #d2-hourly-strip .d2-hourly-card {
+      padding: 5px 4px !important;
+      border-radius: 8px !important;
+      gap: 2px !important;
+    }
+    #d2-7day-strip {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid #1e293b;
+    }
+    .d2-7day-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(76px, 1fr));
+      gap: 5px;
+      overflow-x: auto;
+    }
+    .d2-7day-card {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 5px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      line-height: 1.05;
+    }
+
   </style>
 </head>
 <body>
@@ -184,7 +216,29 @@
       {% else %}
       <div style="font-size:0.78rem;color:#94a3b8;">Hourly forecast syncing for territory ZIPs.</div>
       {% endif %}
-    </section>
+    
+      {% set daily_slots = wx.get('daily_slots') or wx.get('forecast_7d') or wx.get('seven_day') or [] %}
+      <div id="d2-7day-strip" aria-label="7-Day Forecast">
+        <div style="font-size:0.68rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#64748b;margin-bottom:4px;">7-Day Outlook</div>
+        {% if daily_slots %}
+        <div class="d2-7day-grid">
+          {% for d in daily_slots[:7] %}
+          {% set d_cond = d.get('cond') or d.get('condition') or '' %}
+          {% set d_low = d_cond|lower %}
+          {% set d_ico = d.get('icon') or ('🌧️' if ('rain' in d_low or 'drizzle' in d_low) else ('⛅' if 'partly' in d_low else ('☁️' if 'cloud' in d_low else '☀️'))) %}
+          <div class="d2-7day-card" title="{{ d_cond }}">
+            <div style="font-size:0.7rem;font-weight:800;color:#cbd5e1;">{{ d.get('day') or d.get('label') or '--' }}</div>
+            <div style="font-size:0.95rem;line-height:1;">{{ d_ico }}</div>
+            <div style="font-size:0.72rem;font-weight:800;color:#f8fafc;">{{ d.get('high_f') or d.get('high') or '--' }} <span style="color:#64748b;font-weight:600;">/ {{ d.get('low_f') or d.get('low') or '--' }}</span></div>
+            <div style="font-size:0.65rem;font-weight:700;color:#38bdf8;">{{ d.get('rain_pct') or d.get('pop') or '0%' }}</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div style="font-size:0.72rem;color:#64748b;">7-day forecast syncing for territory ZIPs.</div>
+        {% endif %}
+      </div>
+</section>
 
     {% set v_light = (wx.canvasser_light or 'pending')|lower %}
     {% set baro = (wx.barometer_trend or 'pending')|lower %}
