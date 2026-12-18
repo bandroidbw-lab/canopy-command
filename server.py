@@ -973,6 +973,7 @@ def _live_zip_weather(zips, td=None):
     summary_line = f"{place_label} • Weather pending"
     fetched_ok = False
 
+    w_data = {}
     if lat is not None and lon is not None:
         try:
             wx_url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode({
@@ -1128,7 +1129,7 @@ def _live_zip_weather(zips, td=None):
 
     daily_slots = []
     try:
-        dl = (w_data or {}).get("daily") or {}
+        dl = (locals().get("w_data") or {}).get("daily") or {}
         d_times = dl.get("time") or []
         d_codes = dl.get("weather_code") or []
         d_highs = dl.get("temperature_2m_max") or []
