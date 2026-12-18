@@ -809,6 +809,7 @@ def _fetch_zip_weather_summary(zips):
                 "latitude": lat,
                 "longitude": lon,
                 "current": "temperature_2m,precipitation,rain,snowfall,wind_speed_10m,wind_gusts_10m,weather_code,pressure_msl",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
                 "hourly": "temperature_2m,precipitation_probability,wind_speed_10m,weather_code,pressure_msl",
                 "temperature_unit": "fahrenheit",
                 "wind_speed_unit": "mph",
@@ -1125,6 +1126,52 @@ def _live_zip_weather(zips, td=None):
             _c0 = hourly_slots[0]["cond"] if hourly_slots else "Cloudy"
             summary_line = f"{_vplace} ({_vz}) • {_t0}F {_c0}"
 
+    daily_slots = []
+    try:
+        dl = (w_data or {}).get("daily") or {}
+        d_times = dl.get("time") or []
+        d_codes = dl.get("weather_code") or []
+        d_highs = dl.get("temperature_2m_max") or []
+        d_lows = dl.get("temperature_2m_min") or []
+        d_pops = dl.get("precipitation_probability_max") or []
+        from datetime import datetime
+        for idx in range(min(7, len(d_times))):
+            t_str = str(d_times[idx] or "")
+            try:
+                day_lbl = datetime.fromisoformat(t_str[:10]).strftime("%a")
+            except Exception:
+                day_lbl = t_str[5:] or "--"
+            c_val = int(d_codes[idx]) if idx < len(d_codes) and d_codes[idx] is not None else 0
+            c_lbl = "Sunny" if c_val == 0 else _wx_code_label(c_val)
+            c_low = c_lbl.lower()
+            if "storm" in c_low:
+                d_ico = "⛈️"
+            elif "snow" in c_low:
+                d_ico = "❄️"
+            elif "rain" in c_low or "drizzle" in c_low:
+                d_ico = "🌧️"
+            elif "fog" in c_low:
+                d_ico = "🌫️"
+            elif "partly" in c_low:
+                d_ico = "⛅"
+            elif "cloud" in c_low:
+                d_ico = "☁️"
+            else:
+                d_ico = "☀️"
+            hi_v = d_highs[idx] if idx < len(d_highs) and d_highs[idx] is not None else None
+            lo_v = d_lows[idx] if idx < len(d_lows) and d_lows[idx] is not None else None
+            pop_v = d_pops[idx] if idx < len(d_pops) and d_pops[idx] is not None else 0
+            daily_slots.append({
+                "day": day_lbl,
+                "high_f": f"{round(float(hi_v))}°" if hi_v is not None else "--",
+                "low_f": f"{round(float(lo_v))}°" if lo_v is not None else "--",
+                "rain_pct": f"{round(float(pop_v))}%",
+                "cond": c_lbl,
+                "icon": d_ico,
+            })
+    except Exception:
+        pass
+
     data = {
         "d2_shortname": short_name,
         "crew_light": crew_light,
@@ -1135,6 +1182,7 @@ def _live_zip_weather(zips, td=None):
         "summary_line": summary_line,
         "cond_label": cond_label if "cond_label" in locals() else "Sunny",
         "hourly_slots": hourly_slots if "hourly_slots" in locals() else [],
+        "daily_slots": daily_slots,
         "barometer_trend": baro_trend if "baro_trend" in locals() else "stable",
     }
     if fetched_ok:
