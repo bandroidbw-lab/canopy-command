@@ -2364,12 +2364,14 @@ def d2_buy_leads():
         "hazard_count": a_haz,
         "concern_count": a_con,
     }
+    cod_preview = _evaluate_d2_cod_billing(a_tot, t)
     return render_template(
         "d2_buy_leads.html",
         tenant=t,
         anchor_state=anchor_state,
         shelby_rows=shelby_rows,
         adjoining_rows=adjoining_rows,
+        cod_preview=cod_preview,
     )
 
 

@@ -56,6 +56,20 @@
   </header>
 
   <main class="wrap">
+    {% if cod_preview %}
+    <div class="card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;border-color:#334155;">
+      <span><strong>Anchor Leads:</strong> {{ cod_preview.lead_count }}</span>
+      <span><strong>Flat Total ($8.00/addr):</strong> ${{ '%.2f'|format(cod_preview.total_usd) }}</span>
+      {% if cod_preview.requires_stripe %}
+        <span style="padding:2px 9px;border-radius:999px;background:#3b2f0b;color:#facc15;font-weight:700;font-size:0.82rem;">Stripe (&gt;10 leads)</span>
+      {% else %}
+        <span style="padding:2px 9px;border-radius:999px;background:#0f2e1f;color:#4ade80;font-weight:700;font-size:0.82rem;">COD Queue (&le;10 leads)</span>
+      {% endif %}
+      {% if not cod_preview.live_billing_active %}
+        <span style="margin-left:auto;color:#94a3b8;font-size:0.8rem;">Preview only &middot; Live billing OFF</span>
+      {% endif %}
+    </div>
+    {% endif %}
     <section class="card">
       <div class="grid-cols col-hdr">
         <div>City</div>
