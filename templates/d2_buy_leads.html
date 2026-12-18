@@ -59,6 +59,8 @@
     {% if cod_preview %}
     <div class="card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;border-color:#334155;">
       <span><strong>Anchor Leads:</strong> {{ cod_preview.lead_count }}</span>
+      <span><strong>Free Applied:</strong> {{ cod_preview.free_leads_applied }}</span>
+      <span><strong>Billable Leads:</strong> {{ cod_preview.billable_leads }}</span>
       <span><strong>Flat Total ($8.00/addr):</strong> ${{ '%.2f'|format(cod_preview.total_usd) }}</span>
       {% if cod_preview.requires_stripe %}
         <span style="padding:2px 9px;border-radius:999px;background:#3b2f0b;color:#facc15;font-weight:700;font-size:0.82rem;">Stripe (&gt;10 leads)</span>
