@@ -1178,6 +1178,7 @@ def _live_zip_weather(zips, td=None):
 
     if not daily_slots:
         _dkeys = list(((w_data or {}).get("daily") or {}).keys()) if "w_data" in locals() else None
+        _dkeys = list(((w_data or {}).get("daily") or {}).keys()) if "w_data" in locals() else None
         print(f"[D2 WX daily_slots empty] daily_keys={_dkeys}", flush=True)
     data = {
         "d2_shortname": short_name,
