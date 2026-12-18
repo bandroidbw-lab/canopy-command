@@ -1134,13 +1134,17 @@ def _live_zip_weather(zips, td=None):
         d_highs = dl.get("temperature_2m_max") or []
         d_lows = dl.get("temperature_2m_min") or []
         d_pops = dl.get("precipitation_probability_max") or []
-        from datetime import datetime
         for idx in range(min(7, len(d_times))):
             t_str = str(d_times[idx] or "")
+            day_lbl = t_str[5:] or "--"
             try:
-                day_lbl = datetime.fromisoformat(t_str[:10]).strftime("%a")
+                _dt_mod = globals().get("datetime")
+                if hasattr(_dt_mod, "datetime"):
+                    day_lbl = _dt_mod.datetime.fromisoformat(t_str[:10]).strftime("%a")
+                elif hasattr(_dt_mod, "fromisoformat"):
+                    day_lbl = _dt_mod.fromisoformat(t_str[:10]).strftime("%a")
             except Exception:
-                day_lbl = t_str[5:] or "--"
+                pass
             c_val = int(d_codes[idx]) if idx < len(d_codes) and d_codes[idx] is not None else 0
             c_lbl = "Sunny" if c_val == 0 else _wx_code_label(c_val)
             c_low = c_lbl.lower()
