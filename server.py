@@ -1111,8 +1111,8 @@ def _live_zip_weather(zips, td=None):
                 "icon": w_ico,
                 "baro_arrow": p_arrow,
             })
-    except Exception:
-        pass
+    except Exception as _d_exc:
+        print(f"[D2 WX daily_slots err] {type(_d_exc).__name__}: {_d_exc}", flush=True)
     if not hourly_slots or baro_trend == "pending" or canvasser_light == "pending":
         _, _vz, _vplace, _vslots, _vtrend, _vlight = _vitals_zips_and_seed(clean_zips, {"short_name": short_name})
         if not hourly_slots:
@@ -1176,6 +1176,9 @@ def _live_zip_weather(zips, td=None):
     except Exception:
         pass
 
+    if not daily_slots:
+        _dkeys = list(((w_data or {}).get("daily") or {}).keys()) if "w_data" in locals() else None
+        print(f"[D2 WX daily_slots empty] daily_keys={_dkeys}", flush=True)
     data = {
         "d2_shortname": short_name,
         "crew_light": crew_light,
