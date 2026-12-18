@@ -305,6 +305,43 @@ def _evaluate_d2_cod_billing(lead_count: int, tenant_obj: dict) -> dict:
         "live_billing_active": bool(state.get("live_billing_active", False)),
     }
 
+def _build_d2_final_settlement(tenant_obj: dict) -> dict:
+    """Read-only final payoff preview if a D2 cancels right now."""
+    rules = AGREED_BILLING_RULES
+    state = _ensure_billing_and_voip_prerelease(tenant_obj)["billing_state"]
+    queues = state.get("queues") or {}
+
+    zip_owed_usd = round(max(0.0, float(queues.get("zip_territory_usd") or 0.0)), 2)
+
+    free_allowance = int(rules.get("trial_free_leads", 20))
+    total_leads_delivered = max(0, int(state.get("trial_leads_used", 0)))
+    billable_leads_count = max(0, total_leads_delivered - free_allowance)
+    queued_leads_usd = round(max(0.0, float(queues.get("leads_adhoc_usd") or 0.0)), 2)
+    leads_owed_usd = queued_leads_usd if queued_leads_usd > 0 else round(
+        billable_leads_count * float(rules["lead_rate_usd"]), 2
+    )
+
+    copy_sms_count = max(0, int(state.get("copy_sms_count", 0)))
+    queued_sms_usd = round(max(0.0, float(queues.get("texts_cod_usd") or 0.0)), 2)
+    copy_sms_owed_usd = queued_sms_usd if queued_sms_usd > 0 else round(
+        copy_sms_count * float(rules.get("copy_sms_rate_usd", 1.0)), 2
+    )
+
+    total_payoff_usd = round(zip_owed_usd + leads_owed_usd + copy_sms_owed_usd, 2)
+
+    return {
+        "zip_owed_usd": zip_owed_usd,
+        "trial_leads_used": total_leads_delivered,
+        "billable_leads_count": billable_leads_count,
+        "leads_owed_usd": leads_owed_usd,
+        "copy_sms_count": copy_sms_count,
+        "copy_sms_owed_usd": copy_sms_owed_usd,
+        "total_payoff_usd": total_payoff_usd,
+        "payment_channel": "stripe" if total_payoff_usd > 0 else "none",
+        "release_zips_on_cancel": True,
+        "live_billing_active": bool(state.get("live_billing_active", False)),
+    }
+
 app.jinja_env.globals['billing_rules'] = AGREED_BILLING_RULES
 
 app.secret_key = "canopy-command-local-dev-key-change-in-prod"
@@ -2384,6 +2421,14 @@ def d2_buy_leads():
         adjoining_rows=adjoining_rows,
         cod_preview=cod_preview,
     )
+
+@app.route("/d2/cancel-preview")
+def d2_cancel_preview():
+    t = current_tenant()
+    if not t:
+        return jsonify({"error": "No active tenant"}), 401
+    return jsonify(_build_d2_final_settlement(t))
+
 
 
 def _parse_appt_sort_key(time_str):
