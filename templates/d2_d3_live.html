@@ -199,6 +199,16 @@
             {% if cur_stop.added_homeowner or cur_stop.added_phone %}
               <br /><strong>Added:</strong> {{ cur_stop.added_homeowner or "" }}{% if cur_stop.added_homeowner and cur_stop.added_phone %} &bull; {% endif %}{{ cur_stop.added_phone or "" }}
             {% endif %}
+            {% if cur_stop.item_type or cur_stop.location_zone or cur_stop.species or cur_stop.flag_codes or cur_stop.prior_notice_ref or cur_stop.has_concerns %}
+              <br /><span style="font-size:0.86em; color:#475569;">
+                {% if cur_stop.item_type %}<strong>Type:</strong> {{ cur_stop.item_type }} &bull; {% endif %}
+                {% if cur_stop.location_zone %}<strong>Zone:</strong> {{ cur_stop.location_zone }} &bull; {% endif %}
+                {% if cur_stop.species %}<strong>Species:</strong> {{ cur_stop.species }} &bull; {% endif %}
+                {% if cur_stop.flag_codes %}<strong>Flags:</strong> {{ cur_stop.flag_codes }} &bull; {% endif %}
+                {% if cur_stop.prior_notice_ref %}<strong>Prior Ref:</strong> {{ cur_stop.prior_notice_ref }} &bull; {% endif %}
+                {% if cur_stop.has_concerns %}<strong>Concerns:</strong> Yes{% endif %}
+              </span>
+            {% endif %}
           {% else %}
             Stage leads in Buy Leads or start a route to begin.
           {% endif %}

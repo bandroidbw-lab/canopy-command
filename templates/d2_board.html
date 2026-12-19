@@ -46,6 +46,16 @@
             <div class="queue-row" style="cursor:default;">
                 <span class="queue-vital">
                     <strong>{{ item.lead.homeowner_name }}</strong> &mdash; {{ item.lead.property_address }}
+                    {% if item.lead.item_type or item.lead.location_zone or item.lead.species or item.lead.flag_codes or item.lead.prior_notice_ref or item.lead.has_concerns %}
+                      <br><span style="font-size:0.82rem; color:#475569;">
+                        {% if item.lead.item_type %}<strong>{{ item.lead.item_type }}</strong> &bull; {% endif %}
+                        {% if item.lead.location_zone %}{{ item.lead.location_zone }} &bull; {% endif %}
+                        {% if item.lead.species %}{{ item.lead.species }} &bull; {% endif %}
+                        {% if item.lead.flag_codes %}Flags: {{ item.lead.flag_codes }} &bull; {% endif %}
+                        {% if item.lead.prior_notice_ref %}Ref: {{ item.lead.prior_notice_ref }} &bull; {% endif %}
+                        {% if item.lead.has_concerns %}Concerns: Yes{% endif %}
+                      </span>
+                    {% endif %}
                 </span>
                 <a href="{{ item.gmail_url }}" target="_blank" rel="noopener" class="btn-primary" style="padding:0.42rem 0.85rem; font-size:0.82rem;">Open Packet in Gmail</a>
             </div>

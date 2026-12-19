@@ -23,7 +23,19 @@
         <td>{{ r.lead_number or r.id or loop.index }}</td>
         <td>{{ r.zip }}</td>
         <td>{{ r.address or r.property_address }}</td>
-        <td>{{ r.investigated_label or r.tier_label or "Concern - Investigated" }}</td>
+        <td>
+          {{ r.investigated_label or r.tier_label or "Concern - Investigated" }}
+          {% if r.item_type or r.location_zone or r.species or r.flag_codes or r.prior_notice_ref or r.has_concerns %}
+            <div style="font-size:0.8em; color:#475569; margin-top:2px;">
+              {% if r.item_type %}{{ r.item_type }}{% endif %}
+              {% if r.location_zone %} &middot; {{ r.location_zone }}{% endif %}
+              {% if r.species %} &middot; {{ r.species }}{% endif %}
+              {% if r.flag_codes %} &middot; Flags: {{ r.flag_codes }}{% endif %}
+              {% if r.prior_notice_ref %} &middot; Ref: {{ r.prior_notice_ref }}{% endif %}
+              {% if r.has_concerns %} &middot; Concerns: Yes{% endif %}
+            </div>
+          {% endif %}
+        </td>
         <td>{{ r.phone or "" }}</td>
       </tr>
       {% else %}
