@@ -3194,7 +3194,34 @@ def d2_account():
                 if u.get("username") == uname:
                     u["locked_out"] = not bool(u.get("locked_out"))
                     flash_msg = f"D7 user '{uname}' is now {'Locked Out' if u['locked_out'] else 'Active'}."
-    return render_template("d2_account.html", tenant=t, flash_msg=flash_msg)
+        elif act == "save_sms_copy_settings":
+            allowed = ("confirmed", "missed", "reset")
+            selected = [k for k in request.form.getlist("copy_triggers") if k in allowed]
+            copy_phone = (request.form.get("copy_phone") or "").strip()
+            t["sms_copy_settings"] = {
+                "enabled_triggers": selected,
+                "copy_phone": copy_phone,
+                "ordered": bool(selected and copy_phone),
+            }
+            if selected and copy_phone:
+                flash_msg = f"Saved SMS copy order ({', '.join(selected)}) -> {copy_phone}."
+            elif selected and not copy_phone:
+                flash_msg = "Selected triggers saved — enter a copy phone number to activate delivery."
+            else:
+                flash_msg = "SMS copy delivery disabled (no triggers selected)."
+    sms_triggers = (PUBLICATION_TEMPLATES.get("sms") or {}).get("triggers") or {}
+    sms_copy_settings = t.get("sms_copy_settings") or {
+        "enabled_triggers": [],
+        "copy_phone": "",
+        "ordered": False,
+    }
+    return render_template(
+        "d2_account.html",
+        tenant=t,
+        flash_msg=flash_msg,
+        sms_triggers=sms_triggers,
+        sms_copy_settings=sms_copy_settings,
+    )
 
 
 @app.route("/d2/help", methods=["GET"])

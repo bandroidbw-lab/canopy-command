@@ -384,5 +384,39 @@ function ccOpenHelp(title, body) {
 }
 </script>
 
+
+  <section class="card" style="margin-top:20px; border:1px solid #cbd5e1; border-radius:8px; padding:16px; background:#fff;">
+    <h2 style="margin:0 0 6px; font-size:1.15rem;">Locked SMS Copies (Read-Only)</h2>
+    <p style="margin:0 0 14px; font-size:0.88rem; color:#475569;">
+      Template wording and tenant vitals are locked and managed by D6 admin. Choose which of the 3 SMS triggers
+      you want copies of and the phone number that should receive those copies.
+    </p>
+    <form method="post" action="/d2/account">
+      <input type="hidden" name="action" value="save_sms_copy_settings">
+      <div style="margin-bottom:14px;">
+        <label for="copy_phone" style="display:block; font-weight:600; margin-bottom:4px;">Copy Destination Phone Number</label>
+        <input id="copy_phone" name="copy_phone" type="tel"
+               value="{{ sms_copy_settings.get('copy_phone', '') }}"
+               placeholder="e.g., 800-555-0199"
+               style="width:100%; max-width:300px; padding:7px 10px; border:1px solid #94a3b8; border-radius:6px;">
+      </div>
+
+      {% for key, label in [('confirmed', '1. Appointment Confirmed (D3)'), ('missed', '2. Sorry We Missed You (D3 / D5)'), ('reset', '3. Appointment Reset (D3 / D5)')] %}
+        <div style="border:1px solid #e2e8f0; border-radius:6px; padding:10px 12px; margin-bottom:10px; background:#f8fafc;">
+          <label style="display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer;">
+            <input type="checkbox" name="copy_triggers" value="{{ key }}"
+                   {% if key in (sms_copy_settings.get('enabled_triggers') or []) %}checked{% endif %}>
+            <span>{{ label }}</span>
+          </label>
+          <div style="margin-top:6px; padding:8px 10px; background:#f1f5f9; border-radius:4px; font-size:0.85rem; color:#334155; white-space:pre-wrap;">{{ sms_triggers.get(key, '') }}</div>
+        </div>
+      {% endfor %}
+
+      <button type="submit" style="margin-top:6px; padding:8px 14px; border-radius:6px; border:1px solid #0f172a; background:#0f172a; color:#fff; font-weight:600; cursor:pointer;">
+        Save SMS Copy Order
+      </button>
+    </form>
+  </section>
+
 </body>
 </html>
