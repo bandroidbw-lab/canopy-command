@@ -515,57 +515,94 @@ def build_complete_d2_vitals(tenant=None, lead=None, extra=None, *, full_busines
 PUBLICATION_TEMPLATES = {
     "sms": {
         "id": "sms",
+        "active": True,
         "title": "1. SMS Text Outreach (3 Triggers)",
-        "category": "SMS Trigger Copy",
-        "allowed_vars": ["{{ homeowner_name }}", "{{ d2_business_name }}", "{{ appointment_date }}", "{{ appointment_time }}", "{{ d2_phone }}"],
+        "triggers": {
+            "confirmed": (
+                "Hi {{ homeowner_name }}, this confirms your canopy inspection appointment with "
+                "{{ d2_display_name }} for {{ appointment_date }} at {{ appointment_time }}. "
+                "Call {{ d2_phone }} if anything changes."
+            ),
+            "missed": (
+                "Hi {{ homeowner_name }}, sorry we missed you today for your scheduled visit with "
+                "{{ d2_display_name }}. Call {{ d2_phone }} to reschedule."
+            ),
+            "reset": (
+                "Hi {{ homeowner_name }}, your appointment with {{ d2_display_name }} has been "
+                "rescheduled for {{ appointment_date }} at {{ appointment_time }}. "
+                "Call {{ d2_phone }} with any questions."
+            ),
+        },
         "body": (
-            "Hi {{ homeowner_name }}, {{ d2_business_name }} is in your neighborhood checking storm-flagged limbs. "
-            "Your free ground check is scheduled for {{ appointment_date }} at {{ appointment_time }}. "
-            "Reply or call {{ d2_phone }} with questions."
+            "[1. Confirmed - D3] Hi {{ homeowner_name }}, this confirms your canopy inspection appointment "
+            "with {{ d2_display_name }} for {{ appointment_date }} at {{ appointment_time }}. "
+            "Call {{ d2_phone }} if anything changes.\n"
+            "[2. Missed - D3/D5] Hi {{ homeowner_name }}, sorry we missed you today for your scheduled "
+            "visit with {{ d2_display_name }}. Call {{ d2_phone }} to reschedule.\n"
+            "[3. Reset - D3/D5] Hi {{ homeowner_name }}, your appointment with {{ d2_display_name }} "
+            "has been rescheduled for {{ appointment_date }} at {{ appointment_time }}. "
+            "Call {{ d2_phone }} with any questions."
         ),
     },
     "hazard": {
         "id": "hazard",
+        "active": True,
         "title": "2. Canopy Control Hazard Flag Printout",
-        "category": "Hazard Sheet",
-        "allowed_vars": ["{{ homeowner_name }}", "{{ property_address }}", "{{ scan_date }}", "{{ species_1 }}", "{{ species_2 }}", "{{ species_3 }}"],
         "body": (
-            "CANOPY CONTROL HAZARD FLAG REPORT\n"
-            "Homeowner: {{ homeowner_name }}\n"
+            "CANOPY CONTROL - HAZARD FLAG NOTICE (TO: {{ d2_display_name }} | CC: {{ homeowner_name }})\n"
             "Property: {{ property_address }}\n"
-            "Scan Date: {{ scan_date }}\n\n"
-            "Methodology: High-resolution corridor canopy screening identifying structural overhang, deadwood, and wind/snow load exposure.\n"
-            "Flagged Species: {{ species_1 }}, {{ species_2 }}, {{ species_3 }}\n"
-            "Next Step: On-site ground check recommended to verify limb clearance and structural safety."
+            "Scan Date: {{ scan_date }}\n"
+            "Ref: {{ prior_notice_ref }} | Flags: {{ flag_codes }} | Severity: {{ severity_tier }}\n"
+            "Zone: {{ location_zone }} | Species: {{ species }}\n\n"
+            "FIELD FLAGS (OPERATOR SHORTHAND)\n"
+            "{{ flag_codes }} ({{ location_zone }}, {{ species }}) - D2 verification required; "
+            "homeowner copy provided for awareness.\n\n"
+            "{% if has_concerns %}\n"
+            "ADDITIONAL CANOPY CONCERNS\n"
+            "{{ concern_summary }} (Refs: {{ concern_codes }})\n"
+            "Logged alongside hazard screening at {{ property_address }}; merged onto one sheet.\n\n"
+            "{% endif %}"
+            "WHAT THIS MEANS (PLAIN ENGLISH)\n"
+            "Our automated Canopy Control screening flagged canopy conditions at {{ property_address }} "
+            "that warrant a ground check. Flag codes are structured for technician triage - only "
+            "{{ d2_display_name }} can interpret full remediation specs and confirm on-site risk.\n\n"
+            "INSURANCE & RISK NOTE\n"
+            "Addressing verified canopy hazards may support risk reduction and potential insurance "
+            "review, depending on your carrier and policy terms (no guaranteed discount).\n\n"
+            "NEXT STEP\n"
+            "Contact {{ d2_display_name }} at {{ d2_phone }} to schedule a ground evaluation."
         ),
     },
     "letter": {
         "id": "letter",
+        "active": True,
         "title": "3. D2-to-Homeowner Introductory Letter",
-        "category": "Introductory Letter",
-        "allowed_vars": ["{{ homeowner_name }}", "{{ property_address }}", "{{ d2_business_name }}", "{{ d2_years_in_business }}", "{{ d2_credentials }}", "{{ d2_phone }}"],
         "body": (
+            "Subject: Hazard Tree Alert\n\n"
+            "{{ d2_business_name }}\n"
+            "{{ d2_address }}\n"
+            "{{ d2_phone }}\n\n"
+            "Date: {{ scan_date }}\n\n"
             "Dear {{ homeowner_name }},\n\n"
-            "During recent corridor canopy screening near {{ property_address }}, our system identified storm-flagged potentially hazardous trees "
-            "overhanging structures or accessways.\n\n"
-            "Canopy Control partners with {{ d2_business_name }} ({{ d2_years_in_business }} years in business; {{ d2_credentials }}) "
-            "to provide a no-obligation ground safety inspection while crews are working on your street. "
-            "To confirm a convenient time, call {{ d2_phone }}."
+            "We received notice regarding tree conditions referenced in your prior notice "
+            "({{ prior_notice_ref }} - {{ flag_codes }}), where the specific location, species, "
+            "and hazard or concern details were recorded ahead of the storms that regularly hit this "
+            "area. With {{ years_in_business }} years in business and insured operations, "
+            "{{ d2_business_name }} is reaching out to help you review what was logged and offer a "
+            "free, no-obligation ground-level inspection at no charge so you can see the situation "
+            "firsthand with a clear written scope before any work is ever considered.\n\n"
+            "If you would like to go over the notice or set up a time for us to take a look, please "
+            "call {{ d2_business_name }} directly at {{ d2_phone }}.\n\n"
+            "Sincerely,\n"
+            "{{ d2_business_name }}"
         ),
     },
     "trees_of_concern": {
         "id": "trees_of_concern",
-        "title": "Trees of Concern (Drop Packet)",
-        "customer_title": "Property Canopy & Risk Brief",
-        "category": "Drop Packet / Concern",
-        "letter_modes": ["hazard_analysis", "drop_packet"],
-        "allowed_vars": ["{{ homeowner_name }}", "{{ property_address }}", "{{ d2_business_name }}", "{{ d2_phone }}", "{{ letter_mode_note }}"],
-        "body": (
-            "Dear {{ homeowner_name }},\n\n"
-            "During recent canopy review near {{ property_address }}, we logged a follow-up item "
-            "({{ letter_mode_note }}).\n\n"
-            "To review next steps with {{ d2_business_name }}, call {{ d2_phone }}."
-        ),
+        "active": False,
+        "retired": True,
+        "title": "Property Canopy & Risk Brief (Retired)",
+        "body": "",
     },
 }
 
@@ -3733,13 +3770,15 @@ def publications_print_preview(pub_id):
         return redirect("/login")
     aliases = {
         "letter": ("letter", "d2_letter", "intro_letter", "homeowner_letter"),
-        "trees_of_concern": ("trees_of_concern", "drop_packet", "hazard_brief"),
+        
         "hazard": ("hazard", "hazard_flag", "hazard_report"),
         "sms": ("sms", "sms_missed", "sms_appt_set", "sms_appt_reset"),
         "sms_missed": ("sms_missed", "sms"),
         "sms_appt_set": ("sms_appt_set", "sms"),
         "sms_appt_reset": ("sms_appt_reset", "sms"),
     }
+    if pub_id in ("trees_of_concern", "drop_packet", "hazard_brief"):
+        return ("Retired publication; merged into hazard notice and letter", 410)
     if pub_id not in aliases:
         return ("Unknown publication", 404)
 
