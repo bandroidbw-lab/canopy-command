@@ -26,7 +26,7 @@
         <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant='all') }}" style="padding:3px 9px;border-radius:5px;border:1px solid #475569;background:{{ '#1d4ed8' if request.args.get('tenant') == 'all' else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">All Tenants</a>
         {% set _show_all_pills = (request.args.get('tenant') == 'all') or (_act_tid in ('johnny', 'demo')) %}
         {% for tc in _tchoices if _show_all_pills or (tc.key | lower) not in ('johnny', 'demo') %}
-          <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant=tc.key, q=(tc.zips | join(', ') if cat_slice in ('sold_zip_inventory', 'hazard_trees', 'trees_of_concern') else '')) }}" style="padding:3px 9px;border-radius:5px;border:1px solid #38bdf8;background:{{ '#0f766e' if _act_tid == tc.key else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">{{ tc.label }}{% if tc.zips %} ({{ tc.zips | join(', ') }}){% endif %}</a>
+          <a href="{{ url_for('d6_global_reports', cat=cat_id, tenant=tc.key, q=(tc.zips | join(', ') if cat_slice in ('sold_zip_inventory', 'hazard_trees') else '')) }}" style="padding:3px 9px;border-radius:5px;border:1px solid #38bdf8;background:{{ '#0f766e' if _act_tid == tc.key else '#0f172a' }};color:#f8fafc;text-decoration:none;font-weight:700;">{{ tc.label }}{% if tc.zips %} ({{ tc.zips | join(', ') }}){% endif %}</a>
           {% if tc.zips %}
             <form method="post" action="{{ url_for('d6_global_reports', cat=cat_id) }}" style="display:inline;margin:0;">
               <input type="hidden" name="action" value="remove_tenant_zip_cluster" />
@@ -94,7 +94,7 @@
           <option value="sold_zip_inventory">Data: Sold to D2s / ZIP Inventory</option>
           <option value="sku_lookup">Data: SKU Lookup + Audit</option>
           <option value="hazard_trees">Data: Hazard Trees</option>
-          <option value="trees_of_concern">Data: Trees of Concern</option>
+          <option value="hazard_trees">Data: Hazard &amp; Concern Flags</option>
           <option value="lead_validation_filters">Data: Validation Filters</option>
           <option value="single_contractor">Data: Single Contractor</option>
           <option value="global_monthly">Data: Global Monthly</option>
@@ -289,9 +289,9 @@
         </table>
       </div>
 
-    {% elif cat_slice in ('hazard_trees', 'trees_of_concern', 'lead_validation_filters') %}
-      {% set active_rule_list = hazard_flags if cat_slice == 'hazard_trees' else (concern_flags if cat_slice == 'trees_of_concern' else validation_filters) %}
-      {% set rule_heading = 'Database Hazard Flags (No Species)' if cat_slice == 'hazard_trees' else ('Forward 3-4 Year Concern & D5 Ad Hoc Flags (No Species)' if cat_slice == 'trees_of_concern' else 'Active Lead Validation Filters') %}
+    {% elif cat_slice in ('hazard_trees', 'lead_validation_filters') %}
+      {% set active_rule_list = hazard_flags if cat_slice == 'hazard_trees' else validation_filters %}
+      {% set rule_heading = 'Database Hazard & Concern Flags (Merged)' if cat_slice == 'hazard_trees' else 'Active Lead Validation Filters' %}
 
       {% if ai_confirm_prompt %}
         <div style="background:#172554;border:1px solid #60a5fa;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;">
@@ -350,7 +350,7 @@
           {% endfor %}
         </ul>
 
-        {% if cat_slice in ('hazard_trees', 'trees_of_concern') %}
+        {% if cat_slice == 'hazard_trees' %}
           {% set rows_list = hazard_rows if cat_slice == 'hazard_trees' else concern_rows %}
           <div style="margin-top:6px;overflow-x:auto;">
             <strong style="color:#94a3b8;font-size:0.8rem;display:block;margin-bottom:6px;">
