@@ -432,6 +432,18 @@ APPENDED_FILES = []
 
 PRIMED_CALLBACK_LISTS = []
 
+def resolve_d2_display_name(tenant=None):
+    t = tenant or {}
+    return (
+        t.get("short_name")
+        or t.get("d2_short_name")
+        or t.get("business_name")
+        or t.get("d2_business_name")
+        or t.get("name")
+        or "Authorized D2 Partner"
+    ).strip()
+
+
 def build_complete_d2_vitals(tenant=None, lead=None, extra=None, *, full_business_name=False):
     t = tenant or {}
     l = lead or {}
@@ -3714,3 +3726,69 @@ def api_d2_zip_summary():
 
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
+
+@app.route("/d6/publications/print/<pub_id>")
+def publications_print_preview(pub_id):
+    if not (session.get("admin_logged_in") or session.get("role") == "admin"):
+        return redirect("/login")
+    if pub_id not in ("sms_missed", "sms_appt_set", "sms_appt_reset", "letter", "trees_of_concern", "hazard"):
+        return ("Unknown publication", 404)
+    letter_mode = (request.args.get("letter_mode") or "hazard_analysis").strip()
+    mode_note = (
+        "physical canopy packet drop queued for your address"
+        if letter_mode == "drop_packet"
+        else "hazard and canopy screening summary"
+    )
+    pub = PUBLICATION_TEMPLATES.get(pub_id) if isinstance(PUBLICATION_TEMPLATES, dict) else next((p for p in PUBLICATION_TEMPLATES if p.get("id") == pub_id), None)
+    if not pub:
+        return ("Publication not found", 404)
+    raw_title = pub.get("title", "")
+    safe_title = (
+        "Property Canopy & Risk Brief"
+        if pub_id == "trees_of_concern"
+        else raw_title
+    )
+    tenant = {
+        "short_name": request.args.get("short_name", ""),
+        "business_name": request.args.get("business_name", ""),
+        "ad_phone": request.args.get("ad_phone", ""),
+        "phone": request.args.get("phone", "(800) 555-0199"),
+        "address": request.args.get("d2_address", ""),
+        "email": request.args.get("d2_email", ""),
+    }
+    lead = {
+        "homeowner_name": request.args.get("homeowner_name", "Homeowner"),
+        "property_address": request.args.get("property_address", "Property on file"),
+        "scan_date": request.args.get("scan_date", ""),
+        "appointment_date": request.args.get("appointment_date", ""),
+        "appointment_time": request.args.get("appointment_time", ""),
+        "hazard_summary": request.args.get("hazard_summary", ""),
+    }
+    vitals = build_complete_d2_vitals(
+        tenant,
+        lead,
+        {"publication_title": safe_title, "letter_mode": letter_mode, "letter_mode_note": mode_note},
+        full_business_name=(pub_id == "letter"),
+    )
+    body = pub.get("body", "")
+    for k, v in vitals.items():
+        body = body.replace("{{ " + k + " }}", str(v)).replace("{{" + k + "}}", str(v))
+    safe_body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+    return (
+        f"<!doctype html><html><head><meta charset='utf-8'>"
+        f"<title>{safe_title}</title>"
+        f"<style>"
+        f"body{{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:760px;margin:32px auto;padding:0 24px;color:#0f172a;line-height:1.55;}}"
+        f"h1{{font-size:1.35rem;margin:0 0 6px;}}"
+        f".meta{{font-size:0.85rem;color:#475569;border-bottom:1px solid #cbd5e1;padding-bottom:12px;margin-bottom:20px;}}"
+        f".actions{{margin-bottom:18px;}}"
+        f"@media print{{.actions{{display:none;}} body{{margin:0;padding:18px;}}}}"
+        f"</style></head><body>"
+        f"<div class='actions'><button onclick='window.print()'>Print / Save as PDF</button></div>"
+        f"<h1>{safe_title}</h1>"
+        f"<div class='meta'>{vitals['d2_display_name']} &middot; {vitals['d2_phone']}"
+        f"{(' &middot; ' + vitals['d2_address']) if vitals['d2_address'] else ''}</div>"
+        f"<div>{safe_body}</div>"
+        f"</body></html>"
+    )
+
