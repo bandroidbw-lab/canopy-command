@@ -36,7 +36,18 @@
           <td>Hazard</td>
           <td>{{ r.get("address") or r.get("street_address") }}</td>
           <td>{{ r.get("homeowner") or r.get("owner") or "Unverified" }}</td>
-          <td>{{ (r.get("hazard_flags") or [r.get("hazard") or ""])|join(", ") }}</td>
+          <td>
+            {{ (r.get("flag_codes") or r.get("hazard_flags") or [r.get("hazard") or ""]) if (r.get("flag_codes") is string) else ((r.get("flag_codes") or r.get("hazard_flags") or [r.get("hazard") or ""])|join(", ")) }}
+            {% if r.get("item_type") or r.get("location_zone") or r.get("species") or r.get("prior_notice_ref") or r.get("has_concerns") %}
+              <div style="font-size:0.78rem;color:#64748b;">
+                {% if r.get("item_type") %}{{ r.get("item_type") }}{% endif %}
+                {% if r.get("location_zone") %} &middot; {{ r.get("location_zone") }}{% endif %}
+                {% if r.get("species") %} &middot; {{ r.get("species") }}{% endif %}
+                {% if r.get("prior_notice_ref") %} &middot; Ref: {{ r.get("prior_notice_ref") }}{% endif %}
+                {% if r.get("has_concerns") %} &middot; Concerns: Yes{% endif %}
+              </div>
+            {% endif %}
+          </td>
           <td>{{ "Verified" if r.get("verified") else "Quarantined Seed" }}</td>
         </tr>
         {% endfor %}

@@ -250,7 +250,7 @@
       </div>
     </div>
 
-    {% set is_our_lead = (cur_appt and (cur_appt.is_our_lead or cur_appt.lead_id or cur_appt.id or cur_appt.hazard or cur_appt.trees_of_concern or cur_appt.species or cur_appt.scan_results or cur_appt.is_adhoc)) %}
+    {% set is_our_lead = (cur_appt and (cur_appt.is_our_lead or cur_appt.lead_id or cur_appt.id or cur_appt.hazard or cur_appt.trees_of_concern or cur_appt.species or cur_appt.scan_results or cur_appt.is_adhoc or cur_appt.flag_codes or cur_appt.prior_notice_ref or cur_appt.has_concerns)) %}
     <section class="lead-card" id="appt-flip-card" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;max-width:680px;margin:0 auto;box-sizing:border-box;overflow:hidden;">
       {% if cur_appt and is_our_lead %}
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:4px;font-size:0.74rem;">
@@ -274,8 +274,19 @@
               <strong>Hazard Trees:</strong> {{ cur_appt.hazard or "None flagged on scan" }}
             </div>
             <div id="tree-view-concern" style="display:none;font-size:0.82rem;color:#bae6fd;">
-              <strong>Trees of Concern:</strong> {{ cur_appt.trees_of_concern or "None flagged on scan" }}
+              <strong>Concerns:</strong> {{ "Yes" if cur_appt.has_concerns or cur_appt.trees_of_concern else "None flagged on scan" }}
+              {% if cur_appt.trees_of_concern %} &middot; {{ cur_appt.trees_of_concern }}{% endif %}
             </div>
+            {% if cur_appt.item_type or cur_appt.location_zone or cur_appt.species or cur_appt.flag_codes or cur_appt.prior_notice_ref or cur_appt.has_concerns %}
+              <div style="font-size:0.8rem;color:#cbd5e1;">
+                {% if cur_appt.item_type %}<strong>Type:</strong> {{ cur_appt.item_type }} &middot; {% endif %}
+                {% if cur_appt.location_zone %}<strong>Zone:</strong> {{ cur_appt.location_zone }} &middot; {% endif %}
+                {% if cur_appt.species %}<strong>Species:</strong> {{ cur_appt.species }} &middot; {% endif %}
+                {% if cur_appt.flag_codes %}<strong>Flags:</strong> {{ cur_appt.flag_codes }} &middot; {% endif %}
+                {% if cur_appt.prior_notice_ref %}<strong>Prior Ref:</strong> {{ cur_appt.prior_notice_ref }} &middot; {% endif %}
+                <strong>Concerns:</strong> {{ "Yes" if cur_appt.has_concerns else "No" }}
+              </div>
+            {% endif %}
           {% endif %}
           <p>
             {% if cur_appt %}
