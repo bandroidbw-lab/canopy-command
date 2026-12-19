@@ -3731,22 +3731,51 @@ if __name__ == "__main__":
 def publications_print_preview(pub_id):
     if not (session.get("admin_logged_in") or session.get("role") == "admin"):
         return redirect("/login")
-    if pub_id not in ("sms_missed", "sms_appt_set", "sms_appt_reset", "letter", "trees_of_concern", "hazard"):
+    aliases = {
+        "letter": ("letter", "d2_letter", "intro_letter", "homeowner_letter"),
+        "trees_of_concern": ("trees_of_concern", "drop_packet", "hazard_brief"),
+        "hazard": ("hazard", "hazard_flag", "hazard_report"),
+        "sms": ("sms", "sms_missed", "sms_appt_set", "sms_appt_reset"),
+        "sms_missed": ("sms_missed", "sms"),
+        "sms_appt_set": ("sms_appt_set", "sms"),
+        "sms_appt_reset": ("sms_appt_reset", "sms"),
+    }
+    if pub_id not in aliases:
         return ("Unknown publication", 404)
+
     letter_mode = (request.args.get("letter_mode") or "hazard_analysis").strip()
     mode_note = (
         "physical canopy packet drop queued for your address"
         if letter_mode == "drop_packet"
         else "hazard and canopy screening summary"
     )
-    pub = PUBLICATION_TEMPLATES.get(pub_id) if isinstance(PUBLICATION_TEMPLATES, dict) else next((p for p in PUBLICATION_TEMPLATES if p.get("id") == pub_id), None)
-    if not pub:
+
+    pub = None
+    candidates = aliases[pub_id]
+    if isinstance(PUBLICATION_TEMPLATES, dict):
+        for k in candidates:
+            if k in PUBLICATION_TEMPLATES and isinstance(PUBLICATION_TEMPLATES[k], dict):
+                pub = PUBLICATION_TEMPLATES[k]
+                break
+        if pub is None:
+            for v in PUBLICATION_TEMPLATES.values():
+                if isinstance(v, dict) and v.get("id") in candidates:
+                    pub = v
+                    break
+    elif isinstance(PUBLICATION_TEMPLATES, list):
+        for v in PUBLICATION_TEMPLATES:
+            if isinstance(v, dict) and v.get("id") in candidates:
+                pub = v
+                break
+
+    if pub is None and pub_id not in ("letter", "trees_of_concern"):
         return ("Publication not found", 404)
-    raw_title = pub.get("title", "")
+
+    raw_title = (pub or {}).get("title", "")
     safe_title = (
         "Property Canopy & Risk Brief"
         if pub_id == "trees_of_concern"
-        else raw_title
+        else (raw_title or "D2-to-Homeowner Introductory Letter")
     )
     tenant = {
         "short_name": request.args.get("short_name", ""),
@@ -3770,7 +3799,17 @@ def publications_print_preview(pub_id):
         {"publication_title": safe_title, "letter_mode": letter_mode, "letter_mode_note": mode_note},
         full_business_name=(pub_id == "letter"),
     )
-    body = pub.get("body", "")
+    body = (
+        (pub or {}).get("body")
+        or (pub or {}).get("text")
+        or (pub or {}).get("template")
+        or (
+            "Dear {{ homeowner_name }},\n\n"
+            "During recent corridor canopy review near {{ property_address }}, we logged a follow-up item "
+            "({{ letter_mode_note }}).\n\n"
+            "To review next steps with {{ d2_business_name }}, call {{ d2_phone }}."
+        )
+    )
     for k, v in vitals.items():
         body = body.replace("{{ " + k + " }}", str(v)).replace("{{" + k + "}}", str(v))
     safe_body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
