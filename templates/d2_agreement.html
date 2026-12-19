@@ -56,8 +56,9 @@
 
       <h2>3. COD Texting, Rollover Queues, Month-End Settlement &amp; Non-Usage Pause</h2>
       <ul>
-        <li>Outbound SMS notifications/copies are <strong>$1.00</strong> each (COD billed to D2), and VoIP line service is <strong>$19.00/month</strong> once live VoIP is activated (currently in <strong>standby_unbilled</strong> mode).</li>
-        <li>Text and lead/Ad Hoc balances roll forward and combine at <strong>month-end</strong> into a single settlement with a <strong>$35.00/month</strong> minimum floor. Once a bill exceeds <strong>10 leads</strong>, COD settlement routes through <strong>Stripe</strong>. Declined payments pause outbound texts/scans while preserving owed balances.</li>
+        <li>All SMS sent to D2&rsquo;s customers is <strong>included</strong> in the $8.00 flat lead rate. SMS copies sent directly to D2 are <strong>$1.00</strong> each (COD billed to D2), and VoIP line service is <strong>$19.00/month</strong> once live VoIP is activated (currently in <strong>standby_unbilled</strong> mode).</li>
+        <li>Remaining copy SMS and lead balances combine at cycle end and clear together with the <strong>$99.00/month Cluster Lock</strong> (no artificial $35.00 minimum floor). Any order exceeding <strong>10 billable leads</strong> routes COD settlement through <strong>Stripe</strong>. Declined payments pause outbound texts/scans while preserving owed balances.</li>
+        <li><strong>Cancellation Settlement:</strong> Upon cancellation, future territory renewals stop immediately and held ZIPs release back to the open pool. The final payoff equals the exact combined unpaid balance: unpaid ZIP territory + billable leads past the 20-lead free trial ($8.00 flat each) + copy SMS to D2 ($1.00 each), with no minimum floor. Complimentary trial leads (1&ndash;20) are never billed.</li>
         <li>If a trial D2 has little or no usage and cannot be reached on the non-usage check-in callback at trial end, the account pauses at <strong>$0.00</strong> charged and held ZIPs release to the open pool.</li>
       </ul>
 
