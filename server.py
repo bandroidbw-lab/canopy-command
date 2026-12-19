@@ -432,6 +432,74 @@ APPENDED_FILES = []
 
 PRIMED_CALLBACK_LISTS = []
 
+def build_complete_d2_vitals(tenant=None, lead=None, extra=None, *, full_business_name=False):
+    t = tenant or {}
+    l = lead or {}
+    ex = extra or {}
+
+    short_name = (t.get("short_name") or t.get("d2_short_name") or "").strip()
+    business_name = (
+        t.get("business_name")
+        or t.get("d2_business_name")
+        or t.get("name")
+        or short_name
+        or "Authorized D2 Partner"
+    ).strip()
+    display_name = business_name if full_business_name else resolve_d2_display_name(t)
+
+    ad_phone = (
+        t.get("ad_phone")
+        or t.get("d2_ad_phone")
+        or t.get("tracking_phone")
+        or ""
+    ).strip()
+    listed_phone = (t.get("phone") or t.get("d2_phone") or "").strip()
+    public_phone = ad_phone or listed_phone
+    cell_phone = (
+        t.get("cell_phone")
+        or t.get("d2_cell_phone")
+        or t.get("mobile_phone")
+        or ""
+    ).strip()
+
+    vitals = {
+        "d2_display_name": display_name,
+        "d2_short_name": short_name,
+        "d2_business_name": business_name,
+        "d2_ad_phone": ad_phone,
+        "d2_phone": public_phone,
+        "d2_cell_phone": cell_phone,
+        "d2_address": (
+            t.get("address")
+            or t.get("d2_address")
+            or t.get("business_address")
+            or ""
+        ).strip(),
+        "d2_email": (t.get("email") or t.get("d2_email") or "").strip(),
+        "d2_license": (
+            t.get("license")
+            or t.get("credentials")
+            or t.get("d2_credentials")
+            or ""
+        ).strip(),
+        "d2_years_in_business": str(
+            t.get("years_in_business") or t.get("d2_years_in_business") or ""
+        ).strip(),
+        "d2_service_area": (t.get("service_area") or t.get("zip_codes") or "").strip(),
+        "homeowner_name": (l.get("homeowner_name") or l.get("name") or "").strip(),
+        "property_address": (l.get("property_address") or l.get("address") or "").strip(),
+        "scan_date": (l.get("scan_date") or "").strip(),
+        "appointment_date": (l.get("appointment_date") or "").strip(),
+        "appointment_time": (l.get("appointment_time") or "").strip(),
+        "hazard_summary": (l.get("hazard_summary") or "").strip(),
+    }
+    for k, v in ex.items():
+        if v is not None and str(v).strip() != "":
+            vitals[k] = str(v).strip()
+    return vitals
+
+
+
 PUBLICATION_TEMPLATES = {
     "sms": {
         "id": "sms",
