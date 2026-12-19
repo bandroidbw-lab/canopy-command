@@ -2635,7 +2635,10 @@ def d2_d5_stage():
         return redirect(url_for("login"))
     flash_msg = None
     d5_state = t.setdefault("d5_state", {"appointments": [], "current_index": 0})
-    appts = list(d5_state.get("appointments") or [])
+    appts = [
+        _enrich_canopy_merge_context(a) if isinstance(a, dict) else a
+        for a in (d5_state.get("appointments") or [])
+    ]
     routes = t.setdefault("staged_routes", [])
 
     appts.sort(key=lambda a: _parse_appt_sort_key(a.get("time")))
@@ -2709,7 +2712,7 @@ def d2_d5_live():
             tm = (request.form.get("custom_time") or "02:00 PM").strip()
             ho = (request.form.get("custom_homeowner") or "Homeowner").strip()
             if addr:
-                appts.append({"address": addr, "time": tm, "homeowner": ho, "outcome": "Scheduled", "completed": False})
+                appts.append(_enrich_canopy_merge_context({"address": addr, "time": tm, "homeowner": ho, "outcome": "Scheduled", "completed": False}))
                 d5_state["appointments"] = appts
                 routes = t.setdefault("staged_routes", [])
                 routes.append({
@@ -2725,7 +2728,7 @@ def d2_d5_live():
         elif act == "add_adhoc":
             addr = (request.form.get("adhoc_address") or "").strip()
             if addr:
-                appts.append({"address": addr, "time": "Ad Hoc", "homeowner": "Ad Hoc Stop", "outcome": "Ad Hoc", "completed": False, "is_adhoc": True})
+                appts.append(_enrich_canopy_merge_context({"address": addr, "time": "Ad Hoc", "homeowner": "Ad Hoc Stop", "outcome": "Ad Hoc", "completed": False, "is_adhoc": True}))
                 d5_state["appointments"] = appts
                 flash_msg = f"Added ad-hoc D5 inspection at {addr}."
         elif act == "next_appt" and appts:
