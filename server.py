@@ -479,6 +479,45 @@ PUBLICATION_TEMPLATES = {
 # ---------------------------------------------------------------------------
 # HELPER FUNCTIONS: CLUSTERING, TELEMETRY, SCOREBOARD & FILTERS
 # ---------------------------------------------------------------------------
+def dispatch_d2_copy_sms(
+    tenant: dict,
+    lead_id: str,
+    body: str,
+    *,
+    event: str = "lead_copy",
+    rate_usd: float = 1.0,
+    send_fn=None,
+) -> dict:
+    """Admin-gated, idempotent $1.00 copy-SMS dispatch to D2."""
+    voip = tenant.get("voip_sms") or {}
+    if not bool(voip.get("copy_sms_enabled", False)):
+        return {"status": "skipped", "reason": "copy_sms_disabled", "billed_usd": 0.0}
+
+    phone = (voip.get("dispatch_phone") or "").strip()
+    if not phone:
+        return {"status": "skipped", "reason": "missing_dispatch_phone", "billed_usd": 0.0}
+
+    charge = round(float(rate_usd), 2)
+    tenant_id = str(tenant.get("id") or tenant.get("short_name") or "default")
+    idem_key = f"{tenant_id}:{lead_id}:{event}"
+
+    ledger = tenant.setdefault("copy_sms_ledger", {})
+    if idem_key in ledger:
+        return {"status": "duplicate", "idempotency_key": idem_key, "billed_usd": 0.0}
+
+    if send_fn is not None:
+        result = send_fn(phone, body)
+        if result is False or (isinstance(result, dict) and result.get("ok") is False):
+            return {"status": "failed", "idempotency_key": idem_key, "billed_usd": 0.0}
+
+    ledger[idem_key] = {"lead_id": lead_id, "event": event, "billed_usd": charge}
+    tenant["copy_sms_count"] = int(tenant.get("copy_sms_count", 0)) + 1
+
+    queues = tenant.setdefault("queues", {})
+    queues["texts_cod_usd"] = round(float(queues.get("texts_cod_usd") or 0.0) + charge, 2)
+
+    return {"status": "sent", "idempotency_key": idem_key, "billed_usd": charge}
+
 
 def haversine_miles(lat1, lon1, lat2, lon2):
     r = 3958.8
