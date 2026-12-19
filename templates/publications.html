@@ -40,7 +40,7 @@
     {% for pub in pubs %}
       <div id="pub-card-{{ pub.id }}" style="border:1px solid var(--border);border-radius:10px;padding:14px;background:#fff;">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-          <div>
+          <div style="min-width:0;flex:1 1 260px;">
             <h3 style="margin:0;font-size:1rem;overflow-wrap:anywhere;">{{ pub.title }}</h3>
             <div style="font-size:0.8rem;color:var(--muted);">{{ pub.subtitle }}</div>
             {% if pub.public_title %}<div style="font-size:0.78rem;color:#475569;margin-top:2px;">Customer title: {{ pub.public_title }}</div>{% endif %}
