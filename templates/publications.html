@@ -9,7 +9,7 @@
     <div>
       <h2 style="margin:0;">Publications</h2>
       <div style="font-size:0.86rem;color:var(--muted);">
-        5 variable templates &bull; Edit &amp; Save per publication &bull; Live vitals populated on Letter &amp; Hazard Analysis download
+        6 variable templates &bull; Edit &amp; Save per publication &bull; Live vitals populated on Letter &amp; Hazard Analysis download
       </div>
     </div>
 
@@ -43,6 +43,7 @@
           <div>
             <h3 style="margin:0;font-size:1rem;">{{ loop.index }}. {{ pub.title }}</h3>
             <div style="font-size:0.8rem;color:var(--muted);">{{ pub.subtitle }}</div>
+            {% if pub.public_title %}<div style="font-size:0.78rem;color:#475569;margin-top:2px;">Customer title: {{ pub.public_title }}</div>{% endif %}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <button type="button" onclick="window.d6EnablePubEdit('{{ pub.id }}')" class="btn btn-sm" style="background:#334155;color:#fff;border-color:#334155;">

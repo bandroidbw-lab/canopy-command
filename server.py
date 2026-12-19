@@ -3,7 +3,7 @@ import io
 import math
 from datetime import datetime, timedelta
 from urllib.parse import quote
-from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, jsonify, redirect, render_template, request, send_file, session, url_for, Response
 import secrets
 import os
 import json
@@ -473,6 +473,20 @@ PUBLICATION_TEMPLATES = {
             "To confirm a convenient time, call {{ d2_phone }}."
         ),
     },
+    "trees_of_concern": {
+        "id": "trees_of_concern",
+        "title": "Trees of Concern (Drop Packet)",
+        "customer_title": "Property Canopy & Risk Brief",
+        "category": "Drop Packet / Concern",
+        "letter_modes": ["hazard_analysis", "drop_packet"],
+        "allowed_vars": ["{{ homeowner_name }}", "{{ property_address }}", "{{ d2_business_name }}", "{{ d2_phone }}", "{{ letter_mode_note }}"],
+        "body": (
+            "Dear {{ homeowner_name }},\n\n"
+            "During recent canopy review near {{ property_address }}, we logged a follow-up item "
+            "({{ letter_mode_note }}).\n\n"
+            "To review next steps with {{ d2_business_name }}, call {{ d2_phone }}."
+        ),
+    },
 }
 
 
@@ -518,6 +532,18 @@ def dispatch_d2_copy_sms(
 
     return {"status": "sent", "idempotency_key": idem_key, "billed_usd": charge}
 
+
+
+def public_publication_title(pub_key: str, pub: dict | None = None) -> str:
+    """Return homeowner/D2-safe title without exposing internal 'Trees of Concern'."""
+    pub = pub or {}
+    safe = (pub.get("customer_title") or pub.get("public_title") or "").strip()
+    if safe:
+        return safe
+    if pub_key == "trees_of_concern":
+        return "Property Canopy & Risk Brief"
+    title = (pub.get("title") or pub_key or "Publication").strip()
+    return "Property Canopy & Risk Brief" if "trees of concern" in title.lower() else title
 
 def haversine_miles(lat1, lon1, lat2, lon2):
     r = 3958.8
@@ -2943,13 +2969,72 @@ def publications_page():
     if not (session.get("role") == "admin" or session.get("admin_logged_in")):
         return redirect(url_for("login"))
     t = current_tenant() or {}
+    publications_list = [
+        dict(v, id=v.get('id', k), public_title=public_publication_title(k, v))
+        for k, v in PUBLICATION_TEMPLATES.items()
+    ]
     return render_template(
         "publications.html",
+        publications_list=publications_list,
         page_title="Publications",
         active_tenant=t,
         templates=PUBLICATION_TEMPLATES,
         active_template=next(iter(PUBLICATION_TEMPLATES.values()), {}),
     )
+
+
+@app.route("/d6/publications/download/<pub_id>")
+def publications_download(pub_id):
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+
+    if pub_id not in ("letter", "hazard", "trees_of_concern"):
+        return redirect(url_for("publications_page"))
+
+    store = globals().get("PUBLICATION_TEMPLATES") or {}
+    pub = store.get(pub_id) or {}
+    tpl_body = pub.get("body") or ""
+    tenant_id = (request.args.get("tenant_id") or "").strip()
+    vitals_fn = globals().get("_build_publication_vitals_context")
+    ctx = vitals_fn(tenant_id) if callable(vitals_fn) else {
+        "homeowner_name": "Homeowner",
+        "property_address": "Property on file",
+        "d2_business_name": (pub.get("d2_business_name") or "Authorized D2 Partner"),
+        "d2_years_in_business": "10+",
+        "d2_credentials": "Licensed & Insured",
+        "d2_phone": "(800) 555-0199",
+    }
+
+    letter_mode = (request.args.get("letter_mode") or "hazard_analysis").strip().lower()
+    if letter_mode not in ("hazard_analysis", "drop_packet"):
+        letter_mode = "hazard_analysis"
+
+    safe_title = public_publication_title(pub_id, pub)
+    mode_note = (
+        "physical canopy packet drop queued for your address"
+        if letter_mode == "drop_packet"
+        else "hazard and canopy screening summary"
+    )
+    ctx.setdefault("publication_title", safe_title)
+    ctx.setdefault("letter_mode", letter_mode)
+    ctx.setdefault("letter_mode_note", mode_note)
+
+    rendered = f"Title: {safe_title}\nMode: {letter_mode}\n\n" + tpl_body
+    for k, v in ctx.items():
+        rendered = rendered.replace("{{" + k + "}}", str(v))
+        rendered = rendered.replace("{{ " + k + " }}", str(v))
+
+    filename = (
+        "Property_Canopy_Risk_Brief.txt"
+        if pub_id == "trees_of_concern"
+        else ("D2_Letter_to_Homeowner.txt" if pub_id == "letter" else "Canopy_Command_Hazard_Analysis.txt")
+    )
+    return Response(
+        rendered,
+        mimetype="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
 
 
 @app.route("/d2/board/<tenant_slug>", methods=["GET"])
