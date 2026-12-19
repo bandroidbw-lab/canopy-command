@@ -3108,7 +3108,10 @@ def publications_download(pub_id):
     if not (session.get("role") == "admin" or session.get("admin_logged_in")):
         return redirect(url_for("login"))
 
-    if pub_id not in ("letter", "hazard", "trees_of_concern"):
+    normalized_pub_id = (pub_id or "").strip().lower().replace("-", "_")
+    if normalized_pub_id == "trees_of_concern":
+        return ("Retired publication: trees_of_concern has been merged into hazard_analysis.", 410)
+    if pub_id not in ("letter", "hazard"):
         return redirect(url_for("publications_page"))
 
     store = globals().get("PUBLICATION_TEMPLATES") or {}
@@ -3145,9 +3148,9 @@ def publications_download(pub_id):
         rendered = rendered.replace("{{ " + k + " }}", str(v))
 
     filename = (
-        "Property_Canopy_Risk_Brief.txt"
-        if pub_id == "trees_of_concern"
-        else ("D2_Letter_to_Homeowner.txt" if pub_id == "letter" else "Canopy_Command_Hazard_Analysis.txt")
+        "D2_Letter_to_Homeowner.txt"
+        if pub_id == "letter"
+        else "Canopy_Command_Hazard_Analysis.txt"
     )
     return Response(
         rendered,
