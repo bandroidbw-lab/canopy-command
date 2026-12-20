@@ -292,17 +292,21 @@ def _evaluate_d2_cod_billing(lead_count: int, tenant_obj: dict) -> dict:
     free_applied = min(requested, trial_remaining)
     billable_leads = requested - free_applied
 
-    total_usd = round(billable_leads * float(rules["lead_rate_usd"]), 2)
-    requires_stripe = billable_leads > int(rules["cod_stripe_lead_threshold"])
+    is_founding = bool(state.get("is_founding_partner", False))
+    raw_total_usd = round(billable_leads * float(rules["lead_rate_usd"]), 2)
+    total_usd = 0.0 if is_founding else raw_total_usd
+    requires_stripe = False if is_founding else (billable_leads > int(rules["cod_stripe_lead_threshold"]))
     return {
         "lead_count": requested,
         "trial_leads_used": trial_used,
         "trial_free_remaining": trial_remaining,
         "free_leads_applied": free_applied,
         "billable_leads": billable_leads,
+        "record_total_usd": raw_total_usd,
         "total_usd": total_usd,
-        "payment_channel": "stripe" if requires_stripe else "cod_queue",
+        "payment_channel": "none" if is_founding else ("stripe" if requires_stripe else "cod_queue"),
         "requires_stripe": requires_stripe,
+        "card_on_file_required": not is_founding,
         "live_billing_active": bool(state.get("live_billing_active", False)),
     }
 
@@ -328,17 +332,24 @@ def _build_d2_final_settlement(tenant_obj: dict) -> dict:
         copy_sms_count * float(rules.get("copy_sms_rate_usd", 1.0)), 2
     )
 
-    total_payoff_usd = round(zip_owed_usd + leads_owed_usd + copy_sms_owed_usd, 2)
+    is_founding = bool(state.get("is_founding_partner", False))
+    record_payoff_usd = round(zip_owed_usd + leads_owed_usd + copy_sms_owed_usd, 2)
+    total_payoff_usd = 0.0 if is_founding else record_payoff_usd
 
     return {
-        "zip_owed_usd": zip_owed_usd,
+        "zip_owed_usd": 0.0 if is_founding else zip_owed_usd,
+        "record_zip_owed_usd": zip_owed_usd,
         "trial_leads_used": total_leads_delivered,
         "billable_leads_count": billable_leads_count,
-        "leads_owed_usd": leads_owed_usd,
+        "leads_owed_usd": 0.0 if is_founding else leads_owed_usd,
+        "record_leads_owed_usd": leads_owed_usd,
         "copy_sms_count": copy_sms_count,
-        "copy_sms_owed_usd": copy_sms_owed_usd,
+        "copy_sms_owed_usd": 0.0 if is_founding else copy_sms_owed_usd,
+        "record_copy_sms_owed_usd": copy_sms_owed_usd,
+        "record_payoff_usd": record_payoff_usd,
         "total_payoff_usd": total_payoff_usd,
-        "payment_channel": "stripe" if total_payoff_usd > 0 else "none",
+        "payment_channel": "none" if is_founding else ("stripe" if total_payoff_usd > 0 else "none"),
+        "card_on_file_required": not is_founding,
         "release_zips_on_cancel": True,
         "live_billing_active": bool(state.get("live_billing_active", False)),
     }
@@ -3556,9 +3567,11 @@ STAGE_1_PRICING = {
     "cluster_included_zips": 6,
     "extra_adjoining_zip_monthly_usd": 25.00,
     "founding_partner_override": {
-        "partner": "Johnny",
+        "partner": "Bailey",
         "tier": "Founding Pre-Release Partner",
         "monthly_due_usd": 0.00,
+        "start_hold_usd": 0.00,
+        "card_on_file_required": False,
         "status": "free_until_further_notice",
     },
 }
