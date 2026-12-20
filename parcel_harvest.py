@@ -1,3 +1,33 @@
+import subprocess
+import sys
+from pathlib import Path
+
+
+def auto_clean_parcels(src_path):
+    """Run clean_parcels.py on a newly harvested candidates JSON file."""
+    src = Path(src_path)
+    cleaner = Path(__file__).resolve().parent / "clean_parcels.py"
+    if not cleaner.exists():
+        print(f"[clean] Skipped: {cleaner} not found.")
+        return None
+    dst_name = (
+        src.name.replace("_candidates.json", "_cleaned.json")
+        if src.name.endswith("_candidates.json")
+        else f"{src.stem}_cleaned.json"
+    )
+    dst = src.with_name(dst_name)
+    res = subprocess.run(
+        [sys.executable, str(cleaner), str(src), str(dst)],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        print(f"[clean] FAILED for {src.name}: {res.stderr.strip() or res.stdout.strip()}")
+        return None
+    print(f"[clean] Wrote {dst} successfully.")
+    return dst
+
+
 #!/usr/bin/env python3
 """Multi-state parcel & canopy-proximity harvester feeding import_verified_leads.py."""
 import argparse, datetime as dt, json, math, os, re, ssl, urllib.parse, urllib.request
@@ -202,6 +232,7 @@ def main():
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(verified, f, indent=2)
+    auto_clean_parcels(args.out)
     print(f"[Canopy Screen] {len(verified)} of {len(raw)} owner-occupied parcels passed canopy proximity -> saved to {args.out}")
 
 if __name__ == "__main__":
