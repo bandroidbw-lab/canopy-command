@@ -2085,6 +2085,15 @@ def _d2_inventory_counts_for_zips(zips, include_unverified=False):
     except Exception:
         pass
 
+    try:
+        from cleaned_overlay import enrich_with_cleaned
+        hazard_rows = enrich_with_cleaned(hazard_rows, "data/shelby_verified_cleaned.json")
+        hazard_rows = enrich_with_cleaned(hazard_rows, "data/shelby_surrounding_cleaned.json")
+        concern_rows = enrich_with_cleaned(concern_rows, "data/shelby_verified_cleaned.json")
+        concern_rows = enrich_with_cleaned(concern_rows, "data/shelby_surrounding_cleaned.json")
+    except Exception:
+        pass
+
     return hazard_rows, concern_rows
 
 
