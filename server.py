@@ -13,6 +13,7 @@ import json
 import os as _os
 import json as _json
 import requests as _requests
+from pathlib import Path
 
 def _supabase_tenant_headers():
     url = (_os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
@@ -3923,7 +3924,7 @@ def publications_print_preview(pub_id):
 
 
 # --- D6 Admin-Only Relay Lines Pool (strictly partitioned from D2 business lines) ---
-RELAY_LINES_PATH = pathlib.Path("data/relay_lines.json")
+RELAY_LINES_PATH = Path("data/relay_lines.json")
 
 def _load_relay_lines():
     try:
