@@ -3921,3 +3921,91 @@ def publications_print_preview(pub_id):
         f"</body></html>"
     )
 
+
+# --- D6 Admin-Only Relay Lines Pool (strictly partitioned from D2 business lines) ---
+RELAY_LINES_PATH = pathlib.Path("data/relay_lines.json")
+
+def _load_relay_lines():
+    try:
+        if RELAY_LINES_PATH.exists():
+            data = json.loads(RELAY_LINES_PATH.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                return data
+    except Exception:
+        pass
+    return []
+
+def _save_relay_lines(lines):
+    RELAY_LINES_PATH.parent.mkdir(parents=True, exist_ok=True)
+    RELAY_LINES_PATH.write_text(json.dumps(lines, indent=2), encoding="utf-8")
+
+@app.route("/d6/relay-lines", methods=["GET"])
+def d6_relay_lines_page():
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+    lines = _load_relay_lines()
+    return render_template("d6_relay_lines.html", relay_lines=lines)
+
+@app.route("/d6/relay-lines/add", methods=["POST"])
+def d6_relay_lines_add():
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+    lines = _load_relay_lines()
+    label = (request.form.get("label") or "").strip() or "Relay Line"
+    phone = (request.form.get("phone") or "").strip()
+    provider = (request.form.get("provider") or "verizon_temp").strip()
+    caps = request.form.getlist("capabilities") or ["sms"]
+    try:
+        daily_limit = max(0, int(request.form.get("daily_sms_limit") or 10))
+    except ValueError:
+        daily_limit = 10
+    make_default = request.form.get("is_default") == "1" or not lines
+
+    if phone:
+        if make_default:
+            for item in lines:
+                item["is_default"] = False
+        new_id = f"line_{int(time.time() * 1000)}"
+        lines.append({
+            "id": new_id,
+            "label": label,
+            "phone": phone,
+            "provider": provider,
+            "capabilities": caps,
+            "daily_sms_limit": daily_limit,
+            "active": True,
+            "is_default": make_default,
+        })
+        _save_relay_lines(lines)
+    return redirect(url_for("d6_relay_lines_page"))
+
+@app.route("/d6/relay-lines/<line_id>/default", methods=["POST"])
+def d6_relay_lines_default(line_id):
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+    lines = _load_relay_lines()
+    for item in lines:
+        item["is_default"] = (item.get("id") == line_id)
+    _save_relay_lines(lines)
+    return redirect(url_for("d6_relay_lines_page"))
+
+@app.route("/d6/relay-lines/<line_id>/toggle", methods=["POST"])
+def d6_relay_lines_toggle(line_id):
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+    lines = _load_relay_lines()
+    for item in lines:
+        if item.get("id") == line_id:
+            item["active"] = not bool(item.get("active", True))
+    _save_relay_lines(lines)
+    return redirect(url_for("d6_relay_lines_page"))
+
+@app.route("/d6/relay-lines/<line_id>/delete", methods=["POST"])
+def d6_relay_lines_delete(line_id):
+    if not (session.get("role") == "admin" or session.get("admin_logged_in")):
+        return redirect(url_for("login"))
+    lines = [item for item in _load_relay_lines() if item.get("id") != line_id]
+    if lines and not any(item.get("is_default") for item in lines):
+        lines[0]["is_default"] = True
+    _save_relay_lines(lines)
+    return redirect(url_for("d6_relay_lines_page"))

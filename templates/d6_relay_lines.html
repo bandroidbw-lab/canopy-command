@@ -1,0 +1,167 @@
+{% extends "d6_base.html" %}
+{% block content %}
+<div class="d6-report-shell">
+  <div class="d6-report-bar">
+    <h2 style="margin:0 0 4px 0;color:#f59e0b;">Relay Lines (Internal D6 Only)</h2>
+    <p style="margin:0;color:#94a3b8;font-size:0.88rem;">
+      Manage your outbound SMS / future VoIP relay numbers here. Completely hidden from D2 and separate from D2&rsquo;s business phone lines.
+    </p>
+  </div>
+
+  <div class="card" style="padding:16px;border-radius:10px;border:1px solid var(--d6-border);margin-bottom:16px;">
+    <h3 style="margin-top:0;color:#f1f5f9;">+ Add a Line</h3>
+    <form method="POST" action="/d6/relay-lines/add" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+      <div>
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Label</label>
+        <input name="label" placeholder="Personal Verizon (Temp)" required style="padding:8px 10px;border-radius:6px;">
+      </div>
+      <div>
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Phone Number</label>
+        <input name="phone" placeholder="719-555-0142" required style="padding:8px 10px;border-radius:6px;">
+      </div>
+      <div>
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Provider</label>
+        <select name="provider" style="padding:8px 10px;border-radius:6px;">
+          <option value="verizon_temp">Verizon (Temp)</option>
+          <option value="voip">VoIP</option>
+        </select>
+      </div>
+      <div>
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Daily SMS Cap</label>
+        <input name="daily_sms_limit" type="number" min="0" value="10" style="width:90px;padding:8px 10px;border-radius:6px;">
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;padding-bottom:6px;font-size:0.85rem;">
+        <label><input type="checkbox" name="capabilities" value="sms" checked> SMS</label>
+        <label><input type="checkbox" name="capabilities" value="voice"> Voice</label>
+        <label><input type="checkbox" name="is_default" value="1"> Set Default</label>
+      </div>
+      <button type="submit" style="padding:8px 14px;border-radius:6px;background:#f59e0b;color:#0b1120;font-weight:700;border:none;cursor:pointer;">
+        Add Line
+      </button>
+    </form>
+  </div>
+
+  <div class="table-wrap" style="border-radius:10px;border:1px solid var(--d6-border);overflow:hidden;">
+    <table>
+      <thead>
+        <tr>
+          <th>Label</th>
+          <th>Phone</th>
+          <th>Provider</th>
+          <th>Capabilities</th>
+          <th>Daily Cap</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in relay_lines %}
+        <tr>
+          <td>
+            {{ line.label }}
+            {% if line.is_default %}
+              <span class="d6-pill" style="margin-left:6px;font-size:0.7rem;padding:2px 7px;border-radius:999px;">DEFAULT</span>
+            {% endif %}
+          </td>
+          <td>{{ line.phone }}</td>
+          <td>{{ line.provider }}</td>
+          <td>{{ (line.capabilities or [])|join(", ") }}</td>
+          <td>{{ line.daily_sms_limit }}/day</td>
+          <td>{{ "Active" if line.active else "Paused" }}</td>
+          <td style="display:flex;gap:6px;flex-wrap:wrap;">
+            {% if not line.is_default %}
+            <form method="POST" action="/d6/relay-lines/{{ line.id }}/default" style="margin:0;">
+              <button type="submit" style="padding:4px 8px;border-radius:5px;cursor:pointer;">Set Default</button>
+            </form>
+            {% endif %}
+            <form method="POST" action="/d6/relay-lines/{{ line.id }}/toggle" style="margin:0;">
+              <button type="submit" style="padding:4px 8px;border-radius:5px;cursor:pointer;">{{ "Pause" if line.active else "Activate" }}</button>
+            </form>
+            <form method="POST" action="/d6/relay-lines/{{ line.id }}/delete" style="margin:0;">
+              <button type="submit" style="padding:4px 8px;border-radius:5px;cursor:pointer;color:#f87171;">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="color:#94a3b8;text-align:center;padding:18px;">
+            No relay lines added yet. Add your temporary Verizon number above to get started.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div id="quick-sms-composer" class="card" style="padding:16px;border-radius:10px;border:1px solid var(--d6-border);margin-top:16px;">
+    <h3 style="margin:0 0 6px 0;color:#f59e0b;">Quick Appointment SMS (Android / Temp Verizon)</h3>
+    <p style="margin:0 0 12px 0;color:#94a3b8;font-size:0.84rem;">
+      Fill in the appointment details below, then tap <strong>Copy SMS Text</strong> or <strong>Open in Messages</strong> to send manually from your phone or Windows 11 Phone Link.
+    </p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+      <div>
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Homeowner Name</label>
+        <input id="sms-name" placeholder="Jane Doe" oninput="updateSmsPreview()" style="padding:8px 10px;border-radius:6px;">
+      </div>
+      <div>
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Homeowner Phone</label>
+        <input id="sms-phone" type="tel" placeholder="704-555-0199" oninput="updateSmsPreview()" style="padding:8px 10px;border-radius:6px;">
+      </div>
+      <div>
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Property Address</label>
+        <input id="sms-addr" placeholder="123 Oak St, Shelby NC" oninput="updateSmsPreview()" style="padding:8px 10px;border-radius:6px;min-width:220px;">
+      </div>
+      <div>
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Date &amp; Time</label>
+        <input id="sms-when" placeholder="Tue 10:00 AM" oninput="updateSmsPreview()" style="padding:8px 10px;border-radius:6px;">
+      </div>
+    </div>
+    <textarea id="sms-body" rows="3" style="width:100%;box-sizing:border-box;padding:10px;border-radius:6px;background:#0f172a;color:#f1f5f9;border:1px solid #263348;margin-bottom:10px;"></textarea>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+      <button type="button" onclick="copySmsText()" style="padding:8px 14px;border-radius:6px;background:#f59e0b;color:#0b1120;font-weight:700;border:none;cursor:pointer;">
+        Copy SMS Text
+      </button>
+      <a id="sms-launch" href="sms:" style="padding:8px 14px;border-radius:6px;background:#38bdf8;color:#0b1120;font-weight:700;text-decoration:none;display:inline-block;">
+        Open in Messages
+      </a>
+      <span id="sms-status" style="color:#6ee7b7;font-size:0.84rem;"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+function updateSmsPreview() {
+  var name = (document.getElementById("sms-name").value || "there").trim();
+  var phone = (document.getElementById("sms-phone").value || "").replace(/[^0-9+]/g, "");
+  var addr = (document.getElementById("sms-addr").value || "your property").trim();
+  var when = (document.getElementById("sms-when").value || "soon").trim();
+  var msg = "Hi " + name + ", confirming your tree canopy & hazard inspection at " + addr + " for " + when + ". Please reply YES to confirm or let us know if you need to reschedule.";
+  document.getElementById("sms-body").value = msg;
+  var launch = document.getElementById("sms-launch");
+  launch.href = phone ? ("sms:" + phone + "?body=" + encodeURIComponent(msg)) : ("sms:?body=" + encodeURIComponent(msg));
+}
+
+function copySmsText() {
+  var box = document.getElementById("sms-body");
+  var status = document.getElementById("sms-status");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(box.value).then(function() {
+      status.textContent = "Copied!";
+      setTimeout(function() { status.textContent = ""; }, 2000);
+    }).catch(function() {
+      box.select();
+      document.execCommand("copy");
+      status.textContent = "Copied!";
+      setTimeout(function() { status.textContent = ""; }, 2000);
+    });
+  } else {
+    box.select();
+    document.execCommand("copy");
+    status.textContent = "Copied!";
+    setTimeout(function() { status.textContent = ""; }, 2000);
+  }
+}
+
+updateSmsPreview();
+</script>
+{% endblock %}
