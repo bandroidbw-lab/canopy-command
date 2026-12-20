@@ -3361,6 +3361,15 @@ def _d7_ensure_state(t):
     t.setdefault("d7_users", [])
     return st
 
+def _enrich_canopy_merge_context(rec, tenant=None):
+    """Ensure appointment/lead dict preserves home_photo and expected keys without raising NameError."""
+    if not isinstance(rec, dict):
+        return rec
+    if "home_photo" not in rec:
+        rec["home_photo"] = ""
+    return rec
+
+
 def _d7_sold_followup_cards(t, window_days=14, pool_filter="all"):
     st = _d7_ensure_state(t)
     hist_map = st.get("lead_history") or {}
@@ -3410,6 +3419,7 @@ def _d7_sold_followup_cards(t, window_days=14, pool_filter="all"):
             "phone_href": f"tel:{digits}",
             "status": item.get("status") or ("Sold" if is_sold else ("Dropped" if has_drop else "Callback")),
             "last_touch": item.get("last_touch") or (entries[-1] if entries else "Prior record"),
+            "home_photo": str(item.get("home_photo") or ""),
             "tier_num": tier_num,
             "tier_label": tier_label,
             "has_bought_concerns": has_bought_concerns,
