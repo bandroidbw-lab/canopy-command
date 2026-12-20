@@ -3132,7 +3132,7 @@ def publications_download(pub_id):
     normalized_pub_id = (pub_id or "").strip().lower().replace("-", "_")
     if normalized_pub_id == "trees_of_concern":
         return ("Retired publication: trees_of_concern has been merged into hazard_analysis.", 410)
-    if pub_id not in ("letter", "hazard"):
+    if normalized_pub_id not in ("letter", "hazard"):
         return redirect(url_for("publications_page"))
 
     store = globals().get("PUBLICATION_TEMPLATES") or {}
