@@ -3956,10 +3956,17 @@ def d6_relay_lines_add():
     phone = (request.form.get("phone") or "").strip()
     provider = (request.form.get("provider") or "verizon_temp").strip()
     caps = request.form.getlist("capabilities") or ["sms"]
-    try:
-        daily_limit = max(0, int(request.form.get("daily_sms_limit") or 10))
-    except ValueError:
-        daily_limit = 10
+    review_by = (request.form.get("review_by") or "").strip()
+    if not review_by:
+        review_by = (datetime.now().date() + timedelta(days=10)).isoformat()
+    raw_limit = (request.form.get("daily_sms_limit") or "").strip()
+    if raw_limit == "":
+        daily_limit = 0
+    else:
+        try:
+            daily_limit = max(0, int(raw_limit))
+        except ValueError:
+            daily_limit = 0
     make_default = request.form.get("is_default") == "1" or not lines
 
     if phone:
@@ -3974,6 +3981,7 @@ def d6_relay_lines_add():
             "provider": provider,
             "capabilities": caps,
             "daily_sms_limit": daily_limit,
+            "review_by": review_by,
             "active": True,
             "is_default": make_default,
         })

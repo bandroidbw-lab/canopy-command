@@ -27,8 +27,12 @@
         </select>
       </div>
       <div>
-        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Daily SMS Cap</label>
-        <input name="daily_sms_limit" type="number" min="0" value="10" style="width:90px;padding:8px 10px;border-radius:6px;">
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Soft Cap (Optional)</label>
+        <input name="daily_sms_limit" type="number" min="0" placeholder="None" style="width:90px;padding:8px 10px;border-radius:6px;">
+      </div>
+      <div>
+        <label style="display:block;font-size:0.76rem;color:#94a3b8;margin-bottom:4px;">Review By (Optional)</label>
+        <input id="review-by-input" name="review_by" type="date" style="padding:8px 10px;border-radius:6px;">
       </div>
       <div style="display:flex;gap:10px;align-items:center;padding-bottom:6px;font-size:0.85rem;">
         <label><input type="checkbox" name="capabilities" value="sms" checked> SMS</label>
@@ -49,7 +53,7 @@
           <th>Phone</th>
           <th>Provider</th>
           <th>Capabilities</th>
-          <th>Daily Cap</th>
+          <th>Soft Cap / Review</th>
           <th>Status</th>
           <th>Actions</th>
         </tr>
@@ -66,7 +70,10 @@
           <td>{{ line.phone }}</td>
           <td>{{ line.provider }}</td>
           <td>{{ (line.capabilities or [])|join(", ") }}</td>
-          <td>{{ line.daily_sms_limit }}/day</td>
+          <td>
+            {% if line.daily_sms_limit %}{{ line.daily_sms_limit }}/day (note){% else %}No cap{% endif %}
+            {% if line.review_by %}<br><span style="color:#94a3b8;font-size:0.78rem;">Review: {{ line.review_by }}</span>{% endif %}
+          </td>
           <td>{{ "Active" if line.active else "Paused" }}</td>
           <td style="display:flex;gap:6px;flex-wrap:wrap;">
             {% if not line.is_default %}
@@ -164,4 +171,19 @@ function copySmsText() {
 
 updateSmsPreview();
 </script>
+
+<script>
+(function() {
+  var inp = document.getElementById("review-by-input");
+  if (inp && !inp.value) {
+    var d = new Date();
+    d.setDate(d.getDate() + 10);
+    var yyyy = d.getFullYear();
+    var mm = String(d.getMonth() + 1).padStart(2, "0");
+    var dd = String(d.getDate()).padStart(2, "0");
+    inp.value = yyyy + "-" + mm + "-" + dd;
+  }
+})();
+</script>
+
 {% endblock %}
