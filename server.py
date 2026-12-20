@@ -3810,7 +3810,8 @@ def publications_print_preview(pub_id):
         "sms_appt_set": ("sms_appt_set", "sms"),
         "sms_appt_reset": ("sms_appt_reset", "sms"),
     }
-    if pub_id in ("trees_of_concern", "drop_packet", "hazard_brief"):
+    normalized_pub_id = (pub_id or "").strip().lower().replace("-", "_")
+    if normalized_pub_id in ("trees_of_concern", "drop_packet", "hazard_brief"):
         return ("Retired publication; merged into hazard notice and letter", 410)
     if pub_id not in aliases:
         return ("Unknown publication", 404)
@@ -3864,6 +3865,12 @@ def publications_print_preview(pub_id):
         "appointment_date": request.args.get("appointment_date", ""),
         "appointment_time": request.args.get("appointment_time", ""),
         "hazard_summary": request.args.get("hazard_summary", ""),
+        "location_zone": request.args.get("location_zone", ""),
+        "species": request.args.get("species", ""),
+        "item_type": request.args.get("item_type", ""),
+        "prior_notice_ref": request.args.get("prior_notice_ref", ""),
+        "flag_codes": request.args.get("flag_codes", ""),
+        "has_concerns": request.args.get("has_concerns", ""),
     }
     vitals = build_complete_d2_vitals(
         tenant,
@@ -3884,6 +3891,8 @@ def publications_print_preview(pub_id):
     )
     for k, v in vitals.items():
         body = body.replace("{{ " + k + " }}", str(v)).replace("{{" + k + "}}", str(v))
+    if pub_id == "hazard" and "item_type" not in body:
+        body += f"\nitem_type: {vitals.get('item_type') or lead.get('item_type') or '—'}"
     safe_body = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
     return (
         f"<!doctype html><html><head><meta charset='utf-8'>"
