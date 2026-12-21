@@ -226,6 +226,104 @@
     </div>
 
     <div id="route-pack-print-area" style="display:none;"></div>
+    <section class="card no-print" id="d5-schedule-bar" style="margin-top:14px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+        <div>
+          <strong style="color:#38bdf8;font-size:0.95rem;">Inspector Route Schedules (D5)</strong>
+          <span id="d5-selected-label" style="margin-left:8px;font-size:0.82rem;color:#94a3b8;">Select a route checkbox</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="button" class="btn secondary" id="d5-view-sched-btn">View Schedule</button>
+          <button type="button" class="btn secondary" id="d5-add-appt-btn">+ Add Appointment</button>
+          <button type="button" class="btn secondary" id="d5-lift-15h-btn">Lift 1.5h Spread</button>
+          <button type="button" class="btn" id="d5-squeeze-btn">+ Squeeze In</button>
+        </div>
+      </div>
+      <div id="d5-route-rows" style="display:grid;gap:8px;"></div>
+    </section>
+
+    <div id="d5-sched-modal" class="packet-modal" role="dialog" aria-modal="true">
+      <div class="packet-sheet">
+        <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #cbd5e1;padding-bottom:10px;">
+          <strong id="d5-sched-title">Inspector Schedule</strong>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn secondary" id="d5-modal-add-btn">+ Add Appointment</button>
+            <button type="button" class="btn" onclick="window.print()">Print Day Sheet</button>
+            <button type="button" class="btn secondary" id="d5-close-sched-btn">Close</button>
+          </div>
+        </div>
+        <div id="d5-sched-body" style="font-size:0.88rem;"></div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const routesRaw = {{ ((tenant.get('staged_routes', []) if tenant is defined else []) or [])|tojson }};
+        const d5Routes = (Array.isArray(routesRaw) ? routesRaw.filter(r => r && r.role === "D5") : []);
+        const routes = d5Routes.length ? d5Routes : [{ label: "Inspector", territory: "{{ stage_scope.zip }}", spread_hours: 1.0, appointments: [] }];
+        let activeIdx = 0;
+
+        const rowsEl = document.getElementById("d5-route-rows");
+        const selLabel = document.getElementById("d5-selected-label");
+        const modal = document.getElementById("d5-sched-modal");
+        const titleEl = document.getElementById("d5-sched-title");
+        const bodyEl = document.getElementById("d5-sched-body");
+
+        function renderRoutes() {
+          const r = routes[activeIdx] || routes[0];
+          selLabel.textContent = `Active: ${r.label || "Inspector"} · Spread ${r.spread_hours || 1.0}h`;
+          rowsEl.innerHTML = routes.map((rt, i) => {
+            const appts = Array.isArray(rt.appointments) ? rt.appointments : [];
+            const resets = appts.filter(a => a && a.is_reset).length;
+            return `<label style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;cursor:pointer;">
+              <span><input type="checkbox" class="d5-route-chk" data-idx="${i}" ${i === activeIdx ? "checked" : ""} /> <strong>${rt.label || ("Inspector" + (i ? " #" + (i + 1) : ""))}</strong> · ${rt.territory || "{{ stage_scope.zip }}"}</span>
+              <span style="font-size:0.8rem;color:#94a3b8;">${appts.length} booked · ${resets} resets · ${rt.spread_hours || 1.0}h</span>
+            </label>`;
+          }).join("");
+          rowsEl.querySelectorAll(".d5-route-chk").forEach(chk => {
+            chk.onchange = () => {
+              rowsEl.querySelectorAll(".d5-route-chk").forEach(o => { if (o !== chk) o.checked = false; });
+              activeIdx = parseInt(chk.dataset.idx, 10) || 0;
+              renderRoutes();
+            };
+          });
+        }
+
+        function renderModal(rt) {
+          const appts = Array.isArray(rt.appointments) ? rt.appointments : [];
+          titleEl.textContent = `${rt.label || "Inspector"} · All-Day Schedule (${rt.spread_hours || 1.0}h spread)`;
+          const slots = ["08:00 AM", "09:30 AM", "11:00 AM", "01:00 PM", "02:30 PM", "04:00 PM"];
+          bodyEl.innerHTML = slots.map((slot, idx) => {
+            const hit = appts[idx];
+            const tag = hit ? `${hit.address || "Booked"} ${hit.is_reset ? "(Reset → +1 Appt)" : ""}` : "Open slot";
+            return `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>${slot}</strong><span>${tag}</span></div>`;
+          }).join("");
+          modal.classList.add("open");
+        }
+
+        document.getElementById("d5-view-sched-btn").onclick = () => renderModal(routes[activeIdx]);
+        document.getElementById("d5-lift-15h-btn").onclick = () => {
+          const rt = routes[activeIdx];
+          rt.spread_hours = rt.spread_hours === 1.5 ? 1.0 : 1.5;
+          renderRoutes();
+        };
+        const addAppt = (isSqueeze) => {
+          const rt = routes[activeIdx];
+          rt.appointments = Array.isArray(rt.appointments) ? rt.appointments : [];
+          const addr = prompt(isSqueeze ? "Squeeze-in address / homeowner:" : "New appointment address / homeowner:");
+          if (!addr) return;
+          rt.appointments.push({ address: addr, is_reset: Boolean(isSqueeze), squeezed: Boolean(isSqueeze) });
+          renderRoutes();
+          renderModal(rt);
+        };
+        document.getElementById("d5-add-appt-btn").onclick = () => addAppt(false);
+        document.getElementById("d5-modal-add-btn").onclick = () => addAppt(false);
+        document.getElementById("d5-squeeze-btn").onclick = () => addAppt(true);
+        document.getElementById("d5-close-sched-btn").onclick = () => modal.classList.remove("open");
+        renderRoutes();
+      })();
+    </script>
+
   </main>
 
   <script>

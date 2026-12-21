@@ -1514,11 +1514,64 @@ def _estimate_route_timing(stops_count, is_inspector=False):
         "total_label": _fmt(total_mins),
     }
 
+VOIP_BILLING_CONFIG = {
+    "enabled": False,
+    "monthly_markup_multiplier": 2.0,
+    "included_minutes": 1000,
+    "overage_markup_fraction": 1 / 3,
+    "upfront_pack_usd": 0.0,
+}
+
+DEFAULT_D7_PERMISSIONS = {
+    "can_followup": True,
+    "can_buy_leads": False,
+    "can_route": False,
+    "can_assign_crews": False,
+}
+
+def compute_voip_billing(
+    supplier_monthly_cost_usd: float,
+    supplier_rate_per_min_usd: float,
+    minutes_used: float,
+    tenant: dict | None = None,
+    explicit_monthly_price_usd: float | None = None,
+) -> dict:
+    if tenant and (
+        tenant.get("payment_channel") == "none"
+        or tenant.get("requires_stripe") is False
+        or tenant.get("is_founding_partner")
+    ):
+        return {
+            "billing_active": False,
+            "monthly_usd": 0.0,
+            "included_minutes": VOIP_BILLING_CONFIG["included_minutes"],
+            "overage_minutes": 0.0,
+            "overage_rate_usd": 0.0,
+            "overage_usd": 0.0,
+            "total_usd": 0.0,
+        }
+    min_monthly = round(float(supplier_monthly_cost_usd) * VOIP_BILLING_CONFIG["monthly_markup_multiplier"], 2)
+    monthly_usd = min_monthly if explicit_monthly_price_usd is None else max(min_monthly, round(float(explicit_monthly_price_usd), 2))
+    included = float(VOIP_BILLING_CONFIG["included_minutes"])
+    overage_minutes = max(0.0, float(minutes_used) - included)
+    overage_rate = round(float(supplier_rate_per_min_usd) * (1.0 + VOIP_BILLING_CONFIG["overage_markup_fraction"]), 4)
+    overage_usd = round(overage_minutes * overage_rate, 2)
+    return {
+        "billing_active": bool(VOIP_BILLING_CONFIG["enabled"]),
+        "monthly_usd": monthly_usd,
+        "included_minutes": int(included),
+        "overage_minutes": round(overage_minutes, 2),
+        "overage_rate_usd": overage_rate,
+        "overage_usd": overage_usd,
+        "total_usd": round(monthly_usd + overage_usd, 2),
+    }
+
 def _next_role_label(routes, role_code, explicit_name=""):
     cleaned = (explicit_name or "").strip()
     if cleaned:
         return cleaned
-    base = "Canvasser" if role_code == "D3" else "Inspector"
+    role_map = {"D3": "Canvasser", "D5": "Inspector", "D7": "Desk"}
+    base = role_map.get(role_code, "Inspector")
     existing = sum(1 for r in (routes or []) if isinstance(r, dict) and r.get("role") == role_code)
     return base if existing == 0 else f"{base} #{existing + 1}"
 

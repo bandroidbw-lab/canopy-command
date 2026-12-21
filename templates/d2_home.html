@@ -47,7 +47,7 @@
       .live-badge { flex:1 1 auto;text-align:center; }
     }
   
-    .d2-scoreboard-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px; }
+    .d2-scoreboard-grid { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px; }
     .d2-score-tile { background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:3px; }
     .d2-action-row { display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:16px; }
     .d2-action-pills { grid-column:1;justify-self:start;display:flex;gap:8px;flex-wrap:wrap; }
@@ -249,22 +249,29 @@
       <div style="position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:8px;"><span style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Scoreboard</span><span style="position:absolute;right:0;font-size:0.74rem;color:#64748b;">Today&rsquo;s territory totals</span></div>
       {% set t_obj = tenant if tenant is defined and tenant else {} %}
       {% set sb = t_obj.get('scoreboard') if t_obj.get('scoreboard') is mapping else {} %}
-      {% set doors_ct = sb.get('doors', t_obj.get('doors_today', 0)) %}
-      {% set leads_ct = sb.get('leads', t_obj.get('leads_today', t_obj.get('contacts_today', 0))) %}
-      {% set insp_ct = sb.get('inspections', t_obj.get('inspections_today', 0)) %}
+      {% set drops_ct = sb.get('drops', sb.get('doors', t_obj.get('doors_today', 0))) %}
+      {% set calls_ct = sb.get('calls', t_obj.get('calls_today', 0)) %}
+      {% set appts_base = sb.get('appointments_set', t_obj.get('appointments_today', 0)) %}
+      {% set resets_ct = sb.get('appointment_resets', t_obj.get('resets_today', 0)) %}
+      {% set appts_ct = (appts_base | int) + (resets_ct | int) %}
+      {% set callbacks_ct = sb.get('callbacks_set', sb.get('callbacks', t_obj.get('callbacks_today', 0))) %}
       {% set sold_ct = sb.get('sold', t_obj.get('sold_today', 0)) %}
-      <div class="d2-scoreboard-grid">
+      <div class="d2-scoreboard-grid" style="font-variant-numeric:tabular-nums;">
         <div class="d2-score-tile">
           <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Drops</span>
-          <span style="font-size:1.3rem;font-weight:800;color:#f8fafc;">{{ doors_ct }}</span>
+          <span style="font-size:1.3rem;font-weight:800;color:#f8fafc;">{{ drops_ct }}</span>
         </div>
         <div class="d2-score-tile">
-          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Leads</span>
-          <span style="font-size:1.3rem;font-weight:800;color:#38bdf8;">{{ leads_ct }}</span>
+          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Calls</span>
+          <span style="font-size:1.3rem;font-weight:800;color:#38bdf8;">{{ calls_ct }}</span>
         </div>
         <div class="d2-score-tile">
-          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Inspections</span>
-          <span style="font-size:1.3rem;font-weight:800;color:#f59e0b;">{{ insp_ct }}</span>
+          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Appointments Set</span>
+          <span style="font-size:1.3rem;font-weight:800;color:#f59e0b;">{{ appts_ct }}</span>
+        </div>
+        <div class="d2-score-tile">
+          <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Callbacks Set</span>
+          <span style="font-size:1.3rem;font-weight:800;color:#a78bfa;">{{ callbacks_ct }}</span>
         </div>
         <div class="d2-score-tile">
           <span style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#94a3b8;">Sold</span>
