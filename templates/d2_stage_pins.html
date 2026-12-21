@@ -29,7 +29,21 @@
     .btn.secondary { background: #334155; border-color: #475569; }
     input, select { padding: 8px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.88rem; }
     .flash { padding: 10px 14px; border-radius: 8px; background: #064e3b; border: 1px solid #10b981; color: #ecfdf5; font-weight: 700; }
-    @media print { .no-print, .ham-backdrop, .ham-drawer { display: none !important; } body { background: #fff; color: #000; } .card, .count-box, .pin-row { background: #fff; color: #000; border-color: #999; } }
+    @media print {
+      .no-print, .ham-backdrop, .ham-drawer, .lead-card-screen-only { display: none !important; }
+      body { background: #fff; color: #000; }
+      .card, .count-box, .pin-row { background: #fff; color: #000; border-color: #999; }
+      .route-pack-sheet { page-break-after: always; break-after: page; }
+    }
+    .route-flip-wrap { perspective: 1200px; }
+    .route-flip-inner { position: relative; transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1); transform-style: preserve-3d; }
+    .route-flip-inner.is-flipped { transform: rotateY(180deg); }
+    .route-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .route-face-back { position: absolute; inset: 0; transform: rotateY(180deg); }
+    .gps-box.is-expanded { position: fixed; inset: 16px; z-index: 300; background: #0f172a; border: 2px solid #38bdf8; border-radius: 14px; padding: 18px; overflow: auto; }
+    .packet-modal { display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.82); z-index: 250; align-items: center; justify-content: center; padding: 16px; }
+    .packet-modal.open { display: flex; }
+    .packet-sheet { background: #ffffff; color: #0f172a; border-radius: 10px; max-width: 720px; width: 100%; max-height: 88vh; overflow: auto; padding: 28px; }
     @media (max-width: 640px) { .counts-row { grid-template-columns: 1fr; } }
   </style>
 </head>
@@ -132,9 +146,86 @@
     </section>
 
     <section class="card">
-      <h3 style="margin:0 0 6px;color:#38bdf8;">Territory Pins &amp; Routing</h3>
+      <h3 style="margin:0 0 6px;color:#38bdf8;">Route Pins &amp; Carry-Over Metrics</h3>
       <div style="font-size:0.86rem;color:#cbd5e1;">Routing handles individual property addresses automatically for <strong>{{ stage_scope.city }}</strong> ({{ stage_scope.zip }}{% if stage_scope.radius_mi %} &middot; {{ stage_scope.radius_mi }} mi{% endif %}).</div>
     </section>
+
+    <section class="card no-print" style="margin-top:14px;">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+        <div style="font-size:0.86rem;color:#cbd5e1;">
+          <strong>Route Metrics:</strong>
+          Est. Drive Time <span id="route-drive-time">0 min</span> &middot;
+          Distance <span id="route-miles">0.0 mi</span> &middot;
+          <a href="/d2/buy-leads" style="color:#38bdf8;text-decoration:none;font-weight:700;">Buy More Leads</a>
+        </div>
+        <button type="button" class="btn secondary" id="gps-expand-btn">Expand GPS Map</button>
+      </div>
+      <div id="gps-map-box" class="gps-box" style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="color:#e2e8f0;font-size:0.88rem;">Route GPS Map &middot; {{ stage_scope.city }} ({{ stage_scope.zip }})</strong>
+          <button type="button" class="btn secondary" id="gps-close-btn" style="display:none;">Close Map</button>
+        </div>
+        <div id="gps-pin-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;font-size:0.82rem;color:#cbd5e1;"></div>
+      </div>
+    </section>
+
+    <section class="card lead-card-screen-only" style="margin-top:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div>
+          <strong style="color:#38bdf8;font-size:0.95rem;">Purchased Lead Card (Screen Only)</strong>
+          <span id="card-counter" style="margin-left:8px;font-size:0.82rem;color:#94a3b8;">Stop 1 of 1</span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn secondary" id="card-prev-btn">Back</button>
+          <button type="button" class="btn" id="card-flip-btn">Flip Card</button>
+          <button type="button" class="btn secondary" id="card-next-btn">Forward</button>
+        </div>
+      </div>
+
+      <div class="route-flip-wrap">
+        <div id="route-card-inner" class="route-flip-inner">
+          <div class="route-face" style="display:grid;grid-template-columns:minmax(180px,240px) 1fr;gap:14px;background:linear-gradient(145deg,#1e293b,#0f172a);border:1px solid #475569;border-radius:12px;padding:14px;">
+            <div style="background:#020617;border:1px solid #334155;border-radius:8px;overflow:hidden;min-height:140px;display:flex;align-items:center;justify-content:center;">
+              <img id="card-home-photo" src="" alt="Property photo" style="width:100%;height:100%;object-fit:cover;display:none;" />
+              <span id="card-photo-fallback" style="color:#94a3b8;font-size:0.8rem;padding:10px;text-align:center;">Pinned Property Photo</span>
+            </div>
+            <div>
+              <div style="font-size:0.76rem;text-transform:uppercase;color:#38bdf8;font-weight:800;">Front &middot; Property &amp; Homeowner</div>
+              <h3 id="card-owner" style="margin:4px 0;font-size:1.1rem;color:#f8fafc;">Homeowner</h3>
+              <div id="card-address" style="font-size:0.88rem;color:#cbd5e1;">Address</div>
+              <div id="card-meta" style="margin-top:8px;font-size:0.82rem;color:#94a3b8;">ZIP &middot; Status</div>
+            </div>
+          </div>
+          <div class="route-face route-face-back" style="background:linear-gradient(145deg,#172554,#0f172a);border:1px solid #3b82f6;border-radius:12px;padding:14px;">
+            <div style="font-size:0.76rem;text-transform:uppercase;color:#93c5fd;font-weight:800;">Back &middot; Hazard Trees &amp; Concern Notes</div>
+            <h3 id="card-back-title" style="margin:4px 0;font-size:1.05rem;color:#f8fafc;">Field Notes</h3>
+            <p id="card-hazard-notes" style="margin:6px 0;font-size:0.9rem;color:#e2e8f0;line-height:1.45;"></p>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid #263348;">
+        <span style="font-size:0.82rem;color:#94a3b8;font-weight:700;margin-right:4px;">Drop Packet:</span>
+        <button type="button" class="btn secondary" id="open-letter-btn">View Letter</button>
+        <button type="button" class="btn secondary" id="open-notice-btn">View Hazard Notice</button>
+        <button type="button" class="btn" id="print-route-pack-btn">Print Route Pack</button>
+      </div>
+    </section>
+
+    <div id="packet-modal" class="packet-modal" role="dialog" aria-modal="true">
+      <div class="packet-sheet">
+        <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;border-bottom:1px solid #cbd5e1;padding-bottom:10px;">
+          <strong id="packet-modal-title">Drop Packet Preview</strong>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn" onclick="window.print()">Print</button>
+            <button type="button" class="btn secondary" id="close-packet-btn">Close</button>
+          </div>
+        </div>
+        <div id="packet-modal-body"></div>
+      </div>
+    </div>
+
+    <div id="route-pack-print-area" style="display:none;"></div>
   </main>
 
   <script>
@@ -143,6 +234,99 @@
       const setOpen = (v) => { hd.classList.toggle("open", v); hb.classList.toggle("open", v); };
       ho.onclick = () => setOpen(true); hc.onclick = () => setOpen(false); hb.onclick = () => setOpen(false);
     }
+  </script>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const qty = Math.max(1, parseInt(params.get("qty") || "{{ stage_scope.total_count or 1 }}", 10));
+      const estMin = params.get("est_min") || String(qty * 3);
+      const estMi = params.get("est_mi") || (qty * 0.85).toFixed(1);
+      document.getElementById("route-drive-time").textContent = estMin + " min";
+      document.getElementById("route-miles").textContent = estMi + " mi";
+
+      const rawPins = {{ (staged_pins or [])|tojson }};
+      const stops = (Array.isArray(rawPins) && rawPins.length) ? rawPins.map((pin, i) => ({
+        stop: i + 1,
+        owner: pin.homeowner || pin.owner_name || ("Property Owner #" + (i + 1)),
+        address: pin.address || pin.street || "{{ stage_scope.city }}",
+        zip: pin.zip || "{{ stage_scope.zip }}",
+        photo: pin.home_photo || "",
+        hazard: pin.hazard_notes || pin.notes || "Verified canopy hazard / concern tree on parcel."
+      })) : [{
+        stop: 1,
+        owner: "Parcel Homeowner",
+        address: "{{ stage_scope.anchor_address or stage_scope.city }}",
+        zip: "{{ stage_scope.zip }}",
+        photo: "",
+        hazard: "Verified canopy hazard / concern tree flagged for inspection."
+      }];
+
+      const pinList = document.getElementById("gps-pin-list");
+      pinList.innerHTML = stops.map(s => `<div style="background:#162032;border:1px solid #334155;border-radius:8px;padding:8px;"><strong>Stop ${s.stop}</strong><br/>${s.address}<br/><span style="color:#94a3b8;">ZIP ${s.zip}</span></div>`).join("");
+
+      const gpsBox = document.getElementById("gps-map-box");
+      const gpsExpand = document.getElementById("gps-expand-btn");
+      const gpsClose = document.getElementById("gps-close-btn");
+      gpsExpand.onclick = () => { gpsBox.classList.add("is-expanded"); gpsClose.style.display = "inline-block"; };
+      gpsClose.onclick = () => { gpsBox.classList.remove("is-expanded"); gpsClose.style.display = "none"; };
+
+      let idx = 0;
+      const flipInner = document.getElementById("route-card-inner");
+      function renderCard() {
+        const s = stops[idx];
+        flipInner.classList.remove("is-flipped");
+        document.getElementById("card-counter").textContent = `Stop ${idx + 1} of ${stops.length}`;
+        document.getElementById("card-owner").textContent = s.owner;
+        document.getElementById("card-address").textContent = s.address;
+        document.getElementById("card-meta").textContent = `ZIP ${s.zip} · Active Route`;
+        document.getElementById("card-back-title").textContent = `Stop ${s.stop} · ${s.owner}`;
+        document.getElementById("card-hazard-notes").textContent = s.hazard;
+        const img = document.getElementById("card-home-photo");
+        const fb = document.getElementById("card-photo-fallback");
+        if (s.photo) { img.src = s.photo; img.style.display = "block"; fb.style.display = "none"; }
+        else { img.style.display = "none"; fb.style.display = "block"; }
+      }
+      renderCard();
+
+      document.getElementById("card-prev-btn").onclick = () => { idx = (idx - 1 + stops.length) % stops.length; renderCard(); };
+      document.getElementById("card-next-btn").onclick = () => { idx = (idx + 1) % stops.length; renderCard(); };
+      document.getElementById("card-flip-btn").onclick = () => { flipInner.classList.toggle("is-flipped"); };
+
+      const modal = document.getElementById("packet-modal");
+      const modalTitle = document.getElementById("packet-modal-title");
+      const modalBody = document.getElementById("packet-modal-body");
+      const printArea = document.getElementById("route-pack-print-area");
+
+      function letterHtml(s) {
+        return `<div class="route-pack-sheet"><h3>Property Outreach Letter</h3><p>Dear ${s.owner},</p><p>We are conducting a scheduled tree and canopy review near <strong>${s.address}</strong> (${s.zip}). Please review the enclosed hazard notice for details.</p></div>`;
+      }
+      function noticeHtml(s) {
+        return `<div class="route-pack-sheet"><h3>Hazard Notice</h3><p><strong>Property:</strong> ${s.address} (${s.zip})</p><p><strong>Homeowner:</strong> ${s.owner}</p><p><strong>Observed Condition:</strong> ${s.hazard}</p></div>`;
+      }
+
+      document.getElementById("open-letter-btn").onclick = () => {
+        const s = stops[idx];
+        modalTitle.textContent = `Letter · Stop ${s.stop}`;
+        modalBody.innerHTML = letterHtml(s);
+        printArea.innerHTML = letterHtml(s);
+        modal.classList.add("open");
+      };
+      document.getElementById("open-notice-btn").onclick = () => {
+        const s = stops[idx];
+        modalTitle.textContent = `Hazard Notice · Stop ${s.stop}`;
+        modalBody.innerHTML = noticeHtml(s);
+        printArea.innerHTML = noticeHtml(s);
+        modal.classList.add("open");
+      };
+      document.getElementById("print-route-pack-btn").onclick = () => {
+        printArea.innerHTML = stops.map(s => letterHtml(s) + noticeHtml(s)).join("");
+        modalTitle.textContent = `Route Pack (${stops.length} Stops · Per-House Order)`;
+        modalBody.innerHTML = printArea.innerHTML;
+        modal.classList.add("open");
+      };
+      document.getElementById("close-packet-btn").onclick = () => { modal.classList.remove("open"); };
+    })();
   </script>
 </body>
 </html>

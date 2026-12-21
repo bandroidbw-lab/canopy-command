@@ -99,21 +99,39 @@
           <div><strong>{{ anchor_state.total_count }}</strong></div>
           <div>{{ anchor_state.hazard_count }}</div>
           <div>
-            <a class="btn" href="/d2/stage?scope=anchor&city={{ anchor_state.city|urlencode }}&zip={{ anchor_state.zip|urlencode }}&anchor_address={{ anchor_state.anchor_address|urlencode }}&radius_mi={{ anchor_state.radius_mi|urlencode }}&total={{ anchor_state.total_count }}&hazard={{ anchor_state.hazard_count }}&concern={{ anchor_state.concern_count }}">Stage</a>
+            <a class="btn" href="/d2/stage?scope=anchor&city={{ anchor_state.city|urlencode }}&zip={{ anchor_state.zip|urlencode }}&anchor_address={{ anchor_state.anchor_address|urlencode }}&radius_mi={{ anchor_state.radius_mi|urlencode }}&total={{ anchor_state.total_count }}&hazard={{ anchor_state.hazard_count }}&concern={{ anchor_state.concern_count }}" data-buy-link="1">Buy</a>
           </div>
         </div>
+        <div style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap;font-size:0.8rem;color:#94a3b8;">
+          <span><strong>Est. Drive Time:</strong> <span id="anchor-drive-time">{{ (anchor_state.total_count * 3) if anchor_state.total_count else 0 }} min</span></span>
+          <span><strong>Est. Route Miles:</strong> <span id="anchor-route-mi">{{ '%.1f'|format((anchor_state.total_count * 0.85) if anchor_state.total_count else 0) }} mi</span></span>
+        </div>
       </div>
+
+      <!-- Inline ZIP Selection Summary (fixed between anchor and ZIP list) -->
+      <div id="zip-buy-bar" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;margin:10px 0 6px;">
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:0.82rem;color:#cbd5e1;">
+          <span><strong>Selected ZIP(s):</strong> <span id="sel-zip-label">None</span></span>
+          <span><strong>Est. Drive Time:</strong> <span id="sel-drive-time">0 min</span></span>
+          <span><strong>Est. Miles:</strong> <span id="sel-route-mi">0.0 mi</span></span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="btn secondary" id="qty-minus" aria-label="Decrease leads">−</button>
+          <input type="number" id="buy-lead-qty" value="10" min="1" max="500" style="width:68px;text-align:center;" />
+          <button type="button" class="btn secondary" id="qty-plus" aria-label="Increase leads">+</button>
+          <button type="button" class="btn" id="buy-selected-btn">Buy Selected</button>
+        </div>
       </div>
 
       <div class="sec-title">Shelby ZIPs</div>
       {% for z in shelby_rows %}
         <div class="zip-row grid-cols">
-          <div><strong>{{ z.city }}</strong></div>
+          <div><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" class="zip-chk" data-city="{{ z.city }}" data-zip="{{ z.zip }}" data-total="{{ z.total_count }}" data-hazard="{{ z.hazard_count }}" data-concern="{{ z.concern_count }}" /><strong>{{ z.city }}</strong></label></div>
           <div><strong>{{ z.zip }}</strong></div>
           <div><strong>{{ z.total_count }}</strong></div>
           <div>{{ z.hazard_count }}</div>
           <div>
-            <a class="btn" href="/d2/stage?scope=zip&city={{ z.city|urlencode }}&zip={{ z.zip|urlencode }}&total={{ z.total_count }}&hazard={{ z.hazard_count }}&concern={{ z.concern_count }}">Stage</a>
+            <a class="btn" data-buy-link="1" href="/d2/stage?scope=zip&city={{ z.city|urlencode }}&zip={{ z.zip|urlencode }}&total={{ z.total_count }}&hazard={{ z.hazard_count }}&concern={{ z.concern_count }}">Buy</a>
           </div>
         </div>
       {% endfor %}
@@ -121,12 +139,12 @@
       <div class="sec-title">Adjoining ZIPs</div>
       {% for z in adjoining_rows %}
         <div class="zip-row grid-cols">
-          <div><strong>{{ z.city }}</strong></div>
+          <div><label style="display:flex;gap:6px;align-items:center;cursor:pointer;"><input type="checkbox" class="zip-chk" data-city="{{ z.city }}" data-zip="{{ z.zip }}" data-total="{{ z.total_count }}" data-hazard="{{ z.hazard_count }}" data-concern="{{ z.concern_count }}" /><strong>{{ z.city }}</strong></label></div>
           <div><strong>{{ z.zip }}</strong></div>
           <div><strong>{{ z.total_count }}</strong></div>
           <div>{{ z.hazard_count }}</div>
           <div>
-            <a class="btn" href="/d2/stage?scope=zip&city={{ z.city|urlencode }}&zip={{ z.zip|urlencode }}&total={{ z.total_count }}&hazard={{ z.hazard_count }}&concern={{ z.concern_count }}">Stage</a>
+            <a class="btn" data-buy-link="1" href="/d2/stage?scope=zip&city={{ z.city|urlencode }}&zip={{ z.zip|urlencode }}&total={{ z.total_count }}&hazard={{ z.hazard_count }}&concern={{ z.concern_count }}">Buy</a>
           </div>
         </div>
       {% endfor %}
@@ -139,6 +157,104 @@
       const setOpen = (v) => { hd.classList.toggle("open", v); hb.classList.toggle("open", v); };
       ho.onclick = () => setOpen(true); hc.onclick = () => setOpen(false); hb.onclick = () => setOpen(false);
     }
+  </script>
+
+  <div id="ua-modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.78);z-index:200;align-items:center;justify-content:center;padding:16px;">
+    <div style="background:#1e293b;border:1px solid #475569;border-radius:12px;max-width:460px;width:100%;padding:20px;color:#f8fafc;">
+      <h3 style="margin:0 0 8px;font-size:1.05rem;">First-Time Buyer User Agreement</h3>
+      <p style="margin:0 0 12px;font-size:0.86rem;color:#cbd5e1;line-height:1.45;">
+        By purchasing leads and drop packets, you agree to use homeowner contact details strictly for authorized outreach, respect local solicitation rules, and keep route access PINs confidential.
+      </p>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:0.84rem;margin-bottom:14px;cursor:pointer;">
+        <input type="checkbox" id="ua-accept-chk" style="margin-top:2px;" />
+        <span>I have read and accept the User Agreement for this account.</span>
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" class="btn secondary" id="ua-cancel-btn">Cancel</button>
+        <button type="button" class="btn" id="ua-confirm-btn" disabled>Accept &amp; Continue to Buy</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const UA_KEY = "cc_d2_ua_accepted_{{ tenant.short_name|default('default') if tenant is defined else 'default' }}";
+      let pendingHref = null;
+      const modal = document.getElementById("ua-modal");
+      const chk = document.getElementById("ua-accept-chk");
+      const confirmBtn = document.getElementById("ua-confirm-btn");
+      const cancelBtn = document.getElementById("ua-cancel-btn");
+      const qtyInput = document.getElementById("buy-lead-qty");
+      const selZipLabel = document.getElementById("sel-zip-label");
+      const selDrive = document.getElementById("sel-drive-time");
+      const selMiles = document.getElementById("sel-route-mi");
+
+      function updateZipBar() {
+        const checked = Array.from(document.querySelectorAll(".zip-chk:checked"));
+        const qty = Math.max(1, parseInt(qtyInput.value || "1", 10));
+        if (!checked.length) {
+          selZipLabel.textContent = "None";
+          selDrive.textContent = "0 min";
+          selMiles.textContent = "0.0 mi";
+          return;
+        }
+        const zips = checked.map(el => el.dataset.zip);
+        selZipLabel.textContent = zips.join(", ");
+        selDrive.textContent = (qty * 3) + " min";
+        selMiles.textContent = (qty * 0.85).toFixed(1) + " mi";
+      }
+
+      document.querySelectorAll(".zip-chk").forEach(el => el.addEventListener("change", updateZipBar));
+      qtyInput.addEventListener("input", updateZipBar);
+      document.getElementById("qty-minus").onclick = () => { qtyInput.value = Math.max(1, parseInt(qtyInput.value || "1", 10) - 1); updateZipBar(); };
+      document.getElementById("qty-plus").onclick = () => { qtyInput.value = Math.min(500, parseInt(qtyInput.value || "1", 10) + 1); updateZipBar(); };
+
+      function proceedBuy(href) {
+        if (localStorage.getItem(UA_KEY) === "1") {
+          window.location.href = href;
+          return;
+        }
+        pendingHref = href;
+        chk.checked = false;
+        confirmBtn.disabled = true;
+        modal.style.display = "flex";
+      }
+
+      document.querySelectorAll("[data-buy-link='1']").forEach(a => {
+        a.addEventListener("click", (e) => {
+          e.preventDefault();
+          const qty = Math.max(1, parseInt(qtyInput.value || "1", 10));
+          const sep = a.href.includes("?") ? "&" : "?";
+          proceedBuy(a.href + sep + "qty=" + encodeURIComponent(qty));
+        });
+      });
+
+      document.getElementById("buy-selected-btn").onclick = () => {
+        const checked = Array.from(document.querySelectorAll(".zip-chk:checked"));
+        if (!checked.length) {
+          alert("Check at least one ZIP code to buy from.");
+          return;
+        }
+        const first = checked[0];
+        const qty = Math.max(1, parseInt(qtyInput.value || "1", 10));
+        const zips = checked.map(el => el.dataset.zip).join(",");
+        const total = checked.reduce((s, el) => s + parseInt(el.dataset.total || "0", 10), 0);
+        const hazard = checked.reduce((s, el) => s + parseInt(el.dataset.hazard || "0", 10), 0);
+        const concern = checked.reduce((s, el) => s + parseInt(el.dataset.concern || "0", 10), 0);
+        const estMin = qty * 3;
+        const estMi = (qty * 0.85).toFixed(1);
+        const url = `/d2/stage?scope=zip&city=${encodeURIComponent(first.dataset.city)}&zip=${encodeURIComponent(zips)}&total=${total}&hazard=${hazard}&concern=${concern}&qty=${qty}&est_min=${estMin}&est_mi=${estMi}`;
+        proceedBuy(url);
+      };
+
+      chk.onchange = () => { confirmBtn.disabled = !chk.checked; };
+      cancelBtn.onclick = () => { modal.style.display = "none"; pendingHref = null; };
+      confirmBtn.onclick = () => {
+        if (!chk.checked || !pendingHref) return;
+        localStorage.setItem(UA_KEY, "1");
+        modal.style.display = "none";
+        window.location.href = pendingHref;
+      };
+    })();
   </script>
 </body>
 </html>
