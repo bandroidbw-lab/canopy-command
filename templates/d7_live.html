@@ -36,10 +36,14 @@
     .nav-link.locked { opacity: 0.48; pointer-events: none; border-style: dashed; }
     .anchor-banner {
       background: #172554; border-bottom: 1px solid #3b82f6;
-      padding: 8px clamp(12px, 3vw, 24px);
+      padding: 10px clamp(12px, 3vw, 24px);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
       font-size: 0.86rem; color: #dbeafe;
     }
+    .anchor-form {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    }
+    .anchor-status { font-size: 0.78rem; color: #93c5fd; margin-top: 4px; }
     .controls-bar {
       width: 100%; max-width: 1040px; margin: 12px auto 0; padding: 0 12px;
       display: flex; flex-wrap: wrap; gap: 10px; align-items: end;
@@ -90,7 +94,7 @@
     .lead-face {
       backface-visibility: hidden; -webkit-backface-visibility: hidden;
       border-radius: 10px; padding: 12px 14px; background: rgba(255,255,255,0.88);
-      border: 1px solid rgba(15,25,42,0.12); border-left: 4px solid #0284c7;
+      border: 1px solid rgba(15,23,42,0.12); border-left: 4px solid #0284c7;
       display: flex; flex-direction: column; justify-content: center; gap: 4px;
     }
     .lead-card.has-flip .lead-face { position: absolute; inset: 0; }
@@ -113,6 +117,7 @@
     .btn-ok { background: #15803d; border-color: #22c55e; color: #ffffff; }
     .btn-warn { background: #451a03; border-color: #f59e0b; color: #fde68a; }
     .btn-danger { background: #450a0a; border-color: #ef4444; color: #fecaca; }
+    .btn:disabled, .btn.disabled { opacity: 0.45; pointer-events: none; cursor: not-allowed; }
     .history-side {
       background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px;
       display: flex; flex-direction: column; gap: 8px;
@@ -159,14 +164,19 @@
         <strong>Anchor (Saved 14 Days):</strong> {{ anchor_address or 'Not set' }}
         {% if anchor_city or anchor_state or anchor_zip %}({{ anchor_city }} {{ anchor_state }} {{ anchor_zip }}){% endif %}
       {% endif %}
+      <div class="anchor-status" id="d7-addr-helper-msg">Outside-of-lead addresses: enter Street, City, State, ZIP and click Verify Address.</div>
     </div>
-    <form method="POST" action="/d7/live" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+    <form method="POST" action="/d7/live" class="anchor-form" id="d7-anchor-form">
       <input type="hidden" name="action" value="set_anchor" />
       <input type="hidden" name="window_days" value="14" />
       <input type="hidden" name="idx" value="{{ card_index }}" />
-      <input type="text" name="anchor_address" value="{{ anchor_address or '' }}" placeholder="Anchor street address" />
-      <input type="text" name="anchor_zip" value="{{ anchor_zip or '' }}" maxlength="10" placeholder="ZIP" style="width:92px;" />
+      <input type="text" id="d7-anchor-street" name="anchor_address" list="d7-addr-suggestions" value="{{ anchor_address or '' }}" placeholder="Street address" style="min-width:190px;" />
+      <input type="text" id="d7-anchor-city" name="anchor_city" value="{{ anchor_city or '' }}" placeholder="City" style="width:125px;" />
+      <input type="text" id="d7-anchor-state" name="anchor_state" value="{{ anchor_state or '' }}" maxlength="2" placeholder="ST" style="width:58px;text-transform:uppercase;" />
+      <input type="text" id="d7-anchor-zip" name="anchor_zip" value="{{ anchor_zip or '' }}" maxlength="10" placeholder="ZIP" style="width:88px;" />
+      <button type="button" class="btn" onclick="d7VerifyAnchorAddress()">Verify Address</button>
       <button type="submit" class="btn btn-primary">Save 14-Day Anchor</button>
+      <datalist id="d7-addr-suggestions"></datalist>
     </form>
   </div>
 
@@ -274,6 +284,10 @@
             <a class="btn btn-primary" href="tel:{{ current_card.phone }}">Call (Phone)</a>
             <button type="button" class="btn btn-ok" onclick="d7VoipDial('{{ current_card.id|e }}', '{{ current_card.phone|e }}')">VoIP Dial</button>
             <button type="button" class="btn" onclick="copyPhone('{{ current_card.phone|e }}')">Copy #</button>
+          {% else %}
+            <button type="button" class="btn btn-primary" disabled>Call (Phone)</button>
+            <button type="button" class="btn btn-ok" disabled>VoIP Dial</button>
+            <button type="button" class="btn" disabled>Copy #</button>
           {% endif %}
         </div>
 
@@ -305,6 +319,21 @@
           <p style="margin:6px 0 0;font-size:0.86rem;color:#334155;">
             Switch the Follow-Up Queue, Truck Day, or Source toggle (Anchor 14-Day vs. Purchased ZIP Leads).
           </p>
+        </div>
+
+        <div class="dial-bar">
+          <button type="button" class="btn" disabled>&larr; Back</button>
+          <button type="button" class="btn" disabled>Next &rarr;</button>
+          <button type="button" class="btn btn-primary" disabled>Call (Phone)</button>
+          <button type="button" class="btn btn-ok" disabled>VoIP Dial</button>
+          <button type="button" class="btn" disabled>Copy #</button>
+        </div>
+
+        <div class="action-bar">
+          <button type="button" class="btn btn-primary" disabled>Appointment Set</button>
+          <button type="button" class="btn" disabled>Callback Set</button>
+          <button type="button" class="btn btn-warn" disabled>No Answer (90d)</button>
+          <button type="button" class="btn btn-danger" disabled>Don&rsquo;t Call Back</button>
         </div>
       {% endif %}
     </main>
@@ -388,6 +417,49 @@
     }
     function copyPhone(num) {
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num).catch(function(){});
+    }
+    function d7VerifyAnchorAddress() {
+      var st = (document.getElementById("d7-anchor-street") || {}).value || "";
+      var ci = (document.getElementById("d7-anchor-city") || {}).value || "";
+      var s  = (document.getElementById("d7-anchor-state") || {}).value || "";
+      var z  = (document.getElementById("d7-anchor-zip") || {}).value || "";
+      var msg = document.getElementById("d7-addr-helper-msg");
+      var dl = document.getElementById("d7-addr-suggestions");
+      var q = [st, ci, s, z].map(function(x){ return x.trim(); }).filter(Boolean).join(", ");
+      if (!q) {
+        if (msg) msg.textContent = "Enter a street, city, state, or ZIP first.";
+        return;
+      }
+      if (msg) msg.textContent = "Checking address...";
+      fetch("https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=5&q=" + encodeURIComponent(q), {
+        headers: {"Accept": "application/json"}
+      }).then(function(r){ return r.json(); }).then(function(rows){
+        if (!Array.isArray(rows) || !rows.length) {
+          if (msg) msg.textContent = "No match found; confirm Street, City, State, and ZIP manually.";
+          return;
+        }
+        if (dl) {
+          dl.innerHTML = "";
+          rows.forEach(function(item){
+            var opt = document.createElement("option");
+            opt.value = item.display_name || "";
+            dl.appendChild(opt);
+          });
+        }
+        var top = rows[0];
+        var addr = top.address || {};
+        var house = [addr.house_number, addr.road].filter(Boolean).join(" ");
+        var city = addr.city || addr.town || addr.village || addr.county || ci;
+        var stateCode = (addr.state_code || s || "").toUpperCase().slice(0, 2);
+        var postcode = addr.postcode || z;
+        if (house) document.getElementById("d7-anchor-street").value = house;
+        if (city) document.getElementById("d7-anchor-city").value = city;
+        if (stateCode) document.getElementById("d7-anchor-state").value = stateCode;
+        if (postcode) document.getElementById("d7-anchor-zip").value = postcode;
+        if (msg) msg.textContent = "Verified: " + (top.display_name || q);
+      }).catch(function(){
+        if (msg) msg.textContent = "Lookup unavailable; keep Street, City, State, and ZIP entered manually.";
+      });
     }
     function d7VoipDial(leadId, phone) {
       fetch("/api/d7/voip-dial", {
