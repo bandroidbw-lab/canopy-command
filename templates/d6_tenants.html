@@ -283,6 +283,8 @@
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <a href="/d2/board/{{ t_slug }}" class="btn btn-sm" style="text-decoration:none;">D2 Board</a>
             <a href="/d6/preview-routing/{{ t_slug }}" class="btn btn-sm" style="text-decoration:none;">Routing Preview</a>
+            <button type="button" class="btn btn-sm" onclick="window.d6LoadDeskLive && window.d6LoadDeskLive('{{ t_slug }}')">Desk Live</button>
+            <span id="d6-desk-live-{{ t_slug }}" style="font-size:0.78rem;color:#94a3b8;margin-left:6px;"></span>
             <button type="button" onclick="window.d6OpenStripeModal()" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;">Stripe Payment</button>
           </div>
         </div>
@@ -402,3 +404,23 @@
   </div>
 
 {% endblock %}
+
+
+    <script>
+      window.d6LoadDeskLive = async function(slug) {
+        const el = document.getElementById("d6-desk-live-" + slug);
+        if (!el) return;
+        el.textContent = "Loading Desk...";
+        try {
+          const r = await fetch("/api/d6/d7-live/" + encodeURIComponent(slug));
+          const d = await r.json();
+          if (!d.ok) { el.textContent = "Desk offline"; return; }
+          const tot = d.totals || {};
+          const blk = d.d7_access && d.d7_access.blocked ? "BLOCKED" : "ACTIVE";
+          el.textContent = `[${blk}] Calls ${tot.calls || 0} · CB ${tot.callbacks || 0} · Appts ${tot.appointments_set || 0} · Sold ${tot.sold || 0}`;
+        } catch (e) {
+          el.textContent = "Desk check failed";
+        }
+      };
+    </script>
+    

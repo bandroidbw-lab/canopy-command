@@ -2976,6 +2976,71 @@ def d6_preview_routing(slug):
     flash_msg = "D6 Read-Only Routing Preview (no purchase or billing side effects)."
     return render_template("d2_stage_pins.html", tenant=t, stage_scope=stage_scope, staged_pins=staged_pins, flash_msg=flash_msg)
 
+def _get_d7_access(tenant: dict) -> dict:
+    perms = dict(DEFAULT_D7_PERMISSIONS) if "DEFAULT_D7_PERMISSIONS" in globals() else {
+        "can_followup": True,
+        "can_buy_leads": False,
+        "can_route": False,
+        "can_assign_crews": False,
+    }
+    raw = tenant.get("d7_access") if isinstance(tenant, dict) else {}
+    raw = raw if isinstance(raw, dict) else {}
+    raw_perms = raw.get("permissions") if isinstance(raw.get("permissions"), dict) else {}
+    for k in list(perms.keys()):
+        if k in raw_perms:
+            perms[k] = bool(raw_perms[k])
+    return {
+        "blocked": bool(raw.get("blocked", False)),
+        "permissions": perms,
+        "updated_by": str(raw.get("updated_by") or "system"),
+        "updated_at": str(raw.get("updated_at") or ""),
+    }
+
+@app.route("/d2/d7-access", methods=["POST"])
+def d2_update_d7_access():
+    from datetime import datetime, timezone
+    payload = request.get_json(silent=True) if request.is_json else request.form
+    slug = str((payload.get("slug") if payload else "") or "").strip()
+    tenants_obj = TENANTS if "TENANTS" in globals() and isinstance(TENANTS, dict) else {}
+    t = tenants_obj.get(slug) or next((v for v in tenants_obj.values() if isinstance(v, dict) and v.get("slug") == slug), None)
+    if not isinstance(t, dict):
+        return jsonify({"ok": False, "error": "tenant_not_found"}), 404
+    cur = _get_d7_access(t)
+    blocked_val = payload.get("blocked")
+    if isinstance(blocked_val, str):
+        cur["blocked"] = blocked_val.lower() in ("1", "true", "yes", "on")
+    elif isinstance(blocked_val, bool):
+        cur["blocked"] = blocked_val
+    for k in cur["permissions"]:
+        if k in payload:
+            v = payload[k]
+            cur["permissions"][k] = (v.lower() in ("1", "true", "yes", "on")) if isinstance(v, str) else bool(v)
+    cur["updated_by"] = "D2"
+    cur["updated_at"] = datetime.now(timezone.utc).isoformat()
+    t["d7_access"] = cur
+    return jsonify({"ok": True, "slug": slug, "d7_access": cur})
+
+@app.route("/api/d6/d7-live/<slug>")
+def api_d6_d7_live(slug):
+    tenants_obj = TENANTS if "TENANTS" in globals() and isinstance(TENANTS, dict) else {}
+    t = tenants_obj.get(slug) or next((v for v in tenants_obj.values() if isinstance(v, dict) and v.get("slug") == slug), None)
+    if not isinstance(t, dict):
+        return jsonify({"ok": False, "error": "tenant_not_found"}), 404
+    sb = t.get("scoreboard") if isinstance(t.get("scoreboard"), dict) else {}
+    desk = t.get("desk_stats") if isinstance(t.get("desk_stats"), dict) else {}
+    return jsonify({
+        "ok": True,
+        "slug": slug,
+        "d7_access": _get_d7_access(t),
+        "totals": {
+            "calls": int(desk.get("calls", sb.get("calls", 0)) or 0),
+            "callbacks": int(desk.get("callbacks", sb.get("callbacks_set", 0)) or 0),
+            "appointments_set": int(desk.get("appointments_set", sb.get("appointments_set", 0)) or 0),
+            "sold": int(desk.get("sold", sb.get("sold", 0)) or 0),
+        },
+    })
+
+
 
 def _haversine_miles(lat1, lon1, lat2, lon2):
     r_mi = 3958.8

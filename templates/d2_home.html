@@ -320,6 +320,28 @@
             </div>
           </div>
 
+          <div class="d2-role-block" id="d2-desk-live-row">
+            <a href="/d7/live" class="d2-role-btn">Desk</a>
+            <div class="d2-role-metrics-line">
+              <span>Calls: <strong>{{ (t_obj.get('desk_stats', {}).get('calls', 0)) }}</strong></span>
+              <span>Callbacks: <strong>{{ (t_obj.get('desk_stats', {}).get('callbacks', 0)) }}</strong></span>
+              <span>Appointments Set: <strong>{{ (t_obj.get('desk_stats', {}).get('appointments_set', 0)) }}</strong></span>
+              <span>Sold: <strong>{{ (t_obj.get('desk_stats', {}).get('sold', 0)) }}</strong></span>
+            </div>
+            <details style="margin-top:6px;font-size:0.78rem;">
+              <summary style="cursor:pointer;color:#38bdf8;font-weight:700;">Desk Controls</summary>
+              <form method="post" action="/d2/d7-access" id="d2-d7-access-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;">
+                <input type="hidden" name="slug" value="{{ t_obj.get('slug', '') }}" />
+                <label><input type="checkbox" name="blocked" {% if (t_obj.get('d7_access', {}).get('blocked')) %}checked{% endif %} /> Block D7</label>
+                <label><input type="checkbox" name="can_followup" {% if (t_obj.get('d7_access', {}).get('permissions', {}).get('can_followup', True)) %}checked{% endif %} /> Follow-up</label>
+                <label><input type="checkbox" name="can_buy_leads" {% if (t_obj.get('d7_access', {}).get('permissions', {}).get('can_buy_leads')) %}checked{% endif %} /> Buy Leads</label>
+                <label><input type="checkbox" name="can_route" {% if (t_obj.get('d7_access', {}).get('permissions', {}).get('can_route')) %}checked{% endif %} /> Route</label>
+                <label><input type="checkbox" name="can_assign_crews" {% if (t_obj.get('d7_access', {}).get('permissions', {}).get('can_assign_crews')) %}checked{% endif %} /> Crews</label>
+                <button type="submit" style="padding:3px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;cursor:pointer;">Save</button>
+              </form>
+            </details>
+          </div>
+
         {% if stacked_routes %}
         <div class="d2-stacked-operatives" style="display:grid;gap:8px;margin-top:10px;">
           {% for r in stacked_routes %}
