@@ -34,6 +34,9 @@
     }
     .nav-link.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
     .nav-link.locked { opacity: 0.48; pointer-events: none; border-style: dashed; }
+    .seg-toggle { display: inline-flex; border: 1px solid #475569; border-radius: 8px; overflow: hidden; background: #0f172a; }
+    .seg-btn { border: 0; background: transparent; color: #cbd5e1; padding: 7px 14px; font-size: 0.84rem; font-weight: 700; cursor: pointer; }
+    .seg-btn.active { background: #0284c7; color: #ffffff; }
     .anchor-banner {
       background: #172554; border-bottom: 1px solid #3b82f6;
       padding: 10px clamp(12px, 3vw, 24px);
@@ -157,46 +160,36 @@
   </header>
 
   <div class="anchor-banner">
-    <div style="display:flex;flex-direction:column;gap:6px;">
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-        <a class="nav-link{% if _source_mode == 'anchor' %} active{% endif %}" href="/d7/live?source_mode=anchor&amp;pool_filter={{ pool_filter }}&amp;window_days=14&amp;idx=0">Anchor Address (14-Day)</a>
-        <a class="nav-link{% if _source_mode == 'zip_leads' %} active{% endif %}" href="/d7/live?source_mode=zip_leads&amp;pool_filter={{ pool_filter }}&amp;window_days=14&amp;anchor_zip={{ _active_zip or '' }}&amp;idx=0">ZIP</a>
-      </div>
-      {% if _source_mode == 'zip_leads' %}
-        <div class="anchor-status">Active ZIP: <strong>{{ _active_zip or 'None' }}</strong> &mdash; enter a purchased ZIP or discovery ZIP to load cards.</div>
-      {% else %}
-        <div class="anchor-status" id="d7-addr-helper-msg">
-          Anchor (14 Days): <strong>{{ anchor_address or 'Not set' }}</strong>{% if anchor_city or anchor_state or anchor_zip %} ({{ anchor_city }} {{ anchor_state }} {{ anchor_zip }}){% endif %}
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+      <form method="GET" action="/d7/live" style="margin:0;">
+        <input type="hidden" name="pool_filter" value="{{ pool_filter }}" />
+        <input type="hidden" name="window_days" value="14" />
+        <input type="hidden" name="anchor_zip" value="{{ _active_zip or '' }}" />
+        <input type="hidden" name="idx" value="0" />
+        <div class="seg-toggle" role="group" aria-label="Lead Source Toggle">
+          <button type="submit" name="source_mode" value="anchor" class="seg-btn{% if _source_mode == 'anchor' %} active{% endif %}">Anchor (14-Day)</button>
+          <button type="submit" name="source_mode" value="zip_leads" class="seg-btn{% if _source_mode == 'zip_leads' %} active{% endif %}">ZIP</button>
         </div>
+      </form>
+      {% if _source_mode == 'zip_leads' %}
+        <span>ZIP Mode: <strong>{{ _active_zip or 'All Adjoining ZIPs' }}</strong> (purchased inventory only)</span>
+      {% else %}
+        <span id="d7-addr-helper-msg">Anchor (14d): <strong>{{ anchor_address or 'Not set' }}</strong>{% if anchor_city or anchor_state or anchor_zip %} ({{ anchor_city }} {{ anchor_state }} {{ anchor_zip }}){% endif %}</span>
       {% endif %}
     </div>
 
-    {% if _source_mode == 'zip_leads' %}
-      <form method="GET" action="/d7/live" class="anchor-form">
-        <input type="hidden" name="source_mode" value="zip_leads" />
-        <input type="hidden" name="pool_filter" value="{{ pool_filter }}" />
-        <input type="hidden" name="window_days" value="14" />
-        <input type="hidden" name="idx" value="0" />
-        <input type="text" id="d7-banner-zip" name="anchor_zip" list="d7-zip-list" value="{{ _active_zip or '' }}" maxlength="10" placeholder="Enter ZIP (e.g. 28150)" style="width:170px;" />
-        <button type="submit" class="btn btn-primary">Load ZIP</button>
-        <datalist id="d7-zip-list">
-          {% for z in _purchased_zips %}
-            <option value="{{ z }}"></option>
-          {% endfor %}
-        </datalist>
-      </form>
-    {% else %}
+    {% if _source_mode == 'anchor' %}
       <form method="POST" action="/d7/live" class="anchor-form" id="d7-anchor-form">
         <input type="hidden" name="action" value="set_anchor" />
         <input type="hidden" name="source_mode" value="anchor" />
         <input type="hidden" name="window_days" value="14" />
         <input type="hidden" name="idx" value="{{ card_index }}" />
-        <input type="text" id="d7-anchor-street" name="anchor_address" list="d7-addr-suggestions" value="{{ anchor_address or '' }}" placeholder="Street address" style="min-width:190px;" />
-        <input type="text" id="d7-anchor-city" name="anchor_city" value="{{ anchor_city or '' }}" placeholder="City" style="width:125px;" />
-        <input type="text" id="d7-anchor-state" name="anchor_state" value="{{ anchor_state or '' }}" maxlength="2" placeholder="ST" style="width:58px;text-transform:uppercase;" />
-        <input type="text" id="d7-anchor-zip" name="anchor_zip" value="{{ anchor_zip or '' }}" maxlength="10" placeholder="ZIP" style="width:88px;" />
-        <button type="button" class="btn" onclick="d7VerifyAnchorAddress()">Verify Address</button>
-        <button type="submit" class="btn btn-primary">Save 14-Day Anchor</button>
+        <input type="text" id="d7-anchor-street" name="anchor_address" list="d7-addr-suggestions" value="{{ anchor_address or '' }}" placeholder="Street address" style="min-width:180px;" />
+        <input type="text" id="d7-anchor-city" name="anchor_city" value="{{ anchor_city or '' }}" placeholder="City" style="width:120px;" />
+        <input type="text" id="d7-anchor-state" name="anchor_state" value="{{ anchor_state or '' }}" maxlength="2" placeholder="ST" style="width:56px;text-transform:uppercase;" />
+        <input type="text" id="d7-anchor-zip" name="anchor_zip" value="{{ anchor_zip or '' }}" maxlength="10" placeholder="ZIP" style="width:84px;" />
+        <button type="button" class="btn" onclick="d7VerifyAnchorAddress()">Verify</button>
+        <button type="submit" class="btn btn-primary">Save Anchor</button>
         <datalist id="d7-addr-suggestions"></datalist>
       </form>
     {% endif %}
@@ -227,21 +220,34 @@
     <div class="ctrl-box">
       <label for="d7-pool-filter">Follow-Up Queue</label>
       <select id="d7-pool-filter" name="pool_filter" onchange="this.form.submit()">
-        <option value="drops" {% if pool_filter == 'drops' %}selected{% endif %}>Drops (By Truck Day)</option>
+        <option value="drops" {% if pool_filter == 'drops' %}selected{% endif %}>Drops (All ZIPs)</option>
         <option value="d3_callbacks" {% if pool_filter == 'd3_callbacks' %}selected{% endif %}>Callbacks</option>
         <option value="d5_appointments" {% if pool_filter == 'd5_appointments' %}selected{% endif %}>Appointments Set &mdash; Upcoming</option>
         <option value="no_set_90d" {% if pool_filter == 'no_set_90d' %}selected{% endif %}>No-Set Callback (90-Day)</option>
       </select>
     </div>
-    <div class="ctrl-box">
-      <label for="d7-day-filter">Truck Day</label>
-      <select id="d7-day-filter" name="truck_day" onchange="this.form.submit()">
-        <option value="">All Truck Days</option>
-        {% for d in _truck_days %}
-          <option value="{{ d }}" {% if d == _selected_day %}selected{% endif %}>{{ d }}</option>
-        {% endfor %}
-      </select>
-    </div>
+    {% if _source_mode == 'zip_leads' %}
+      <div class="ctrl-box">
+        <label for="d7-adjoining-zip">Adjoining ZIP</label>
+        <select id="d7-adjoining-zip" name="anchor_zip" onchange="this.form.submit()">
+          <option value="">All Adjoining ZIPs</option>
+          {% for z in _purchased_zips %}
+            <option value="{{ z }}" {% if z == _active_zip %}selected{% endif %}>{{ z }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% else %}
+      <div class="ctrl-box">
+        <label for="d7-saved-address">Saved Anchor Address</label>
+        <select id="d7-saved-address" name="saved_anchor" onchange="this.form.submit()">
+          <option value="">Select Saved Address</option>
+          {% set _saved_addrs = saved_anchors if saved_anchors is defined and saved_anchors else ([anchor_address] if anchor_address else []) %}
+          {% for addr in _saved_addrs %}
+            <option value="{{ addr }}" {% if addr == anchor_address %}selected{% endif %}>{{ addr }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
   </form>
 
   <div class="workspace">
@@ -251,7 +257,7 @@
           <div class="card-top">
             <span style="font-size:0.78rem;font-weight:800;color:#0369a1;">
               Card {{ card_index + 1 }} of {{ total_cards }}
-              {% if current_card.truck_day %}&bull; {{ current_card.truck_day }}{% endif %}
+              
               {% if current_card.tier_label %}&bull; {{ current_card.tier_label }}{% endif %}
             </span>
             {% if current_card.has_bought_concerns %}
@@ -295,8 +301,8 @@
         </article>
 
         <div class="dial-bar">
-          <a class="btn" href="/d7/live?window_days=14&amp;pool_filter={{ pool_filter }}&amp;source_mode={{ _source_mode }}&amp;truck_day={{ _selected_day|urlencode }}&amp;idx={{ prev_idx }}">&larr; Back</a>
-          <a class="btn" href="/d7/live?window_days=14&amp;pool_filter={{ pool_filter }}&amp;source_mode={{ _source_mode }}&amp;truck_day={{ _selected_day|urlencode }}&amp;idx={{ next_idx }}">Next &rarr;</a>
+          <a class="btn" href="/d7/live?window_days=14&amp;pool_filter={{ pool_filter }}&amp;source_mode={{ _source_mode }}&amp;idx={{ prev_idx }}">&larr; Back</a>
+          <a class="btn" href="/d7/live?window_days=14&amp;pool_filter={{ pool_filter }}&amp;source_mode={{ _source_mode }}&amp;idx={{ next_idx }}">Next &rarr;</a>
           {% if current_card.phone %}
             <a class="btn btn-primary" href="tel:{{ current_card.phone }}">Call (Phone)</a>
             <button type="button" class="btn btn-ok" onclick="d7VoipDial('{{ current_card.id|e }}', '{{ current_card.phone|e }}')">VoIP Dial</button>
@@ -334,7 +340,7 @@
         <div class="lead-card" style="text-align:center;">
           <div style="font-weight:800;color:#0369a1;">No Follow-Up Cards in Selected Queue</div>
           <p style="margin:6px 0 0;font-size:0.86rem;color:#334155;">
-            Switch the Follow-Up Queue, Truck Day, or Source toggle (Anchor 14-Day vs. Purchased ZIP Leads).
+            Switch the Follow-Up Queue, Saved Anchor Address, or Adjoining ZIP toggle.
           </p>
         </div>
 
