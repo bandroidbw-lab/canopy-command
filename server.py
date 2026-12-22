@@ -3615,8 +3615,26 @@ def d7_live():
         return redirect(url_for("login"))
     st = _d7_ensure_state(t)
     is_admin_sess = bool(session.get("role") == "admin" or session.get("admin_logged_in"))
-    d7_user = session.get("d7_user") or ("Admin Preview" if is_admin_sess else "")
-    if not session.get("d7_authenticated") and not is_admin_sess:
+    has_d2_sess = bool(
+        session.get("tenant_id")
+        or session.get("d2_authenticated")
+        or session.get("d2_user")
+        or session.get("role") in ("admin", "d2", "member", "partner")
+        or session.get("admin_logged_in")
+    )
+    has_d2_sess = bool(
+        session.get("tenant_id")
+        or session.get("d2_authenticated")
+        or session.get("d2_user")
+        or session.get("role") in ("admin", "d2", "member", "partner")
+        or session.get("admin_logged_in")
+    )
+    d7_user = (
+        session.get("d7_user")
+        or session.get("d2_user")
+        or ("Admin Preview" if (session.get("role") == "admin" or session.get("admin_logged_in")) else (t.get("short_name") or t.get("name") or "Desk"))
+    )
+    if not session.get("d7_authenticated") and not has_d2_sess:
         return redirect(url_for("login"))
     if d7_user and d7_user != "Admin Preview":
         matched_u = next((u for u in (t.get("d7_users") or []) if u.get("username") == d7_user), None)
