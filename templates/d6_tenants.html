@@ -135,7 +135,7 @@
           {% for t in results_list %}
             {% set tid_val = t.username or t.tenant_id or 'baileys' %}
             <div style="padding:10px 12px;border-radius:8px;background:#0f172a;border:1px solid #334155;">
-              <a href="{{ url_for('d6_tenants', q=search_q, tenant=tid_val, inline=1) }}" style="display:block;color:#38bdf8;text-decoration:none;font-weight:800;font-size:0.98rem;">
+              <a href="{{ url_for('d6_tenants', q=search_q, tenant=tid_val, inline=1) }}#d6-tenant-vitals" style="display:block;color:#38bdf8;text-decoration:none;font-weight:800;font-size:0.98rem;">
                 {{ t.short_name or t.company_legal_name or tid_val }}
               </a>
               <div style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">
@@ -177,7 +177,6 @@
   <div id="new-tenant-panel" style="display:{{ 'block' if show_form else 'none' }};border:1px solid #334155;border-radius:10px;padding:16px;background:#0f172a;color:#f8fafc;margin-bottom:18px;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
       <h3 style="margin:0;color:#fbbf24;">New Tenant</h3>
-      <button type="button" onclick="window.d6OpenStripeModal()" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;">Stripe</button>
     </div>
     <form method="post" action="{{ url_for('d6_tenants') }}" style="display:grid;gap:10px;">
       <input type="hidden" name="action" value="create_tenant" />
@@ -288,7 +287,7 @@
             <button type="button" onclick="window.d6OpenStripeModal()" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;">Stripe Payment</button>
           </div>
         </div>
-        <details style="margin-bottom:12px;border:1px solid #334155;border-radius:8px;background:#0f172a;padding:10px 12px;" open>
+        <details id="d6-tenant-vitals" style="margin-bottom:12px;border:1px solid #334155;border-radius:8px;background:#0f172a;padding:10px 12px;scroll-margin-top:14px;" open>
           <summary style="cursor:pointer;font-weight:700;color:#38bdf8;font-size:0.9rem;">Edit Tenant Vitals (Admin Only &bull; Read-Only on D2)</summary>
           <form method="post" action="{{ url_for('d6_tenants', q=search_q, tenant=t_slug, inline=1) }}" style="display:grid;gap:8px;margin-top:10px;">
             <input type="hidden" name="action" value="update_tenant" />
@@ -350,7 +349,8 @@
             </div>
           </form>
         </details>
-        <iframe src="/d2/board/{{ t_slug }}" title="Tenant D2 Board" style="width:100%;min-height:460px;border:1px solid var(--border);border-radius:8px;background:#131c2e;"></iframe>
+        <div style="margin-bottom:8px;"><button type="button" class="btn btn-sm" onclick="const f=document.getElementById('d6-board-iframe-{{ t_slug }}');if(f&&!f.getAttribute('src')){f.setAttribute('src',f.dataset.src);}">Load Board Preview</button></div>
+        <iframe id="d6-board-iframe-{{ t_slug }}" data-src="/d2/board/{{ t_slug }}" title="Tenant D2 Board" style="width:100%;min-height:460px;border:1px solid var(--border);border-radius:8px;background:#131c2e;"></iframe>
       </div>
     {% else %}
       {% endif %}
