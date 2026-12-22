@@ -3686,7 +3686,7 @@ def d7_live():
                     hist.append(f"{stamp} — No Answer (D7)")
                     flash_msg = "Logged No Answer."
 
-    cards = _d7_sold_followup_cards(t, window_days=window_days, pool_filter=pool_filter)
+    cards = _d7_sold_followup_cards(t, window_days=window_days, pool_filter="all")
     total_cards = len(cards)
     if total_cards:
         card_index = card_index % total_cards

@@ -223,23 +223,6 @@
   {% endif %}
 
   <form class="controls-bar" method="GET" action="/d7/live">
-    <div class="ctrl-box">
-      <label for="window_days">Follow-Up Window</label>
-      <select id="window_days" name="window_days" onchange="this.form.submit()">
-        <option value="14" {{ "selected" if window_days == 14 else "" }}>2 Weeks (Default)</option>
-        <option value="21" {{ "selected" if window_days == 21 else "" }}>3 Weeks</option>
-        <option value="30" {{ "selected" if window_days == 30 else "" }}>30 Days</option>
-      </select>
-    </div>
-    <div class="ctrl-box">
-      <label for="pool_filter">Lead Pool</label>
-      <select id="pool_filter" name="pool_filter" onchange="this.form.submit()">
-        <option value="all" {{ "selected" if pool_filter == "all" else "" }}>All Sold Follow-Ups (Tier 1 &amp; Tier 2)</option>
-        <option value="tier1_callbacks" {{ "selected" if pool_filter == "tier1_callbacks" else "" }}>Tier 1: Interested Callbacks</option>
-        <option value="tier2_pitched" {{ "selected" if pool_filter == "tier2_pitched" else "" }}>Tier 2: Pitched, Not Sold</option>
-        <option value="no_contact" {{ "selected" if pool_filter == "no_contact" else "" }}>No-Contact / Prior Drop Numbers</option>
-      </select>
-    </div>
     <input type="hidden" name="idx" value="0" />
   </form>
 
@@ -315,7 +298,7 @@
       </section>
     {% else %}
       <div class="lead-card" style="text-align:center;">
-        <div style="font-weight:800;color:#38bdf8;">No Sold Follow-Up Cards in Current Selection</div>
+        <div style="font-weight:800;color:#38bdf8;">No Follow-Up Cards in Current Selection</div>
         <p style="margin:6px 0 0;font-size:0.86rem;color:#94a3b8;">
           Try switching the follow-up window (2 Weeks / 3 Weeks / 30 Days) or pool filter above, or update the active anchor address.
         </p>
