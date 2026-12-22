@@ -3644,7 +3644,10 @@ def d7_live():
         act = (request.form.get("action") or "").strip()
         if act == "set_anchor":
             st["anchor_address"] = (request.form.get("anchor_address") or "").strip()
-            flash_msg = "Anchor address updated."
+            st["anchor_city"] = (request.form.get("anchor_city") or "").strip()
+            st["anchor_state"] = (request.form.get("anchor_state") or "").strip()
+            st["anchor_zip"] = (request.form.get("anchor_zip") or "").strip()
+            flash_msg = "Anchor location updated."
         else:
             lid = (request.form.get("lead_id") or "").strip()
             slot_tm = (request.form.get("slot_time") or "").strip()
@@ -3686,7 +3689,35 @@ def d7_live():
                     hist.append(f"{stamp} — No Answer (D7)")
                     flash_msg = "Logged No Answer."
 
-    cards = _d7_sold_followup_cards(t, window_days=window_days, pool_filter="all")
+    pool_filter = (request.values.get("pool_filter") or st.get("pool_filter") or "eligible_all").strip()
+    if pool_filter not in ("eligible_all", "d3_callbacks", "d5_appointments", "not_sold"):
+        pool_filter = "eligible_all"
+    st["pool_filter"] = pool_filter
+    anchor_city = (request.values.get("anchor_city") or st.get("anchor_city") or "").strip()
+    anchor_state = (request.values.get("anchor_state") or st.get("anchor_state") or "").strip()
+    anchor_zip = (request.values.get("anchor_zip") or st.get("anchor_zip") or "").strip()
+    raw_cards = _d7_sold_followup_cards(t, window_days=window_days, pool_filter="all") if "_d7_sold_followup_cards" in globals() else []
+    cards = []
+    for c in (raw_cards or []):
+        if not isinstance(c, dict):
+            continue
+        status_txt = str(c.get("status") or c.get("stage") or "").lower()
+        contacted = bool(c.get("contacted") or c.get("has_callback") or c.get("appointment_set") or c.get("d3_callback") or c.get("d5_appointment") or ("uncontacted" not in status_txt and "untouched" not in status_txt and status_txt != "new_drop"))
+        if not contacted:
+            continue
+        if pool_filter == "d3_callbacks" and not (c.get("d3_callback") or "callback" in status_txt):
+            continue
+        if pool_filter == "d5_appointments" and not (c.get("d5_appointment") or "appointment" in status_txt):
+            continue
+        if pool_filter == "not_sold" and bool(c.get("sold") or "sold" in status_txt):
+            continue
+        if anchor_zip and anchor_zip not in str(c.get("zip") or c.get("address") or ""):
+            continue
+        if anchor_city and anchor_city.lower() not in str(c.get("city") or c.get("address") or "").lower():
+            continue
+        if anchor_state and anchor_state.lower() not in str(c.get("state") or c.get("address") or "").lower():
+            continue
+        cards.append(c)
     total_cards = len(cards)
     if total_cards:
         card_index = card_index % total_cards
@@ -3714,6 +3745,9 @@ def d7_live():
         booked_times=booked_times,
         flash_msg=flash_msg,
         conflict_msg=conflict_msg,
+        anchor_city=anchor_city,
+        anchor_state=anchor_state,
+        anchor_zip=anchor_zip,
         d7_access=_get_d7_access(t) if "_get_d7_access" in globals() else {"blocked": False, "permissions": {"can_followup": True, "can_buy_leads": False, "can_route": False, "can_assign_crews": False}},
         desk_stats=t.get("desk_stats") if isinstance(t.get("desk_stats"), dict) else {},
     )

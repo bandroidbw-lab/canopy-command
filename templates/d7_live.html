@@ -196,6 +196,28 @@
       <strong>Canopy Command &middot; D7</strong>
       <span style="color:#94a3b8;font-size:0.84rem;margin-left:8px;">Caller: {{ d7_user }}</span>
     </div>
+
+  <form method="post" id="d7-anchor-search" style="width:100%;max-width:860px;margin:14px auto 4px;padding:12px 14px;border:1px solid #334155;border-radius:10px;background:#0f172a;display:grid;grid-template-columns:2fr 1.2fr 0.7fr 0.9fr auto;gap:8px;align-items:end;">
+    <input type="hidden" name="action" value="set_anchor" />
+    <div class="ctrl-box" style="margin:0;">
+      <label>Anchored Address (Buy Leads Match)</label>
+      <input type="text" name="anchor_address" value="{{ anchor_address or '' }}" placeholder="Street address" />
+    </div>
+    <div class="ctrl-box" style="margin:0;">
+      <label>City</label>
+      <input type="text" name="anchor_city" value="{{ anchor_city or '' }}" placeholder="City" />
+    </div>
+    <div class="ctrl-box" style="margin:0;">
+      <label>State</label>
+      <input type="text" name="anchor_state" value="{{ anchor_state or '' }}" maxlength="2" placeholder="NC" />
+    </div>
+    <div class="ctrl-box" style="margin:0;">
+      <label>ZIP</label>
+      <input type="text" name="anchor_zip" value="{{ anchor_zip or '' }}" maxlength="10" placeholder="28150" />
+    </div>
+    <button type="submit" style="min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #0284c7;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;white-space:nowrap;">Find Cards</button>
+  </form>
+
     <div style="display:flex;gap:8px;align-items:center;">
       <button type="button" class="btn btn-primary" id="d7-ham-open">Hamstack Dispositions</button>
       <a href="/d7/logout" class="btn">Sign Out</a>
@@ -224,6 +246,15 @@
 
   <form class="controls-bar" method="GET" action="/d7/live">
     <input type="hidden" name="idx" value="0" />
+      <div class="ctrl-box">
+      <label for="d7-pool-filter">Lead Pool (No Untouched Drops)</label>
+      <select id="d7-pool-filter" name="pool_filter" onchange="this.form.submit()">
+        <option value="eligible_all" {% if pool_filter == 'eligible_all' %}selected{% endif %}>All Eligible (D3 Callbacks, D5 Appts, Not Sold)</option>
+        <option value="d3_callbacks" {% if pool_filter == 'd3_callbacks' %}selected{% endif %}>D3 Callbacks Set</option>
+        <option value="d5_appointments" {% if pool_filter == 'd5_appointments' %}selected{% endif %}>D5 Appointments Set</option>
+        <option value="not_sold" {% if pool_filter == 'not_sold' %}selected{% endif %}>Not Sold (Eligible)</option>
+      </select>
+    </div>
   </form>
 
   <main class="stage">
