@@ -359,9 +359,7 @@
             </div>
           </form>
         </details>
-        <div style="margin-bottom:8px;"><button type="button" class="btn btn-sm" onclick="const f=document.getElementById('d6-board-iframe-{{ t_slug }}');if(f){if(!f.getAttribute('src')){f.setAttribute('src',f.dataset.src);}f.style.display='block';}">Load Board Preview</button></div>
-        <iframe id="d6-board-iframe-{{ t_slug }}" data-src="/d2/board/{{ t_slug }}" title="Tenant D2 Board" style="display:none;width:100%;min-height:460px;border:1px solid var(--border);border-radius:8px;background:#131c2e;"></iframe>
-      </div>
+        </div>
     {% else %}
       {% endif %}
   </div>
