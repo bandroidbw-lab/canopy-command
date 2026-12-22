@@ -2847,6 +2847,13 @@ def d2_stage():
     t = current_tenant()
     if not t:
         return redirect(url_for("login"))
+
+    def _safe_int(val, default=0):
+        try:
+            return int(val)
+        except (TypeError, ValueError):
+            return default
+
     flash_msg = None
     if request.method == "POST":
         act = (request.form.get("action") or "").strip()
@@ -2857,7 +2864,7 @@ def d2_stage():
         terr = f"{city} ({zcode})" + (f" · {r_mi} mi" if r_mi else "")
         if act == "assign_d3_route":
             op_label = _next_role_label(routes, "D3", request.form.get("canvasser_name") or "")
-            qty = max(1, int(request.form.get("lead_qty") or request.form.get("total_count") or 10))
+            qty = max(1, _safe_int(request.form.get("lead_qty") or request.form.get("total_count"), 10))
             entry = {
                 "role": "D3",
                 "label": op_label,
@@ -2866,9 +2873,9 @@ def d2_stage():
                 "remaining_drops": qty,
                 "appointments_set": 0,
                 "callbacks": 0,
-                "total_count": int(request.form.get("total_count") or qty),
-                "hazard_count": int(request.form.get("hazard_count") or 0),
-                "concern_count": int(request.form.get("concern_count") or 0),
+                "total_count": _safe_int(request.form.get("total_count"), qty),
+                "hazard_count": _safe_int(request.form.get("hazard_count"), 0),
+                "concern_count": _safe_int(request.form.get("concern_count"), 0),
                 "pin_locked": True,
                 "status": "PIN Issued · Locked",
             }
@@ -2879,7 +2886,8 @@ def d2_stage():
             op_label = _next_role_label(routes, "D5", request.form.get("inspector_name") or "")
             d5_state = t.setdefault("d5_state", {"appointments": [], "current_index": 0})
             appts_list = list(d5_state.get("appointments") or [])
-            staged_qty = max(0, int(request.form.get("staged_qty") or sum(1 for a in appts_list if not a.get("completed"))))
+            default_staged = sum(1 for a in appts_list if isinstance(a, dict) and not a.get("completed"))
+            staged_qty = max(0, _safe_int(request.form.get("staged_qty"), default_staged))
             entry = {
                 "role": "D5",
                 "label": op_label,
@@ -2900,9 +2908,9 @@ def d2_stage():
     city = (request.args.get("city") or request.form.get("city") or "Shelby").strip()
     anchor_addr = (request.args.get("anchor_address") or request.form.get("anchor_address") or "").strip()
     r_mi = (request.args.get("radius_mi") or request.form.get("radius_mi") or "").strip()
-    tot = int(request.args.get("total") or request.form.get("total_count") or 0)
-    haz = int(request.args.get("hazard") or request.form.get("hazard_count") or 0)
-    con = int(request.args.get("concern") or request.form.get("concern_count") or 0)
+    tot = _safe_int(request.args.get("total") or request.form.get("total_count"), 0)
+    haz = _safe_int(request.args.get("hazard") or request.form.get("hazard_count"), 0)
+    con = _safe_int(request.args.get("concern") or request.form.get("concern_count"), 0)
 
     stage_scope = {
         "scope_type": scope,
@@ -2916,10 +2924,16 @@ def d2_stage():
     }
     staged_pins = []
     try:
-        h_rows, c_rows = _d2_inventory_counts_for_zips([zcode])
-        adj_rows = [r for r in _load_adjoining_candidate_records() if isinstance(r, dict) and str(r.get("zip") or r.get("postal_code") or "").strip() == zcode]
+        inv_res = _d2_inventory_counts_for_zips([zcode])
+        h_rows, c_rows = inv_res if isinstance(inv_res, tuple) and len(inv_res) == 2 else ([], [])
+        adj_rows = [
+            r for r in _load_adjoining_candidate_records()
+            if isinstance(r, dict) and str(r.get("zip") or r.get("postal_code") or "").strip() == zcode
+        ]
         seen_p = set()
-        for rec in list(h_rows) + adj_rows:
+        for rec in list(h_rows if isinstance(h_rows, (list, tuple)) else []) + adj_rows:
+            if not isinstance(rec, dict):
+                continue
             addr = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
             if not addr or addr.lower() in seen_p:
                 continue
@@ -2930,7 +2944,9 @@ def d2_stage():
                 "tag": str(rec.get("investigated_label") or rec.get("label") or "Hazard - Investigated"),
                 "phone": str(rec.get("phone") or rec.get("phone_number") or "").strip(),
             })
-        for rec in list(c_rows):
+        for rec in list(c_rows if isinstance(c_rows, (list, tuple)) else []):
+            if not isinstance(rec, dict):
+                continue
             addr = str(rec.get("address") or rec.get("street_address") or rec.get("property_address") or "").strip()
             if not addr or addr.lower() in seen_p:
                 continue
@@ -2964,17 +2980,23 @@ def d6_preview_routing(slug):
             ],
         }
     stage_zip = (t.get("zip") or (t.get("zips")[0] if isinstance(t.get("zips"), list) and t.get("zips") else "28150"))
-    stage_scope = {
-        "zip": stage_zip,
-        "mode": "d6_preview",
-        "total_count": len(t.get("staged_pins") or []) or 2,
-    }
     staged_pins = list(t.get("staged_pins") or [])
     if not staged_pins:
         staged_pins = [
-            {"address": "412 Oak Ridge Dr", "zip": stage_scope["zip"], "tag": "Preview - Canopy Clearance", "phone": ""},
-            {"address": "108 Pinecrest Ln", "zip": stage_scope["zip"], "tag": "Preview - Hazard Limb", "phone": ""},
+            {"address": "412 Oak Ridge Dr", "zip": stage_zip, "tag": "Preview - Canopy Clearance", "phone": ""},
+            {"address": "108 Pinecrest Ln", "zip": stage_zip, "tag": "Preview - Hazard Limb", "phone": ""},
         ]
+    stage_scope = {
+        "scope_type": "zip",
+        "city": t.get("city") or "Shelby",
+        "zip": stage_zip,
+        "anchor_address": "",
+        "radius_mi": "",
+        "mode": "d6_preview",
+        "total_count": len(staged_pins),
+        "hazard_count": 0,
+        "concern_count": 0,
+    }
     flash_msg = "D6 Read-Only Routing Preview (no purchase or billing side effects)."
     return render_template("d2_stage_pins.html", tenant=t, stage_scope=stage_scope, staged_pins=staged_pins, flash_msg=flash_msg)
 
@@ -3613,15 +3635,8 @@ def d7_live():
     t = current_tenant() or next((v for v in (TENANTS or {}).values() if isinstance(v, dict)), None)
     if not t:
         return redirect(url_for("login"))
+
     st = _d7_ensure_state(t)
-    is_admin_sess = bool(session.get("role") == "admin" or session.get("admin_logged_in"))
-    has_d2_sess = bool(
-        session.get("tenant_id")
-        or session.get("d2_authenticated")
-        or session.get("d2_user")
-        or session.get("role") in ("admin", "d2", "member", "partner")
-        or session.get("admin_logged_in")
-    )
     has_d2_sess = bool(
         session.get("tenant_id")
         or session.get("d2_authenticated")
@@ -3636,6 +3651,7 @@ def d7_live():
     )
     if not session.get("d7_authenticated") and not has_d2_sess:
         return redirect(url_for("login"))
+
     if d7_user and d7_user != "Admin Preview":
         matched_u = next((u for u in (t.get("d7_users") or []) if u.get("username") == d7_user), None)
         if matched_u and matched_u.get("locked_out"):
@@ -3644,12 +3660,19 @@ def d7_live():
 
     flash_msg = None
     conflict_msg = None
-    window_days = int(request.values.get("window_days") or st.get("window_days") or 14)
+
+    try:
+        window_days = int(request.values.get("window_days") or st.get("window_days") or 14)
+    except (TypeError, ValueError):
+        window_days = 14
     if window_days not in (14, 21, 30):
         window_days = 14
     st["window_days"] = window_days
-    pool_filter = (request.values.get("pool_filter") or "all").strip()
-    card_index = max(0, int(request.values.get("idx") or 0))
+
+    try:
+        card_index = max(0, int(request.values.get("idx") or 0))
+    except (TypeError, ValueError):
+        card_index = 0
 
     d5_st = t.setdefault("d5_state", {"appointments": [], "current_index": 0})
     booked_times = [
@@ -3676,7 +3699,9 @@ def d7_live():
 
             if stop_cb or act == "apply_stop_calling":
                 st["stop_calling_me"] = int(st.get("stop_calling_me") or 0) + 1
-                st.setdefault("opt_outs", []).append(lid)
+                opt_outs = st.setdefault("opt_outs", [])
+                if lid and lid not in opt_outs:
+                    opt_outs.append(lid)
                 hist.append(f"{stamp} — Stop Calling Me (D7)")
                 flash_msg = "Marked as Stop Calling Me."
             elif act in ("set_appointment", "log_callback") and slot_tm in booked_times and not override_ok:
@@ -3697,6 +3722,8 @@ def d7_live():
                         "completed": False,
                     })
                     d5_st["appointments"] = appts
+                    if slot_tm:
+                        booked_times.append(slot_tm)
                     flash_msg = f"Appointment Set for {slot_tm}."
                 elif act == "log_callback":
                     st["callbacks"] = int(st.get("callbacks") or 0) + 1
@@ -3711,16 +3738,29 @@ def d7_live():
     if pool_filter not in ("eligible_all", "d3_callbacks", "d5_appointments", "not_sold"):
         pool_filter = "eligible_all"
     st["pool_filter"] = pool_filter
+
     anchor_city = (request.values.get("anchor_city") or st.get("anchor_city") or "").strip()
     anchor_state = (request.values.get("anchor_state") or st.get("anchor_state") or "").strip()
     anchor_zip = (request.values.get("anchor_zip") or st.get("anchor_zip") or "").strip()
+
+    opt_out_ids = {str(x).strip() for x in (st.get("opt_outs") or []) if x}
     raw_cards = _d7_sold_followup_cards(t, window_days=window_days, pool_filter="all") if "_d7_sold_followup_cards" in globals() else []
     cards = []
     for c in (raw_cards or []):
         if not isinstance(c, dict):
             continue
+        c_id = str(c.get("lead_id") or c.get("id") or "").strip()
+        if c_id and c_id in opt_out_ids:
+            continue
         status_txt = str(c.get("status") or c.get("stage") or "").lower()
-        contacted = bool(c.get("contacted") or c.get("has_callback") or c.get("appointment_set") or c.get("d3_callback") or c.get("d5_appointment") or ("uncontacted" not in status_txt and "untouched" not in status_txt and status_txt != "new_drop"))
+        contacted = bool(
+            c.get("contacted")
+            or c.get("has_callback")
+            or c.get("appointment_set")
+            or c.get("d3_callback")
+            or c.get("d5_appointment")
+            or ("uncontacted" not in status_txt and "untouched" not in status_txt and status_txt != "new_drop")
+        )
         if not contacted:
             continue
         if pool_filter == "d3_callbacks" and not (c.get("d3_callback") or "callback" in status_txt):
@@ -3736,6 +3776,7 @@ def d7_live():
         if anchor_state and anchor_state.lower() not in str(c.get("state") or c.get("address") or "").lower():
             continue
         cards.append(c)
+
     total_cards = len(cards)
     if total_cards:
         card_index = card_index % total_cards
@@ -3769,7 +3810,6 @@ def d7_live():
         d7_access=_get_d7_access(t) if "_get_d7_access" in globals() else {"blocked": False, "permissions": {"can_followup": True, "can_buy_leads": False, "can_route": False, "can_assign_crews": False}},
         desk_stats=t.get("desk_stats") if isinstance(t.get("desk_stats"), dict) else {},
     )
-
 
 # --- STAGE 1 SITEWIDE PRICING & D9 AD OUTREACH DESK ---
 STAGE_1_PRICING = {
