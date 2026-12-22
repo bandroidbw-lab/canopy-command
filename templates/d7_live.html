@@ -309,7 +309,7 @@
   <div class="ham-backdrop" id="d7-ham-backdrop" onclick="closeHamstack()"></div>
   <aside class="ham-drawer" id="d7-ham-drawer" aria-label="D7 Call Dispositions">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:8px;">
-      <strong style="color:#38bdf8;">Hamstack Call Dispositions</strong>
+      <strong style="color:#38bdf8;">D2 Hamstack — Desk Controls</strong>
       <button type="button" class="btn" onclick="closeHamstack()">&times;</button>
     </div>
       <div style="padding:12px;display:grid;gap:10px;font-size:0.84rem;color:#e2e8f0;">
@@ -385,5 +385,50 @@
     var hamOpenBtn = document.getElementById("d7-ham-open");
     if (hamOpenBtn) hamOpenBtn.addEventListener("click", openHamstack);
   </script>
+
+<div id="d7-action-modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.72);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+  <div style="width:100%;max-width:420px;background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:16px;color:#f8fafc;display:grid;gap:12px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong id="d7-modal-title" style="color:#38bdf8;font-size:0.95rem;">Desk Disposition</strong>
+      <button type="button" onclick="d7CloseModal()" style="background:none;border:1px solid #475569;color:#f8fafc;border-radius:6px;padding:2px 8px;cursor:pointer;">x</button>
+    </div>
+    <form method="post" id="d7-modal-form" style="display:grid;gap:10px;">
+      <input type="hidden" name="action" id="d7-modal-action" value="set_appointment" />
+      <input type="hidden" name="lead_id" value="{{ current_card.id if current_card and current_card.id else '' }}" />
+      <label style="font-size:0.75rem;color:#94a3b8;">Time / Slot
+        <input type="text" name="slot_time" placeholder="e.g. 2:00 PM or Tomorrow 10 AM" style="width:100%;margin-top:4px;" />
+      </label>
+      <label style="font-size:0.75rem;color:#94a3b8;">Homeowner / Notes
+        <input type="text" name="homeowner" placeholder="Homeowner or callback note" style="width:100%;margin-top:4px;" />
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;font-size:0.8rem;color:#cbd5e1;">
+        <input type="checkbox" name="human_override" value="1" /> Human Override (conflict / reset)
+      </label>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button type="button" onclick="d7CloseModal()" style="padding:7px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;">Cancel</button>
+        <button type="submit" id="d7-modal-submit" style="padding:7px 14px;border-radius:8px;border:1px solid #16a34a;background:#15803d;color:#fff;font-weight:700;cursor:pointer;">Confirm</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+window.d7OpenModal = function(act) {
+  const m = document.getElementById("d7-action-modal");
+  const title = document.getElementById("d7-modal-title");
+  const inp = document.getElementById("d7-modal-action");
+  const sub = document.getElementById("d7-modal-submit");
+  if (!m || !inp) return;
+  inp.value = act;
+  if (act === "set_appointment") { title.textContent = "Appointment Set"; sub.textContent = "Save Appointment"; }
+  else if (act === "log_callback") { title.textContent = "Log Callback"; sub.textContent = "Save Callback"; }
+  else { title.textContent = "Reset Slot / Appointment"; sub.textContent = "Confirm Reset"; }
+  m.style.display = "flex";
+};
+window.d7CloseModal = function() {
+  const m = document.getElementById("d7-action-modal");
+  if (m) m.style.display = "none";
+};
+</script>
+
 </body>
 </html>
