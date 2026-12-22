@@ -170,7 +170,17 @@
         {% endfor %}
       </div>
     {% else %}
-      <div style="font-size:0.84rem;color:#94a3b8;">0 &mdash; No single-ZIP partitions saved from D1 yet.</div>
+      {% set fallback_zips = (sel_tenant.zips or sel_tenant.assigned_zips or []) if sel_tenant is defined and sel_tenant else [] %}
+      {% if fallback_zips %}
+        <div style="font-size:0.82rem;color:#94a3b8;margin-bottom:6px;">0 saved partitions &middot; Active tenant ZIPs:</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          {% for z in fallback_zips %}
+            <span style="padding:4px 8px;border-radius:999px;background:#131c2e;border:1px solid #334155;font-size:0.78rem;color:#e2e8f0;">ZIP {{ z }}</span>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div style="font-size:0.84rem;color:#94a3b8;">0 &mdash; No single-ZIP partitions saved from D1 yet.</div>
+      {% endif %}
     {% endif %}
   </div>
 
@@ -349,8 +359,8 @@
             </div>
           </form>
         </details>
-        <div style="margin-bottom:8px;"><button type="button" class="btn btn-sm" onclick="const f=document.getElementById('d6-board-iframe-{{ t_slug }}');if(f&&!f.getAttribute('src')){f.setAttribute('src',f.dataset.src);}">Load Board Preview</button></div>
-        <iframe id="d6-board-iframe-{{ t_slug }}" data-src="/d2/board/{{ t_slug }}" title="Tenant D2 Board" style="width:100%;min-height:460px;border:1px solid var(--border);border-radius:8px;background:#131c2e;"></iframe>
+        <div style="margin-bottom:8px;"><button type="button" class="btn btn-sm" onclick="const f=document.getElementById('d6-board-iframe-{{ t_slug }}');if(f){if(!f.getAttribute('src')){f.setAttribute('src',f.dataset.src);}f.style.display='block';}">Load Board Preview</button></div>
+        <iframe id="d6-board-iframe-{{ t_slug }}" data-src="/d2/board/{{ t_slug }}" title="Tenant D2 Board" style="display:none;width:100%;min-height:460px;border:1px solid var(--border);border-radius:8px;background:#131c2e;"></iframe>
       </div>
     {% else %}
       {% endif %}
