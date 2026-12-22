@@ -3606,18 +3606,18 @@ def d7_login():
 def d7_logout():
     session.pop("d7_authenticated", None)
     session.pop("d7_user", None)
-    return redirect(url_for("d7_login"))
+    return redirect(url_for("login"))
 
 @app.route("/d7/live", methods=["GET", "POST"])
 def d7_live():
     t = current_tenant() or next((v for v in (TENANTS or {}).values() if isinstance(v, dict)), None)
     if not t:
-        return redirect(url_for("d7_login"))
+        return redirect(url_for("login"))
     st = _d7_ensure_state(t)
     is_admin_sess = bool(session.get("role") == "admin" or session.get("admin_logged_in"))
     d7_user = session.get("d7_user") or ("Admin Preview" if is_admin_sess else "")
     if not session.get("d7_authenticated") and not is_admin_sess:
-        return redirect(url_for("d7_login"))
+        return redirect(url_for("login"))
     if d7_user and d7_user != "Admin Preview":
         matched_u = next((u for u in (t.get("d7_users") or []) if u.get("username") == d7_user), None)
         if matched_u and matched_u.get("locked_out"):

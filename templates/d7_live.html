@@ -219,15 +219,10 @@
   </form>
 
     <div style="display:flex;gap:8px;align-items:center;">
-      <button type="button" class="btn btn-primary" id="d7-ham-open">Hamstack Dispositions</button>
-      <a href="/d7/logout" class="btn">Sign Out</a>
-    </div>
+      </div>
   </header>
 
-  <div class="anchor-banner">
-    <div class="anchor-text">
-      Active Anchor (persists across multi-day jobs): <span>{{ anchor_address or "Not set yet" }}</span>
-    </div>
+  
     <form method="POST" action="/d7/live" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
       <input type="hidden" name="action" value="set_anchor" />
       <input type="hidden" name="window_days" value="{{ window_days }}" />
@@ -247,9 +242,9 @@
   <form class="controls-bar" method="GET" action="/d7/live">
     <input type="hidden" name="idx" value="0" />
       <div class="ctrl-box">
-      <label for="d7-pool-filter">Lead Pool (No Untouched Drops)</label>
+      <label for="d7-pool-filter">Lead Pool (Drops Included)</label>
       <select id="d7-pool-filter" name="pool_filter" onchange="this.form.submit()">
-        <option value="eligible_all" {% if pool_filter == 'eligible_all' %}selected{% endif %}>All Eligible (D3 Callbacks, D5 Appts, Not Sold)</option>
+        <option value="eligible_all" {% if pool_filter == 'eligible_all' %}selected{% endif %}>All (Drops, D3 Callbacks, D5 Appts, Not Sold)</option>
         <option value="d3_callbacks" {% if pool_filter == 'd3_callbacks' %}selected{% endif %}>D3 Callbacks Set</option>
         <option value="d5_appointments" {% if pool_filter == 'd5_appointments' %}selected{% endif %}>D5 Appointments Set</option>
         <option value="not_sold" {% if pool_filter == 'not_sold' %}selected{% endif %}>Not Sold (Eligible)</option>
