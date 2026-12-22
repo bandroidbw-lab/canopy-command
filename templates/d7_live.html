@@ -1,3 +1,10 @@
+{% set _acc = d7_access if d7_access is defined and d7_access is mapping else {} %}
+{% set _perms = _acc.get('permissions') if _acc.get('permissions') is mapping else {} %}
+{% set _blocked = _acc.get('blocked', False) %}
+{% set _can_fu = (not _blocked) and _perms.get('can_followup', True) %}
+{% set _can_route = (not _blocked) and _perms.get('can_route', False) %}
+{% set _can_buy = (not _blocked) and _perms.get('can_buy_leads', False) %}
+{% set _can_crews = (not _blocked) and _perms.get('can_assign_crews', False) %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -322,6 +329,19 @@
       <strong style="color:#38bdf8;">Hamstack Call Dispositions</strong>
       <button type="button" class="btn" onclick="closeHamstack()">&times;</button>
     </div>
+      <div style="padding:12px;display:grid;gap:10px;font-size:0.84rem;color:#e2e8f0;">
+        <div><strong>D2 Permission Gate:</strong> {{ 'BLOCKED' if _blocked else 'ACTIVE' }}</div>
+        <ul style="margin:0;padding-left:18px;display:grid;gap:4px;">
+          <li>Follow-up / Calls: <strong>{{ 'Allowed' if _can_fu else 'Locked' }}</strong></li>
+          <li>Buy Leads: <strong>{{ 'Allowed' if _can_buy else 'Locked' }}</strong></li>
+          <li>Routing: <strong>{{ 'Allowed' if _can_route else 'Locked' }}</strong></li>
+          <li>Assign Crews: <strong>{{ 'Allowed' if _can_crews else 'Locked' }}</strong></li>
+        </ul>
+        <div style="border-top:1px solid #334155;padding-top:8px;color:#94a3b8;font-size:0.78rem;">
+          Locked items require D2 Desk Controls approval on /d2/home.
+        </div>
+      </div>
+
 
     {% if current_card %}
       <form method="POST" action="/d7/live" style="display:flex;flex-direction:column;gap:10px;">

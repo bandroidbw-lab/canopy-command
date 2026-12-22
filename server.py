@@ -3714,6 +3714,8 @@ def d7_live():
         booked_times=booked_times,
         flash_msg=flash_msg,
         conflict_msg=conflict_msg,
+        d7_access=_get_d7_access(t) if "_get_d7_access" in globals() else {"blocked": False, "permissions": {"can_followup": True, "can_buy_leads": False, "can_route": False, "can_assign_crews": False}},
+        desk_stats=t.get("desk_stats") if isinstance(t.get("desk_stats"), dict) else {},
     )
 
 
