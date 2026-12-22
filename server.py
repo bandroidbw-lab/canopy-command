@@ -3338,17 +3338,8 @@ def d2_board_slug(tenant_slug):
     t = TENANTS.get(tenant_slug) or current_tenant()
     if not t:
         return redirect(url_for("login"))
-    desk_stats = t.get("desk_stats") if isinstance(t.get("desk_stats"), dict) else {}
-    d7_access = _get_d7_access(t) if "_get_d7_access" in globals() else {}
-    return render_template(
-        "d2_board.html",
-        tenant=t,
-        tenant_slug=tenant_slug,
-        desk_stats=desk_stats,
-        d7_access=d7_access,
-        canopy_gmail=globals().get("CANOPY_GMAIL", ""),
-        lead_packets=t.get("lead_packets") or [],
-    )
+    session["tenant_id"] = tenant_slug
+    return redirect(url_for("d2_home"))
 
 
 @app.route("/d2/reports", methods=["GET"])

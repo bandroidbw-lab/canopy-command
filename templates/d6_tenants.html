@@ -292,9 +292,9 @@
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <a href="/d2/board/{{ t_slug }}" class="btn btn-sm" style="text-decoration:none;">D2 Board</a>
             <a href="/d6/preview-routing/{{ t_slug }}" class="btn btn-sm" style="text-decoration:none;">Routing Preview</a>
-            <button type="button" class="btn btn-sm" onclick="window.d6LoadDeskLive && window.d6LoadDeskLive('{{ t_slug }}')">Desk Live</button>
+            <a href="/d7/live" class="btn btn-sm" style="text-decoration:none;">Desk Live</a>
             <span id="d6-desk-live-{{ t_slug }}" style="font-size:0.78rem;color:#94a3b8;margin-left:6px;"></span>
-            <button type="button" onclick="window.d6OpenStripeModal()" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;">Stripe Payment</button>
+            {% if "partner" not in (sel_tenant.tier or "")|lower %}<button type="button" onclick="window.d6OpenStripeModal()" class="btn btn-sm" style="background:#635bff;color:#f8fafc;border-color:#635bff;">Stripe Payment</button>{% endif %}
           </div>
         </div>
         <details id="d6-tenant-vitals" style="margin-bottom:12px;border:1px solid #334155;border-radius:8px;background:#0f172a;padding:10px 12px;scroll-margin-top:14px;" open>
