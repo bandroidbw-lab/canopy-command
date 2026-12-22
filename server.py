@@ -3338,7 +3338,17 @@ def d2_board_slug(tenant_slug):
     t = TENANTS.get(tenant_slug) or current_tenant()
     if not t:
         return redirect(url_for("login"))
-    return render_template("d2_board.html", tenant=t, tenant_slug=tenant_slug)
+    desk_stats = t.get("desk_stats") if isinstance(t.get("desk_stats"), dict) else {}
+    d7_access = _get_d7_access(t) if "_get_d7_access" in globals() else {}
+    return render_template(
+        "d2_board.html",
+        tenant=t,
+        tenant_slug=tenant_slug,
+        desk_stats=desk_stats,
+        d7_access=d7_access,
+        canopy_gmail=globals().get("CANOPY_GMAIL", ""),
+        lead_packets=t.get("lead_packets") or [],
+    )
 
 
 @app.route("/d2/reports", methods=["GET"])
@@ -3613,8 +3623,9 @@ def d7_live():
     if not t:
         return redirect(url_for("d7_login"))
     st = _d7_ensure_state(t)
-    d7_user = session.get("d7_user") or ("Admin Preview" if (session.get("role") == "admin" or session.get("admin_logged_in")) else "")
-    if not session.get("d7_authenticated") and not d7_user:
+    is_admin_sess = bool(session.get("role") == "admin" or session.get("admin_logged_in"))
+    d7_user = session.get("d7_user") or ("Admin Preview" if is_admin_sess else "")
+    if not session.get("d7_authenticated") and not is_admin_sess:
         return redirect(url_for("d7_login"))
     if d7_user and d7_user != "Admin Preview":
         matched_u = next((u for u in (t.get("d7_users") or []) if u.get("username") == d7_user), None)
