@@ -5,12 +5,17 @@
 {% set _can_route = (not _blocked) and _perms.get('can_route', False) %}
 {% set _can_buy = (not _blocked) and _perms.get('can_buy_leads', False) %}
 {% set _can_crews = (not _blocked) and _perms.get('can_assign_crews', False) %}
+{% set _source_mode = source_mode if source_mode is defined and source_mode in ('anchor', 'zip_leads') else 'anchor' %}
+{% set _purchased_zips = purchased_zips if purchased_zips is defined and purchased_zips else ['28150'] %}
+{% set _active_zip = active_zip if active_zip is defined and active_zip else (anchor_zip or _purchased_zips[0]) %}
+{% set _truck_days = truck_days if truck_days is defined and truck_days else [] %}
+{% set _selected_day = selected_day if selected_day is defined else '' %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Canopy Command — D7 Follow-Up</title>
+  <title>Canopy Command &mdash; D7 Follow-Up</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body {
@@ -21,158 +26,99 @@
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px clamp(12px, 3vw, 24px); background: #1e293b; border-bottom: 1px solid #334155;
     }
+    .nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .nav-link {
+      min-height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #e2e8f0; text-decoration: none; font-size: 0.84rem; font-weight: 700;
+      display: inline-flex; align-items: center; cursor: pointer;
+    }
+    .nav-link.active { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+    .nav-link.locked { opacity: 0.48; pointer-events: none; border-style: dashed; }
     .anchor-banner {
       background: #172554; border-bottom: 1px solid #3b82f6;
-      padding: 10px clamp(12px, 3vw, 24px);
+      padding: 8px clamp(12px, 3vw, 24px);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      font-size: 0.86rem; color: #dbeafe;
     }
-    .anchor-text { font-size: 0.92rem; font-weight: 700; color: #dbeafe; }
     .controls-bar {
-      width: 100%; max-width: 780px; margin: 12px auto 0; padding: 0 12px;
+      width: 100%; max-width: 1040px; margin: 12px auto 0; padding: 0 12px;
       display: flex; flex-wrap: wrap; gap: 10px; align-items: end;
     }
-    .ctrl-box { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; }
+    .ctrl-box { display: flex; flex-direction: column; gap: 4px; flex: 1 1 170px; }
     label { font-size: 0.74rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; }
     select, input[type="text"] {
       min-height: 36px; padding: 0 10px; border-radius: 8px;
       border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 0.88rem;
     }
-    .stage {
-      width: 100%; max-width: 780px; margin: 14px auto 28px; padding: 0 12px;
-      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    .workspace {
+      width: 100%; max-width: 1040px; margin: 14px auto 28px; padding: 0 12px;
+      display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start;
     }
-    /* === Masterpiece Semi-Gloss Flipping Lead Card (D7 Parity) === */
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+    .stage { display: flex; flex-direction: column; align-items: center; gap: 12px; }
     .lead-card {
-      position: relative;
-      width: 100%; max-width: 720px;
+      position: relative; width: 100%; max-width: 700px;
       background: linear-gradient(145deg, #fdfdfe 0%, #eef2f7 52%, #e2e8f0 100%);
-      border: 1px solid rgba(255,255,255,0.92);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      color: #0f172a;
+      border: 1px solid rgba(255,255,255,0.92); border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 12px; color: #0f172a;
       box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 16px 34px rgba(15,23,42,0.34);
       overflow: hidden;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
     }
-    .lead-card::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(118deg, rgba(255,255,255,0.52) 0%, rgba(255,255,255,0) 36%, rgba(255,255,255,0.22) 100%);
-      pointer-events: none;
-      z-index: 1;
-    }
-    .lead-card > * { position: relative; z-index: 2; }
-    .lead-card-body {
-      display: grid;
-      grid-template-columns: 152px 1fr;
-      gap: 14px;
-      align-items: stretch;
-    }
+    .lead-card-body { display: grid; grid-template-columns: 152px 1fr; gap: 14px; align-items: stretch; }
     @media (max-width: 600px) {
       .lead-card-body { grid-template-columns: 1fr; }
       .lead-photo-pin { height: 172px !important; }
     }
     .lead-photo-pin {
-      position: relative;
-      height: 146px;
-      border-radius: 10px;
-      overflow: hidden;
-      border: 1px solid rgba(15,23,42,0.16);
-      background: #cbd5e1;
-      box-shadow: 0 6px 14px rgba(15,23,42,0.18);
-      flex-shrink: 0;
+      position: relative; height: 146px; border-radius: 10px; overflow: hidden;
+      border: 1px solid rgba(15,23,42,0.16); background: #cbd5e1;
     }
-    .lead-photo-pin img {
-      width: 100%; height: 100%; object-fit: cover; display: block;
-      filter: contrast(1.04) saturate(1.06);
-    }
+    .lead-photo-pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .lead-photo-fallback {
-      width: 100%; height: 100%;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: linear-gradient(145deg, #1e293b, #0f172a);
-      color: #cbd5e1; font-size: 0.78rem; font-weight: 700; text-align: center; padding: 8px;
+      width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: linear-gradient(145deg, #1e293b, #0f172a); color: #cbd5e1; font-size: 0.78rem; font-weight: 700; text-align: center; padding: 8px;
     }
-    .lead-flip-stage {
-      perspective: 1200px;
-      min-width: 0;
-      min-height: 146px;
-    }
+    .lead-flip-stage { perspective: 1200px; min-width: 0; min-height: 146px; }
     .lead-flip-stage.is-flippable { cursor: pointer; }
     .lead-flip-inner {
-      position: relative;
-      width: 100%; height: 100%; min-height: 146px;
-      transform-style: preserve-3d;
-      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative; width: 100%; height: 100%; min-height: 146px;
+      transform-style: preserve-3d; transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .lead-card.is-flipped .lead-flip-inner {
-      transform: rotateY(180deg);
-    }
+    .lead-card.is-flipped .lead-flip-inner { transform: rotateY(180deg); }
     .lead-face {
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
-      border-radius: 10px;
-      padding: 12px 14px;
-      background: rgba(255,255,255,0.86);
-      border: 1px solid rgba(15,23,42,0.12);
-      border-left: 4px solid #0284c7;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.92);
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      border-radius: 10px; padding: 12px 14px; background: rgba(255,255,255,0.88);
+      border: 1px solid rgba(15,25,42,0.12); border-left: 4px solid #0284c7;
       display: flex; flex-direction: column; justify-content: center; gap: 4px;
     }
-    .lead-card.has-flip .lead-face {
-      position: absolute; inset: 0;
-    }
-    .lead-face-back {
-      transform: rotateY(180deg);
-      border-left-color: #d97706;
-      background: rgba(255,251,235,0.92);
-    }
-    @media print {
-      body { background: #ffffff !important; color: #0f172a !important; }
-      .nav-call-bar, .flip-btn, .topbar, form { display: none !important; }
-      .lead-card {
-        box-shadow: none !important;
-        border: 1.5px solid #94a3b8 !important;
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-      }
-      .lead-flip-stage { perspective: none !important; min-height: auto !important; }
-      .lead-flip-inner {
-        transform: none !important; display: flex !important; flex-direction: column !important;
-        gap: 10px !important; min-height: auto !important;
-      }
-      .lead-card.has-flip .lead-face, .lead-face-back {
-        position: static !important; transform: none !important;
-        backface-visibility: visible !important;
-        -webkit-backface-visibility: visible !important;
-      }
-    }
+    .lead-card.has-flip .lead-face { position: absolute; inset: 0; }
+    .lead-face-back { transform: rotateY(180deg); border-left-color: #d97706; background: rgba(255,251,235,0.92); }
     .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .flip-btn {
       padding: 5px 11px; border-radius: 8px; border: 1px solid #38bdf8;
       background: #0f172a; color: #38bdf8; font-weight: 700; font-size: 0.8rem; cursor: pointer;
     }
-    .nav-call-bar {
-      width: 100%; max-width: 560px; display: flex; flex-wrap: wrap; gap: 8px;
+    .dial-bar, .action-bar {
+      width: 100%; max-width: 700px; display: flex; flex-wrap: wrap; gap: 8px;
       justify-content: center; align-items: center;
     }
     .btn {
-      min-height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid #475569;
-      background: #1e293b; color: #f8fafc; font-weight: 700; font-size: 0.86rem;
+      min-height: 38px; padding: 0 13px; border-radius: 8px; border: 1px solid #475569;
+      background: #1e293b; color: #f8fafc; font-weight: 700; font-size: 0.84rem;
       text-decoration: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
     }
     .btn-primary { background: #0284c7; border-color: #38bdf8; color: #ffffff; }
+    .btn-ok { background: #15803d; border-color: #22c55e; color: #ffffff; }
     .btn-warn { background: #451a03; border-color: #f59e0b; color: #fde68a; }
-    .history-panel {
-      width: 100%; max-width: 560px; background: #1e293b; border: 1px solid #334155;
-      border-radius: 12px; padding: 12px 14px;
+    .btn-danger { background: #450a0a; border-color: #ef4444; color: #fecaca; }
+    .history-side {
+      background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; gap: 8px;
     }
-    .history-title { font-size: 0.78rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px; }
-    .history-item { font-size: 0.84rem; color: #e2e8f0; padding: 4px 0; border-bottom: 1px solid #0f172a; }
+    .history-title { font-size: 0.8rem; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.04em; }
+    .history-item { font-size: 0.84rem; color: #e2e8f0; padding: 6px 0; border-bottom: 1px solid #0f172a; }
     .history-item:last-child { border-bottom: none; }
     .ham-backdrop { display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.65); z-index: 1090; }
     .ham-backdrop.open { display: block; }
@@ -183,7 +129,7 @@
       display: flex; flex-direction: column; gap: 10px; overflow-y: auto;
     }
     .ham-drawer.open { transform: translateX(0); }
-    .notice { width: 100%; max-width: 780px; margin: 10px auto 0; padding: 0 12px; }
+    .notice { width: 100%; max-width: 1040px; margin: 10px auto 0; padding: 0 12px; }
     .notice-box {
       background: #064e3b; border: 1px solid #10b981; color: #d1fae5;
       border-radius: 10px; padding: 9px 14px; font-size: 0.86rem; font-weight: 600;
@@ -192,43 +138,35 @@
 </head>
 <body>
   <header class="topbar">
-    <div>
+    <div class="nav-group">
       <strong>Canopy Command &middot; D7</strong>
-      <span style="color:#94a3b8;font-size:0.84rem;margin-left:8px;">Caller: {{ d7_user }}</span>
+      <a class="nav-link active" href="/d7/live">Follow-Up Home</a>
+      <a class="nav-link{% if not _can_buy %} locked{% endif %}" href="{{ '/d2/buy-leads' if _can_buy else '#locked' }}">Buy Leads</a>
+      <a class="nav-link{% if not _blocked %} {% endif %}" href="/d2/reports">Reports</a>
+      <a class="nav-link{% if not _can_route %} locked{% endif %}" href="{{ '/d2/stage' if _can_route else '#locked' }}">Routing</a>
     </div>
-
-  <form method="post" id="d7-anchor-search" style="width:100%;max-width:860px;margin:14px auto 4px;padding:12px 14px;border:1px solid #334155;border-radius:10px;background:#0f172a;display:grid;grid-template-columns:2fr 1.2fr 0.7fr 0.9fr auto;gap:8px;align-items:end;">
-    <input type="hidden" name="action" value="set_anchor" />
-    <div class="ctrl-box" style="margin:0;">
-      <label>Anchored Address (Buy Leads Match)</label>
-      <input type="text" name="anchor_address" value="{{ anchor_address or '' }}" placeholder="Street address" />
+    <div class="nav-group">
+      <span style="color:#94a3b8;font-size:0.84rem;">Caller: {{ d7_user }}</span>
+      <button type="button" class="nav-link" id="d7-ham-open" onclick="openHamstack()">Desk Controls</button>
     </div>
-    <div class="ctrl-box" style="margin:0;">
-      <label>City</label>
-      <input type="text" name="anchor_city" value="{{ anchor_city or '' }}" placeholder="City" />
-    </div>
-    <div class="ctrl-box" style="margin:0;">
-      <label>State</label>
-      <input type="text" name="anchor_state" value="{{ anchor_state or '' }}" maxlength="2" placeholder="NC" />
-    </div>
-    <div class="ctrl-box" style="margin:0;">
-      <label>ZIP</label>
-      <input type="text" name="anchor_zip" value="{{ anchor_zip or '' }}" maxlength="10" placeholder="28150" />
-    </div>
-    <button type="submit" style="min-height:36px;padding:0 14px;border-radius:8px;border:1px solid #0284c7;background:#0284c7;color:#fff;font-weight:700;cursor:pointer;white-space:nowrap;">Find Cards</button>
-  </form>
-
-    <div style="display:flex;gap:8px;align-items:center;">
-      </div>
   </header>
 
-  
+  <div class="anchor-banner">
+    <div>
+      {% if _source_mode == 'zip_leads' %}
+        <strong>Source:</strong> Purchased ZIP Leads &bull; ZIP <strong>{{ _active_zip }}</strong>
+      {% else %}
+        <strong>Anchor (Saved 14 Days):</strong> {{ anchor_address or 'Not set' }}
+        {% if anchor_city or anchor_state or anchor_zip %}({{ anchor_city }} {{ anchor_state }} {{ anchor_zip }}){% endif %}
+      {% endif %}
+    </div>
     <form method="POST" action="/d7/live" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
       <input type="hidden" name="action" value="set_anchor" />
-      <input type="hidden" name="window_days" value="{{ window_days }}" />
+      <input type="hidden" name="window_days" value="14" />
       <input type="hidden" name="idx" value="{{ card_index }}" />
-      <input type="text" name="anchor_address" value="{{ anchor_address }}" placeholder="Set/update anchor address..." />
-      <button type="submit" class="btn btn-primary">Save Anchor</button>
+      <input type="text" name="anchor_address" value="{{ anchor_address or '' }}" placeholder="Anchor street address" />
+      <input type="text" name="anchor_zip" value="{{ anchor_zip or '' }}" maxlength="10" placeholder="ZIP" style="width:92px;" />
+      <button type="submit" class="btn btn-primary">Save 14-Day Anchor</button>
     </form>
   </div>
 
@@ -241,157 +179,202 @@
 
   <form class="controls-bar" method="GET" action="/d7/live">
     <input type="hidden" name="idx" value="0" />
+    <input type="hidden" name="window_days" value="14" />
+    <div class="ctrl-box">
+      <label for="d7-source-mode">Lead Source</label>
+      <select id="d7-source-mode" name="source_mode" onchange="this.form.submit()">
+        <option value="anchor" {% if _source_mode == 'anchor' %}selected{% endif %}>Anchor Address (14-Day)</option>
+        <option value="zip_leads" {% if _source_mode == 'zip_leads' %}selected{% endif %}>Purchased ZIP Leads</option>
+      </select>
+    </div>
+    {% if _source_mode == 'zip_leads' %}
       <div class="ctrl-box">
-      <label for="d7-pool-filter">Lead Pool (Drops Included)</label>
+        <label for="d7-zip-select">Purchased ZIP</label>
+        <select id="d7-zip-select" name="anchor_zip" onchange="this.form.submit()">
+          {% for z in _purchased_zips %}
+            <option value="{{ z }}" {% if z == _active_zip %}selected{% endif %}>{{ z }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    {% endif %}
+    <div class="ctrl-box">
+      <label for="d7-pool-filter">Follow-Up Queue</label>
       <select id="d7-pool-filter" name="pool_filter" onchange="this.form.submit()">
-        <option value="eligible_all" {% if pool_filter == 'eligible_all' %}selected{% endif %}>All (Drops, D3 Callbacks, D5 Appts, Not Sold)</option>
-        <option value="d3_callbacks" {% if pool_filter == 'd3_callbacks' %}selected{% endif %}>D3 Callbacks Set</option>
-        <option value="d5_appointments" {% if pool_filter == 'd5_appointments' %}selected{% endif %}>D5 Appointments Set</option>
-        <option value="not_sold" {% if pool_filter == 'not_sold' %}selected{% endif %}>Not Sold (Eligible)</option>
+        <option value="drops" {% if pool_filter == 'drops' %}selected{% endif %}>Drops (By Truck Day)</option>
+        <option value="d3_callbacks" {% if pool_filter == 'd3_callbacks' %}selected{% endif %}>Callbacks</option>
+        <option value="d5_appointments" {% if pool_filter == 'd5_appointments' %}selected{% endif %}>Appointments Set &mdash; Upcoming</option>
+        <option value="no_set_90d" {% if pool_filter == 'no_set_90d' %}selected{% endif %}>No-Set Callback (90-Day)</option>
+      </select>
+    </div>
+    <div class="ctrl-box">
+      <label for="d7-day-filter">Truck Day</label>
+      <select id="d7-day-filter" name="truck_day" onchange="this.form.submit()">
+        <option value="">All Truck Days</option>
+        {% for d in _truck_days %}
+          <option value="{{ d }}" {% if d == _selected_day %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
       </select>
     </div>
   </form>
 
-  <main class="stage">
-    {% if current_card %}
-      <article class="lead-card{% if current_card.has_bought_concerns %} has-flip{% endif %}" id="d7-lead-card">
-        <div class="card-top">
-          <span style="font-size:0.78rem;font-weight:800;color:#0369a1;">
-            Card {{ card_index + 1 }} of {{ total_cards }} &bull; {{ current_card.tier_label }}
-          </span>
-          {% if current_card.has_bought_concerns %}
-            <button type="button" class="flip-btn" id="d7-flip-btn" onclick="toggleConcernsFlip()">Flip to Concerns</button>
-          {% endif %}
-        </div>
-
-        <div class="lead-card-body">
-          <div class="lead-photo-pin">
-            {% if current_card.home_photo %}
-              <img src="{{ current_card.home_photo }}" alt="Front view of {{ current_card.address or 'property' }}" loading="eager">
-            {% else %}
-              <div class="lead-photo-fallback">
-                <span>Card #{{ card_index + 1 }}</span>
-                <span style="font-weight:400;font-size:0.68rem;margin-top:3px;">Photo on file pending</span>
-              </div>
+  <div class="workspace">
+    <main class="stage">
+      {% if current_card %}
+        <article class="lead-card{% if current_card.has_bought_concerns %} has-flip{% endif %}" id="d7-lead-card">
+          <div class="card-top">
+            <span style="font-size:0.78rem;font-weight:800;color:#0369a1;">
+              Card {{ card_index + 1 }} of {{ total_cards }}
+              {% if current_card.truck_day %}&bull; {{ current_card.truck_day }}{% endif %}
+              {% if current_card.tier_label %}&bull; {{ current_card.tier_label }}{% endif %}
+            </span>
+            {% if current_card.has_bought_concerns %}
+              <button type="button" class="flip-btn" id="d7-flip-btn" onclick="toggleConcernsFlip()">Flip to Concerns</button>
             {% endif %}
           </div>
 
-          <div class="lead-flip-stage{% if current_card.has_bought_concerns %} is-flippable{% endif %}" {% if current_card.has_bought_concerns %}onclick="toggleConcernsFlip()"{% endif %}>
-            <div class="lead-flip-inner">
-              <div class="lead-face" id="d7-front-face">
-                <div style="font-size:1.05rem;font-weight:800;color:#0f172a;">{{ current_card.homeowner or "Homeowner" }}</div>
-                <div style="font-size:0.9rem;color:#334155;">{{ current_card.address or "Address on file" }}</div>
-                <div style="font-size:0.92rem;color:#0369a1;font-weight:700;margin-top:4px;">
-                  Phone: {{ current_card.phone or "No phone" }}
-                </div>
-                <div style="font-size:0.82rem;color:#475569;margin-top:4px;">
-                  Status: {{ current_card.status or "Sold" }} &bull; Last touch: {{ current_card.last_touch or "Prior record" }}
-                </div>
-              </div>
-
-              {% if current_card.has_bought_concerns %}
-                <div class="lead-face lead-face-back" id="d7-concerns-face">
-                  <div style="font-size:0.8rem;font-weight:800;color:#b45309;margin-bottom:4px;">Purchased Tree Concerns</div>
-                  <div style="font-size:0.88rem;color:#0f172a;">{{ current_card.bought_concerns_summary or "Tree of Concern items purchased on this lead." }}</div>
+          <div class="lead-card-body">
+            <div class="lead-photo-pin">
+              {% if current_card.home_photo %}
+                <img src="{{ current_card.home_photo }}" alt="Front view of {{ current_card.address or 'property' }}" loading="eager">
+              {% else %}
+                <div class="lead-photo-fallback">
+                  <span>Card #{{ card_index + 1 }}</span>
+                  <span style="font-weight:400;font-size:0.68rem;margin-top:3px;">Photo on file pending</span>
                 </div>
               {% endif %}
             </div>
+
+            <div class="lead-flip-stage{% if current_card.has_bought_concerns %} is-flippable{% endif %}" {% if current_card.has_bought_concerns %}onclick="toggleConcernsFlip()"{% endif %}>
+              <div class="lead-flip-inner">
+                <div class="lead-face" id="d7-front-face">
+                  <div style="font-size:1.05rem;font-weight:800;color:#0f172a;">{{ current_card.homeowner or "Homeowner" }}</div>
+                  <div style="font-size:0.9rem;color:#334155;">{{ current_card.address or "Address on file" }}</div>
+                  <div style="font-size:0.92rem;color:#0369a1;font-weight:700;margin-top:4px;">
+                    Phone: {{ current_card.phone or "No phone on file" }}
+                  </div>
+                  <div style="font-size:0.82rem;color:#475569;margin-top:4px;">
+                    Status: {{ current_card.status or "Queued" }} &bull; Last touch: {{ current_card.last_touch or "Prior record" }}
+                  </div>
+                </div>
+                {% if current_card.has_bought_concerns %}
+                  <div class="lead-face lead-face-back" id="d7-concerns-face">
+                    <div style="font-size:0.8rem;font-weight:800;color:#b45309;margin-bottom:4px;">Purchased Tree Concerns</div>
+                    <div style="font-size:0.88rem;color:#0f172a;">{{ current_card.bought_concerns_summary or "Tree of Concern items purchased on this lead." }}</div>
+                  </div>
+                {% endif %}
+              </div>
+            </div>
           </div>
+        </article>
+
+        <div class="dial-bar">
+          <a class="btn" href="/d7/live?window_days=14&amp;pool_filter={{ pool_filter }}&amp;source_mode={{ _source_mode }}&amp;truck_day={{ _selected_day|urlencode }}&amp;idx={{ prev_idx }}">&larr; Back</a>
+          <a class="btn" href="/d7/live?window_days=14&amp;pool_filter={{ pool_filter }}&amp;source_mode={{ _source_mode }}&amp;truck_day={{ _selected_day|urlencode }}&amp;idx={{ next_idx }}">Next &rarr;</a>
+          {% if current_card.phone %}
+            <a class="btn btn-primary" href="tel:{{ current_card.phone }}">Call (Phone)</a>
+            <button type="button" class="btn btn-ok" onclick="d7VoipDial('{{ current_card.id|e }}', '{{ current_card.phone|e }}')">VoIP Dial</button>
+            <button type="button" class="btn" onclick="copyPhone('{{ current_card.phone|e }}')">Copy #</button>
+          {% endif %}
         </div>
-      </article>
 
-      <div class="nav-call-bar">
-        <a class="btn" href="/d7/live?window_days={{ window_days }}&amp;pool_filter={{ pool_filter }}&amp;idx={{ prev_idx }}">&larr; Back</a>
-        <a class="btn" href="/d7/live?window_days={{ window_days }}&amp;pool_filter={{ pool_filter }}&amp;idx={{ next_idx }}">Next &rarr;</a>
-        {% if current_card.phone_href %}
-          <a class="btn btn-primary" href="{{ current_card.phone_href }}">Call Now</a>
-        {% endif %}
-        {% if current_card.phone %}
-          <button type="button" class="btn" onclick="copyPhone('{{ current_card.phone|e }}')">Copy Number</button>
-        {% endif %}
-        <button type="button" class="btn btn-warn" onclick="openHamstack()">Dispositions (Hamstack)</button>
-      </div>
+        <div class="action-bar">
+          <button type="button" class="btn btn-primary" onclick="d7OpenModal('set_appointment')">Appointment Set</button>
+          <button type="button" class="btn" onclick="d7OpenModal('log_callback')">Callback Set</button>
+          <form method="POST" action="/d7/live" style="display:inline;">
+            <input type="hidden" name="lead_id" value="{{ current_card.id }}" />
+            <input type="hidden" name="action" value="no_answer" />
+            <input type="hidden" name="window_days" value="14" />
+            <input type="hidden" name="pool_filter" value="{{ pool_filter }}" />
+            <input type="hidden" name="source_mode" value="{{ _source_mode }}" />
+            <input type="hidden" name="idx" value="{{ card_index }}" />
+            <button type="submit" class="btn btn-warn">No Answer (90d)</button>
+          </form>
+          <form method="POST" action="/d7/live" style="display:inline;">
+            <input type="hidden" name="lead_id" value="{{ current_card.id }}" />
+            <input type="hidden" name="action" value="apply_stop_calling" />
+            <input type="hidden" name="window_days" value="14" />
+            <input type="hidden" name="pool_filter" value="{{ pool_filter }}" />
+            <input type="hidden" name="source_mode" value="{{ _source_mode }}" />
+            <input type="hidden" name="idx" value="{{ card_index }}" />
+            <button type="submit" class="btn btn-danger">Don&rsquo;t Call Back</button>
+          </form>
+        </div>
+      {% else %}
+        <div class="lead-card" style="text-align:center;">
+          <div style="font-weight:800;color:#0369a1;">No Follow-Up Cards in Selected Queue</div>
+          <p style="margin:6px 0 0;font-size:0.86rem;color:#334155;">
+            Switch the Follow-Up Queue, Truck Day, or Source toggle (Anchor 14-Day vs. Purchased ZIP Leads).
+          </p>
+        </div>
+      {% endif %}
+    </main>
 
-      <section class="history-panel">
-        <div class="history-title">Call History</div>
-        {% if current_card.call_history %}
-          {% for h in current_card.call_history %}
-            <div class="history-item">{{ h }}</div>
-          {% endfor %}
-        {% else %}
-          <div class="history-item" style="color:#94a3b8;">No prior call entries recorded on this card yet.</div>
-        {% endif %}
-      </section>
-    {% else %}
-      <div class="lead-card" style="text-align:center;">
-        <div style="font-weight:800;color:#38bdf8;">No Follow-Up Cards in Current Selection</div>
-        <p style="margin:6px 0 0;font-size:0.86rem;color:#94a3b8;">
-          Try switching the follow-up window (2 Weeks / 3 Weeks / 30 Days) or pool filter above, or update the active anchor address.
-        </p>
-      </div>
-    {% endif %}
-  </main>
+    <aside class="history-side" aria-label="Historical Calls">
+      <div class="history-title">Historical Calls &mdash; This Lead</div>
+      {% if current_card and current_card.call_history %}
+        {% for h in current_card.call_history %}
+          <div class="history-item">{{ h }}</div>
+        {% endfor %}
+      {% else %}
+        <div class="history-item" style="color:#94a3b8;">No prior call history logged for this lead yet.</div>
+      {% endif %}
+    </aside>
+  </div>
 
   <div class="ham-backdrop" id="d7-ham-backdrop" onclick="closeHamstack()"></div>
-  <aside class="ham-drawer" id="d7-ham-drawer" aria-label="D7 Call Dispositions">
+  <aside class="ham-drawer" id="d7-ham-drawer" aria-label="D7 Desk Controls">
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:8px;">
-      <strong style="color:#38bdf8;">D2 Hamstack — Desk Controls</strong>
+      <strong style="color:#38bdf8;">D2 Hamstack &mdash; Desk Controls</strong>
       <button type="button" class="btn" onclick="closeHamstack()">&times;</button>
     </div>
-      <div style="padding:12px;display:grid;gap:10px;font-size:0.84rem;color:#e2e8f0;">
-        <div><strong>D2 Permission Gate:</strong> {{ 'BLOCKED' if _blocked else 'ACTIVE' }}</div>
-        <ul style="margin:0;padding-left:18px;display:grid;gap:4px;">
-          <li>Follow-up / Calls: <strong>{{ 'Allowed' if _can_fu else 'Locked' }}</strong></li>
-          <li>Buy Leads: <strong>{{ 'Allowed' if _can_buy else 'Locked' }}</strong></li>
-          <li>Routing: <strong>{{ 'Allowed' if _can_route else 'Locked' }}</strong></li>
-          <li>Assign Crews: <strong>{{ 'Allowed' if _can_crews else 'Locked' }}</strong></li>
-        </ul>
-        <div style="border-top:1px solid #334155;padding-top:8px;color:#94a3b8;font-size:0.78rem;">
-          Locked items require D2 Desk Controls approval on /d2/home.
-        </div>
-      </div>
-
-
-    {% if current_card %}
-      <form method="POST" action="/d7/live" style="display:flex;flex-direction:column;gap:10px;">
-        <input type="hidden" name="lead_id" value="{{ current_card.id }}" />
-        <input type="hidden" name="homeowner" value="{{ current_card.homeowner }}" />
-        <input type="hidden" name="address" value="{{ current_card.address }}" />
-        <input type="hidden" name="phone" value="{{ current_card.phone }}" />
-        <input type="hidden" name="window_days" value="{{ window_days }}" />
-        <input type="hidden" name="pool_filter" value="{{ pool_filter }}" />
-        <input type="hidden" name="idx" value="{{ card_index }}" />
-
-        <div>
-          <label for="slot_time">Time Slot (Booked in D5: {{ booked_times|join(', ') if booked_times else 'None' }})</label>
-          <input id="slot_time" name="slot_time" type="text" value="02:00 PM" />
-        </div>
-
-        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:0.84rem;color:#fde68a;cursor:pointer;">
-          <input type="checkbox" name="human_override" value="1" />
-          <span>Human Override (confirm conflict / override for this case)</span>
-        </label>
-
-        <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:0.84rem;color:#fca5a5;cursor:pointer;">
-          <input type="checkbox" name="stop_calling_me" value="1" />
-          <span>Stop Calling Me (opt out of future calls)</span>
-        </label>
-
-        <button type="submit" name="action" value="set_appointment" class="btn btn-primary">Appointment Set</button>
-        <button type="submit" name="action" value="log_callback" class="btn">Callback</button>
-        <button type="submit" name="action" value="no_answer" class="btn">No Answer</button>
-        <button type="submit" name="action" value="apply_stop_calling" class="btn btn-warn">Save Stop Calling Me</button>
-      </form>
-    {% endif %}
+    <div style="padding:8px 0;display:grid;gap:8px;font-size:0.84rem;color:#e2e8f0;">
+      <div><strong>D2 Gate:</strong> {{ 'BLOCKED' if _blocked else 'ACTIVE' }}</div>
+      <ul style="margin:0;padding-left:18px;display:grid;gap:4px;">
+        <li>Follow-Up / Calls: <strong>{{ 'Allowed' if _can_fu else 'Locked' }}</strong></li>
+        <li>Buy Leads: <strong>{{ 'Allowed' if _can_buy else 'Locked' }}</strong></li>
+        <li>Routing: <strong>{{ 'Allowed' if _can_route else 'Locked' }}</strong></li>
+        <li>Assign Crews: <strong>{{ 'Allowed' if _can_crews else 'Locked' }}</strong></li>
+        <li>Account Link: <strong>Blocked on D7</strong></li>
+      </ul>
+    </div>
   </aside>
+
+  <div id="d7-action-modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.72);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+    <div style="width:100%;max-width:420px;background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:16px;color:#f8fafc;display:grid;gap:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong id="d7-modal-title" style="color:#38bdf8;font-size:0.95rem;">Desk Disposition</strong>
+        <button type="button" onclick="d7CloseModal()" style="background:none;border:1px solid #475569;color:#f8fafc;border-radius:6px;padding:2px 8px;cursor:pointer;">x</button>
+      </div>
+      <form method="POST" action="/d7/live" id="d7-modal-form" style="display:grid;gap:10px;">
+        <input type="hidden" name="action" id="d7-modal-action" value="set_appointment" />
+        <input type="hidden" name="lead_id" value="{{ current_card.id if current_card and current_card.id else '' }}" />
+        <input type="hidden" name="address" value="{{ current_card.address if current_card and current_card.address else '' }}" />
+        <input type="hidden" name="window_days" value="14" />
+        <input type="hidden" name="pool_filter" value="{{ pool_filter }}" />
+        <input type="hidden" name="source_mode" value="{{ _source_mode }}" />
+        <input type="hidden" name="idx" value="{{ card_index }}" />
+        <label style="font-size:0.75rem;color:#94a3b8;">Time / Slot (Booked in D5: {{ booked_times|join(', ') if booked_times else 'None' }})
+          <input type="text" name="slot_time" value="02:00 PM" style="width:100%;margin-top:4px;" />
+        </label>
+        <label style="font-size:0.75rem;color:#94a3b8;">Homeowner / Reminder Notes
+          <input type="text" name="homeowner" value="{{ current_card.homeowner if current_card and current_card.homeowner else '' }}" style="width:100%;margin-top:4px;" />
+        </label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:0.8rem;color:#cbd5e1;">
+          <input type="checkbox" name="human_override" value="1" /> Human Override (conflict / reset)
+        </label>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" onclick="d7CloseModal()" class="btn">Cancel</button>
+          <button type="submit" id="d7-modal-submit" class="btn btn-ok">Save Appointment</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script>
     function toggleConcernsFlip() {
       var card = document.getElementById("d7-lead-card");
-      var front = document.getElementById("d7-front-face");
-      var back = document.getElementById("d7-concerns-face");
       var btn = document.getElementById("d7-flip-btn");
-      if (!card || !front || !back || !btn) return;
+      if (!card || !btn) return;
       var flipped = card.classList.toggle("is-flipped");
       btn.textContent = flipped ? "Flip to Lead Details" : "Flip to Concerns";
     }
@@ -404,57 +387,36 @@
       document.getElementById("d7-ham-backdrop").classList.remove("open");
     }
     function copyPhone(num) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(num).catch(function(){});
-      }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num).catch(function(){});
     }
-    var hamOpenBtn = document.getElementById("d7-ham-open");
-    if (hamOpenBtn) hamOpenBtn.addEventListener("click", openHamstack);
+    function d7VoipDial(leadId, phone) {
+      fetch("/api/d7/voip-dial", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({lead_id: leadId, phone: phone})
+      }).then(function(r){ return r.json().catch(function(){ return {}; }); })
+        .then(function(data){
+          alert(data.message || ("VoIP call initiated to " + phone));
+        }).catch(function(){
+          alert("VoIP webhook endpoint not configured yet; use Call (Phone) or log outcome.");
+        });
+    }
+    window.d7OpenModal = function(act) {
+      var m = document.getElementById("d7-action-modal");
+      var title = document.getElementById("d7-modal-title");
+      var inp = document.getElementById("d7-modal-action");
+      var sub = document.getElementById("d7-modal-submit");
+      if (!m || !inp) return;
+      inp.value = act;
+      if (act === "set_appointment") { title.textContent = "Appointment Set"; sub.textContent = "Save Appointment"; }
+      else if (act === "log_callback") { title.textContent = "Callback Set"; sub.textContent = "Save Callback"; }
+      else { title.textContent = "Desk Disposition"; sub.textContent = "Confirm"; }
+      m.style.display = "flex";
+    };
+    window.d7CloseModal = function() {
+      var m = document.getElementById("d7-action-modal");
+      if (m) m.style.display = "none";
+    };
   </script>
-
-<div id="d7-action-modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.72);z-index:9999;align-items:center;justify-content:center;padding:16px;">
-  <div style="width:100%;max-width:420px;background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:16px;color:#f8fafc;display:grid;gap:12px;">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong id="d7-modal-title" style="color:#38bdf8;font-size:0.95rem;">Desk Disposition</strong>
-      <button type="button" onclick="d7CloseModal()" style="background:none;border:1px solid #475569;color:#f8fafc;border-radius:6px;padding:2px 8px;cursor:pointer;">x</button>
-    </div>
-    <form method="post" id="d7-modal-form" style="display:grid;gap:10px;">
-      <input type="hidden" name="action" id="d7-modal-action" value="set_appointment" />
-      <input type="hidden" name="lead_id" value="{{ current_card.id if current_card and current_card.id else '' }}" />
-      <label style="font-size:0.75rem;color:#94a3b8;">Time / Slot
-        <input type="text" name="slot_time" placeholder="e.g. 2:00 PM or Tomorrow 10 AM" style="width:100%;margin-top:4px;" />
-      </label>
-      <label style="font-size:0.75rem;color:#94a3b8;">Homeowner / Notes
-        <input type="text" name="homeowner" placeholder="Homeowner or callback note" style="width:100%;margin-top:4px;" />
-      </label>
-      <label style="display:flex;gap:6px;align-items:center;font-size:0.8rem;color:#cbd5e1;">
-        <input type="checkbox" name="human_override" value="1" /> Human Override (conflict / reset)
-      </label>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" onclick="d7CloseModal()" style="padding:7px 12px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#f8fafc;cursor:pointer;">Cancel</button>
-        <button type="submit" id="d7-modal-submit" style="padding:7px 14px;border-radius:8px;border:1px solid #16a34a;background:#15803d;color:#fff;font-weight:700;cursor:pointer;">Confirm</button>
-      </div>
-    </form>
-  </div>
-</div>
-<script>
-window.d7OpenModal = function(act) {
-  const m = document.getElementById("d7-action-modal");
-  const title = document.getElementById("d7-modal-title");
-  const inp = document.getElementById("d7-modal-action");
-  const sub = document.getElementById("d7-modal-submit");
-  if (!m || !inp) return;
-  inp.value = act;
-  if (act === "set_appointment") { title.textContent = "Appointment Set"; sub.textContent = "Save Appointment"; }
-  else if (act === "log_callback") { title.textContent = "Log Callback"; sub.textContent = "Save Callback"; }
-  else { title.textContent = "Reset Slot / Appointment"; sub.textContent = "Confirm Reset"; }
-  m.style.display = "flex";
-};
-window.d7CloseModal = function() {
-  const m = document.getElementById("d7-action-modal");
-  if (m) m.style.display = "none";
-};
-</script>
-
 </body>
 </html>
