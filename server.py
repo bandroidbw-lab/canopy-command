@@ -2963,9 +2963,11 @@ def d6_preview_routing(slug):
                 {"role": "D5", "label": "Inspector #2", "territory": "28150", "spread_hours": 1.5, "appointments": []},
             ],
         }
+    stage_zip = (t.get("zip") or (t.get("zips")[0] if isinstance(t.get("zips"), list) and t.get("zips") else "28150"))
     stage_scope = {
-        "zip": (t.get("zip") or (t.get("zips")[0] if isinstance(t.get("zips"), list) and t.get("zips") else "28150")),
+        "zip": stage_zip,
         "mode": "d6_preview",
+        "total_count": len(t.get("staged_pins") or []) or 2,
     }
     staged_pins = list(t.get("staged_pins") or [])
     if not staged_pins:
