@@ -2945,6 +2945,38 @@ def d2_stage():
         pass
     return render_template("d2_stage_pins.html", tenant=t, stage_scope=stage_scope, staged_pins=staged_pins, flash_msg=flash_msg)
 
+@app.route("/d6/preview-routing/<slug>")
+def d6_preview_routing(slug):
+    tenants_obj = TENANTS if "TENANTS" in globals() and isinstance(TENANTS, dict) else {}
+    t = tenants_obj.get(slug)
+    if not isinstance(t, dict):
+        t = next((v for v in tenants_obj.values() if isinstance(v, dict) and v.get("slug") == slug), None)
+    if not isinstance(t, dict):
+        t = {
+            "name": slug or "Preview Board",
+            "slug": slug or "preview",
+            "is_founding_partner": False,
+            "requires_stripe": False,
+            "payment_channel": "none",
+            "staged_routes": [
+                {"role": "D5", "label": "Inspector", "territory": "28150", "spread_hours": 1.0, "appointments": []},
+                {"role": "D5", "label": "Inspector #2", "territory": "28150", "spread_hours": 1.5, "appointments": []},
+            ],
+        }
+    stage_scope = {
+        "zip": (t.get("zip") or (t.get("zips")[0] if isinstance(t.get("zips"), list) and t.get("zips") else "28150")),
+        "mode": "d6_preview",
+    }
+    staged_pins = list(t.get("staged_pins") or [])
+    if not staged_pins:
+        staged_pins = [
+            {"address": "412 Oak Ridge Dr", "zip": stage_scope["zip"], "tag": "Preview - Canopy Clearance", "phone": ""},
+            {"address": "108 Pinecrest Ln", "zip": stage_scope["zip"], "tag": "Preview - Hazard Limb", "phone": ""},
+        ]
+    flash_msg = "D6 Read-Only Routing Preview (no purchase or billing side effects)."
+    return render_template("d2_stage_pins.html", tenant=t, stage_scope=stage_scope, staged_pins=staged_pins, flash_msg=flash_msg)
+
+
 def _haversine_miles(lat1, lon1, lat2, lon2):
     r_mi = 3958.8
     p1, p2 = math.radians(lat1), math.radians(lat2)
