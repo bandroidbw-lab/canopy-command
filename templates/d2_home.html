@@ -149,6 +149,54 @@
       line-height: 1.05;
     }
 
+  
+    /* Update 1: D2 Home split-screen right-half big buttons */
+    .d2-split-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: stretch;
+      margin: 10px 0;
+    }
+    .d2-split-left {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 18px;
+      color: #cbd5e1;
+      font-size: 0.9rem;
+    }
+    .d2-split-right {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 38px;
+      padding: 6px 0;
+    }
+    .d2-big-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 26px 24px;
+      border-radius: 14px;
+      font-size: 1.25rem;
+      font-weight: 800;
+      text-decoration: none;
+      text-align: center;
+      letter-spacing: 0.01em;
+    }
+    .d2-big-buy { background: #2563eb; border: 2px solid #60a5fa; color: #ffffff; }
+    .d2-big-route { background: #0f766e; border: 2px solid #2dd4bf; color: #f0fdfa; }
+    .d2-live-view-wrap, .d2-live-view-card, .live-badges { display: none !important; }
+    @media (max-width: 720px) {
+      .d2-split-actions { grid-template-columns: 1fr; gap: 16px; }
+      .d2-split-right { gap: 20px; }
+    }
+
   </style>
 </head>
 <body>
@@ -160,6 +208,7 @@
     </div>
     <a href="/d2/home">Home</a>
     <a href="/d2/buy-leads">Buy Leads</a>
+    <a href="/d2/stage">Routing</a>
     <a href="/d2/buy-leads?focus=add_canvasser">Add a Canvasser</a>
     <a href="/d2/d5-stage">Add an Inspector</a>
     <a href="/d2/reports">Reports</a>
@@ -280,13 +329,17 @@
       </div>
     </section>
   </div><main class="wrap">
-        <section class="card d2-action-row">
-      <div class="d2-action-pills"></div>
-      <div class="d2-action-center">
-        <a href="/d2/buy-leads" class="buy-leads-btn" style="display:flex;justify-content:center;align-items:center;width:56%;max-width:520px;min-width:240px;padding:9px 24px;font-size:0.94rem;">Buy Leads</a>
+        <section class="card d2-split-actions" aria-label="D2 Command Actions">
+      <div class="d2-split-left">
+        <div style="font-weight:800;font-size:1rem;color:#38bdf8;margin-bottom:6px;">Command Ready</div>
+        <div>Stack leads across multiple ZIPs or your Anchor Address, or skip straight to <strong>Routing</strong> anytime.</div>
+        <div style="margin-top:8px;font-size:0.82rem;color:#94a3b8;">All live views (D3, Inspectors D5, and Desk D7) now live on the <strong>Routing</strong> page.</div>
+      </div>
+      <div class="d2-split-right">
+        <a class="d2-big-btn d2-big-buy" href="/d2/buy-leads">Buy Leads</a>
+        <a class="d2-big-btn d2-big-route" href="/d2/stage">Routing</a>
       </div>
     </section>
-
     <div class="d2-live-view-wrap">
       <section id="d2-live-view" class="d2-live-view-card" aria-label="Live View">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">

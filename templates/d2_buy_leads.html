@@ -27,6 +27,17 @@
     .btn { padding: 7px 13px; border-radius: 8px; border: 1px solid #3b82f6; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; text-decoration: none; font-size: 0.84rem; display: inline-block; }
     .btn.secondary { background: #334155; border-color: #475569; }
     @media (max-width: 780px) { .grid-cols { grid-template-columns: 1fr 1fr; gap: 6px; } .col-hdr { display: none; } .topbar { padding: 8px 10px; } .btn { padding: 6px 10px; font-size: 0.8rem; } }
+  
+    /* Update 2: Single moving Buy button bar + running totals + Route button */
+    .floating-buy-bar {
+      position: sticky; top: 56px; z-index: 35;
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      background: #0f172a; border: 2px solid #0284c7; border-radius: 10px;
+      padding: 10px 14px; margin: 10px 0; box-shadow: 0 8px 24px rgba(2,6,23,0.55);
+    }
+    .btn-route-jump { background: #0f766e !important; border: 1px solid #2dd4bf !important; color: #f0fdfa !important; font-weight: 800; }
+    .zip-row [data-buy-link="1"] { display: none !important; }
+
   </style>
 </head>
 <body>
@@ -109,7 +120,7 @@
       </div>
 
       <!-- Inline ZIP Selection Summary (fixed between anchor and ZIP list) -->
-      <div id="zip-buy-bar" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;margin:10px 0 6px;">
+      <div id="zip-buy-bar" class="floating-buy-bar" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;margin:10px 0 6px;">
         <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:0.82rem;color:#cbd5e1;">
           <span><strong>Selected ZIP(s):</strong> <span id="sel-zip-label">None</span></span>
           <span><strong>Est. Drive Time:</strong> <span id="sel-drive-time">0 min</span></span>
@@ -119,7 +130,9 @@
           <button type="button" class="btn secondary" id="qty-minus" aria-label="Decrease leads">−</button>
           <input type="number" id="buy-lead-qty" value="10" min="1" max="500" style="width:68px;text-align:center;" />
           <button type="button" class="btn secondary" id="qty-plus" aria-label="Increase leads">+</button>
-          <button type="button" class="btn" id="buy-selected-btn">Buy Selected</button>
+          <span style="font-size:0.84rem;color:#cbd5e1;"><strong>Running Stack:</strong> <span id="stack-bought-total">{{ cod_preview.total_count if cod_preview is defined and cod_preview.total_count is defined else 0 }}</span> bought</span>
+          <button type="button" class="btn" id="buy-selected-btn">Buy</button>
+          <a href="/d2/stage" class="btn btn-route-jump" id="go-routing-btn">Route &rarr;</a>
         </div>
       </div>
 

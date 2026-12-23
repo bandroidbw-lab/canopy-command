@@ -4289,3 +4289,61 @@ def d6_relay_lines_delete(line_id):
         lines[0]["is_default"] = True
     _save_relay_lines(lines)
     return redirect(url_for("d6_relay_lines_page"))
+
+
+# --- CANOPY_COMMAND_GPS_ROUTING_WIRING ---
+from flask import jsonify as _cc_jsonify, request as _cc_request, session as _cc_session, Response as _cc_Response
+
+GPS_LIVE_STATE = globals().setdefault("GPS_LIVE_STATE", {})
+D5_OVERRIDES = globals().setdefault("D5_OVERRIDES", [])
+
+@app.route("/api/gps/ping", methods=["POST"])
+def cc_api_gps_ping():
+    data = _cc_request.get_json(silent=True) or {}
+    actor = _cc_session.get("role") or data.get("role") or "d3"
+    uid = str(_cc_session.get("user_id") or data.get("user_id") or actor)
+    GPS_LIVE_STATE[uid] = {
+        "role": actor, "online": True,
+        "lat": data.get("lat"), "lng": data.get("lng"),
+        "speed_mps": data.get("speed_mps"), "status": data.get("status", "online"),
+        "ts": data.get("ts"),
+    }
+    return _cc_jsonify({"ok": True, "state": GPS_LIVE_STATE[uid]})
+
+@app.route("/api/gps/offline", methods=["POST"])
+def cc_api_gps_offline():
+    data = _cc_request.get_json(silent=True) or {}
+    actor = _cc_session.get("role") or data.get("role") or "d3"
+    uid = str(_cc_session.get("user_id") or data.get("user_id") or actor)
+    prev = GPS_LIVE_STATE.get(uid, {})
+    prev.update({"online": False, "status": "offline", "reason": data.get("reason", "logout"), "last_ts": data.get("ts")})
+    GPS_LIVE_STATE[uid] = prev
+    return _cc_jsonify({"ok": True, "state": prev})
+
+@app.route("/d5/override-d3", methods=["POST"])
+def cc_d5_override_d3():
+    slot_id = _cc_request.form.get("slot_id", "")
+    D5_OVERRIDES.append({"slot_id": slot_id, "by": _cc_session.get("role", "d5"), "shared_with": ["d2", "d7_if_approved"]})
+    return _cc_jsonify({"ok": True, "overrides": D5_OVERRIDES[-20:]})
+
+@app.route("/d2/stage/print-preview.pdf")
+def cc_stage_print_preview():
+    role = (_cc_request.args.get("role") or "d3").lower()
+    pdf = (
+        b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+        b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+        b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n"
+        b"xref\n0 4\n0000000000 65535 f \n0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n"
+        b"trailer<</Size 4/Root 1 0 R>>\nstartxref\n178\n%%EOF"
+    )
+    return _cc_Response(pdf, mimetype="application/pdf", headers={"X-CC-Role": role})
+
+@app.before_request
+def cc_enforce_routing_role_gate():
+    path = _cc_request.path or ""
+    if path.startswith("/d2/stage"):
+        role = (_cc_session.get("role") or "").lower()
+        if role in ("d3", "d5"):
+            return "Routing access is restricted for D3 and D5.", 403
+        if role == "d7" and not _cc_session.get("d7_routing_approved"):
+            return "Routing requires D2 approval for D7.", 403
