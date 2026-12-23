@@ -4347,3 +4347,43 @@ def cc_enforce_routing_role_gate():
             return "Routing access is restricted for D3 and D5.", 403
         if role == "d7" and not _cc_session.get("d7_routing_approved"):
             return "Routing requires D2 approval for D7.", 403
+
+
+# --- CANOPY_COMMAND_PIN_BLOCK_WIRING ---
+import secrets as _cc_secrets
+import time as _cc_time
+
+ROLE_ACCESS_STATE = globals().setdefault("ROLE_ACCESS_STATE", {})
+
+@app.route("/d2/stage/role-pin", methods=["POST"])
+def cc_d2_issue_role_pin():
+    if (_cc_session.get("role") or "").lower() not in ("d2", "admin", ""):
+        return "Forbidden", 403
+    data = _cc_request.get_json(silent=True) or _cc_request.form
+    uid = str(data.get("user_id") or "").strip()
+    role = str(data.get("role") or "d3").lower()
+    if not uid:
+        return _cc_jsonify({"ok": False, "error": "missing user_id"}), 400
+    pin = f"{_cc_secrets.randbelow(900000) + 100000}"
+    expires_at = int(_cc_time.time()) + 86400  # 24 hours
+    st = ROLE_ACCESS_STATE.get(uid, {})
+    st.update({"role": role, "pin": pin, "pin_expires_at": expires_at, "blocked": st.get("blocked", False)})
+    ROLE_ACCESS_STATE[uid] = st
+    return _cc_jsonify({"ok": True, "user_id": uid, "state": st})
+
+@app.route("/d2/stage/role-block", methods=["POST"])
+def cc_d2_toggle_role_block():
+    if (_cc_session.get("role") or "").lower() not in ("d2", "admin", ""):
+        return "Forbidden", 403
+    data = _cc_request.get_json(silent=True) or _cc_request.form
+    uid = str(data.get("user_id") or "").strip()
+    blocked = str(data.get("blocked", "true")).lower() in ("1", "true", "yes")
+    if not uid:
+        return _cc_jsonify({"ok": False, "error": "missing user_id"}), 400
+    st = ROLE_ACCESS_STATE.get(uid, {})
+    st["blocked"] = blocked
+    if blocked:
+        st["pin"] = None
+        st["pin_expires_at"] = 0
+    ROLE_ACCESS_STATE[uid] = st
+    return _cc_jsonify({"ok": True, "user_id": uid, "state": st})

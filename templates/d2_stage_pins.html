@@ -470,6 +470,7 @@
           <div class="rt-role-row">
             <div style="display:flex;justify-content:space-between;gap:8px;">
               <a href="/d2/d3-live?id={{ d3.id }}"><strong>{{ d3.name }}</strong></a>
+              <span class="rt-pin-inline"><span id="pin-badge-d3-{{ d3.id }}" class="rt-pin-badge">PIN: {{ d3.pin or "24h" }}</span><button type="button" class="rt-btn-xs" onclick="ccIssueRolePin('{{ d3.id }}','d3')">Reset 24h PIN</button><button type="button" id="block-btn-d3-{{ d3.id }}" class="rt-btn-xs rt-btn-block" onclick="ccToggleRoleBlock('{{ d3.id }}','d3',true)">Block</button></span>
               <span>Drive: <strong class="cc-climb-drive" data-base="{{ d3.drive_min or 0 }}">{{ d3.drive_min or 0 }}m</strong></span>
             </div>
             <div class="rt-prog-track"><div class="rt-prog-fill" style="width:{{ d3.progress_pct or 0 }}%;"></div></div>
@@ -493,6 +494,7 @@
           <div class="rt-role-row">
             <div style="display:flex;justify-content:space-between;gap:8px;">
               <a href="/d2/d5-live?id={{ d5.id }}"><strong>{{ d5.name }}</strong></a>
+              <span class="rt-pin-inline"><span id="pin-badge-d5-{{ d5.id }}" class="rt-pin-badge">PIN: {{ d5.pin or "24h" }}</span><button type="button" class="rt-btn-xs" onclick="ccIssueRolePin('{{ d5.id }}','d5')">Reset 24h PIN</button><button type="button" id="block-btn-d5-{{ d5.id }}" class="rt-btn-xs rt-btn-block" onclick="ccToggleRoleBlock('{{ d5.id }}','d5',true)">Block</button></span>
               <span>Drive: <strong class="cc-climb-drive" data-base="{{ d5.drive_min or 0 }}">{{ d5.drive_min or 0 }}m</strong></span>
             </div>
             <div class="rt-prog-track"><div class="rt-prog-fill" style="width:{{ d5.progress_pct or 0 }}%;"></div></div>
@@ -559,6 +561,54 @@ setInterval(() => {
     el.textContent = (cur + 1) + 'm';
   });
 }, 60000);
+</script>
+
+
+<style>
+  .rt-pin-inline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.78rem; margin-top: 4px; }
+  .rt-pin-badge { background: #1e293b; border: 1px solid #475569; border-radius: 6px; padding: 2px 7px; font-family: monospace; color: #f8fafc; }
+  .rt-pin-badge.blocked { border-color: #ef4444; color: #fca5a5; }
+  .rt-btn-xs { padding: 3px 8px; font-size: 0.74rem; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; cursor: pointer; font-weight: 700; }
+  .rt-btn-block { border-color: #ef4444; color: #fca5a5; }
+  .rt-btn-unblock { border-color: #22c55e; color: #bbf7d0; }
+</style>
+<script>
+async function ccIssueRolePin(uid, role) {
+  const res = await fetch('/d2/stage/role-pin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: uid, role: role })
+  });
+  const data = await res.json();
+  if (!data.ok) return;
+  const badge = document.getElementById('pin-badge-' + role + '-' + uid);
+  if (badge) {
+    badge.classList.remove('blocked');
+    badge.textContent = 'PIN: ' + data.state.pin + ' (24h)';
+  }
+}
+
+async function ccToggleRoleBlock(uid, role, blockFlag) {
+  const res = await fetch('/d2/stage/role-block', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: uid, blocked: blockFlag })
+  });
+  const data = await res.json();
+  if (!data.ok) return;
+  const badge = document.getElementById('pin-badge-' + role + '-' + uid);
+  const btn = document.getElementById('block-btn-' + role + '-' + uid);
+  if (badge) {
+    badge.classList.toggle('blocked', !!data.state.blocked);
+    badge.textContent = data.state.blocked ? 'BLOCKED' : (data.state.pin ? 'PIN: ' + data.state.pin + ' (24h)' : 'PIN: None');
+  }
+  if (btn) {
+    const nextBlock = !data.state.blocked;
+    btn.textContent = nextBlock ? 'Block' : 'Unblock';
+    btn.className = 'rt-btn-xs ' + (nextBlock ? 'rt-btn-block' : 'rt-btn-unblock');
+    btn.setAttribute('onclick', `ccToggleRoleBlock('${uid}','${role}',${nextBlock})`);
+  }
+}
 </script>
 
 </body>
