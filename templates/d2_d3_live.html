@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Canopy Command — Canvasser Live</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
@@ -132,7 +131,6 @@
     }
     .gps-title { font-weight: 700; color: #38bdf8; white-space: nowrap; }
     .gps-stops { color: #cbd5e1; font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #route-map { width: 100%; flex: 1; min-height: 0; }
   
 @media (max-width: 640px) {
   body { overflow-x: hidden; }
@@ -268,22 +266,9 @@
       </div>
     </section>
 
-    <section class="gps-card">
-      <div class="gps-header">
-        <span class="gps-title">GPS Route Preview ({{ total_stops }} {{ 'Stop' if total_stops == 1 else 'Stops' }})</span>
-        <span class="gps-stops">
-          {% if stops and total_stops > 0 %}
-            {% for s in stops %}{{ s.stop_number or loop.index }}. {{ s.address }}{% if not loop.last %} &bull; {% endif %}{% endfor %}
-          {% else %}
-            No staged stops
-          {% endif %}
-        </span>
-      </div>
-      <div id="route-map"></div>
     </section>
   </main>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script>
     const hamOpen = document.getElementById("ham-open");
     const hamClose = document.getElementById("ham-close");
@@ -302,28 +287,6 @@
     const rawStops = {{ (stops if stops else []) | tojson }};
     const stopsData = rawStops.filter(s => typeof s.lat === "number" && typeof s.lng === "number");
 
-    const map = L.map("route-map");
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap"
-    }).addTo(map);
-
-    if (stopsData.length > 0) {
-      const latlngs = stopsData.map(s => [s.lat, s.lng]);
-      latlngs.forEach((pt, idx) => {
-        L.marker(pt).addTo(map).bindPopup(`${idx + 1}. ${stopsData[idx].address}`);
-      });
-      if (latlngs.length > 1) {
-        L.polyline(latlngs, { color: "#38bdf8", weight: 4 }).addTo(map);
-        map.fitBounds(latlngs, { padding: [20, 20] });
-      } else {
-        map.setView(latlngs[0], 14);
-      }
-    } else {
-      map.setView([37.4694, -105.8700], 12);
-    }
-
-    new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById("route-map"));
   </script>
 
 <div id="cc-help-modal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.75);z-index:2000;padding:16px;align-items:center;justify-content:center;">
