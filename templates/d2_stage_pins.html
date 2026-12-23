@@ -460,6 +460,17 @@
 
       <div class="rt-role-row" style="padding:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <div class="rt-role-row" style="padding:8px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong>Purchased ZIPs</strong>
+          <a class="btn secondary" href="/d2/buy-leads">Buy</a>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          {% for z in ['28150','28152','28073','28086','28090'] %}
+            <a class="btn secondary" style="padding:3px 8px;font-size:0.75rem;{% if stage_scope.zip == z %}border-color:#38bdf8;color:#38bdf8;{% endif %}" href="/d2/stage?zip={{ z }}">{{ z }}</a>
+          {% endfor %}
+        </div>
+      </div>
           <strong>D3 Routes</strong>
           <a class="btn secondary" href="/d2/buy-leads?focus=add_canvasser">+ Add</a>
         </div>
@@ -512,7 +523,6 @@
           <span>Appts / Calls</span>
           <strong>{{ d7_appts }} / {{ d7_calls }}</strong>
         </div>
-        <div class="rt-prog-track" style="height:6px;margin:3px 0;"><div class="rt-prog-fill" style="width:{{ d7_pct }}%;"></div></div>
         <div style="color:#94a3b8;font-size:0.74rem;">Callbacks {{ d7_totals.callbacks_set if d7_totals is defined else 0 }}</div>
       </div>
     </aside>
