@@ -4387,3 +4387,35 @@ def cc_d2_toggle_role_block():
         st["pin_expires_at"] = 0
     ROLE_ACCESS_STATE[uid] = st
     return _cc_jsonify({"ok": True, "user_id": uid, "state": st})
+
+
+# --- CANOPY_COMMAND_LOGIN_ACCESS_GATE ---
+@app.before_request
+def cc_enforce_login_access_state():
+    if (_cc_request.path or "") != "/login" or _cc_request.method != "POST":
+        return None
+    uid = str(
+        _cc_request.form.get("user_id")
+        or _cc_request.form.get("username")
+        or _cc_request.form.get("email")
+        or ""
+    ).strip()
+    if not uid:
+        return None
+    st = ROLE_ACCESS_STATE.get(uid)
+    if not st:
+        return None
+    if st.get("blocked"):
+        return "Account blocked by D2.", 403
+    submitted_pin = str(_cc_request.form.get("pin") or "").strip()
+    if submitted_pin:
+        active_pin = st.get("pin")
+        exp = int(st.get("pin_expires_at") or 0)
+        if not active_pin or submitted_pin != str(active_pin):
+            return "Invalid 24-hour PIN.", 403
+        if exp and int(_cc_time.time()) > exp:
+            st["pin"] = None
+            st["pin_expires_at"] = 0
+            ROLE_ACCESS_STATE[uid] = st
+            return "24-hour PIN expired. Ask D2 to reset your PIN on Routing.", 403
+    return None
