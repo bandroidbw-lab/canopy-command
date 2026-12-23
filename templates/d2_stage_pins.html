@@ -426,5 +426,140 @@
       document.getElementById("close-packet-btn").onclick = () => { modal.classList.remove("open"); };
     })();
   </script>
+
+<style>
+  /* Update 4: Routing Live View & Split Right Pane */
+  .rt-grid { display: grid; grid-template-columns: minmax(320px, 1.05fr) minmax(360px, 1.25fr); gap: 16px; align-items: start; margin-top: 14px; }
+  .rt-left, .rt-right { display: grid; gap: 12px; }
+  .rt-prog-track { width: 100%; height: 8px; border-radius: 999px; background: #ef4444; overflow: hidden; margin: 6px 0; }
+  .rt-prog-fill { height: 100%; background: #22c55e; transition: width 0.35s ease; }
+  .rt-metrics { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.78rem; color: #cbd5e1; }
+  .rt-role-row { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+  .rt-toggle-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .rt-cards-scroll { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
+  .rt-cards-scroll > * { flex: 0 0 min(420px, 85%); scroll-snap-align: start; }
+  .rt-pdf-box { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 12px; min-height: 240px; }
+  @media (max-width: 900px) { .rt-grid { grid-template-columns: 1fr; } }
+</style>
+<section class="card no-print" id="routing-live-workspace">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <strong>Routing Live View &amp; Stacked Totals</strong>
+    <div class="rt-toggle-bar" role="tablist" aria-label="Role Info Toggles">
+      <button type="button" class="btn secondary" onclick="ccSwitchRolePane('d3')">D3</button>
+      <button type="button" class="btn secondary" onclick="ccSwitchRolePane('d5')">D5</button>
+      <button type="button" class="btn secondary" onclick="ccSwitchRolePane('d7')">D7</button>
+    </div>
+  </div>
+  <div class="rt-grid">
+    <div class="rt-left">
+      <div class="rt-role-row">
+        <strong>Total Bought (Stacked by ZIP &amp; Anchor)</strong>
+        <div class="rt-metrics">
+          <span><strong>{{ stage_scope.total_count }}</strong> Total</span>
+          <span>Anchor: <strong>{{ stage_scope.anchor_address or 'Not set' }}</strong></span>
+          <span>ZIP: <strong>{{ stage_scope.zip or 'Multi' }}</strong></span>
+        </div>
+      </div>
+
+      <div class="rt-role-row">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>D3 Live Routes</strong>
+          <a class="btn secondary" href="/d2/buy-leads?focus=add_canvasser">+ Add Route</a>
+        </div>
+        {% for d3 in (d3_live_routes if d3_live_routes is defined else []) %}
+          <div class="rt-role-row">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <a href="/d2/d3-live?id={{ d3.id }}"><strong>{{ d3.name }}</strong></a>
+              <span>Drive: <strong class="cc-climb-drive" data-base="{{ d3.drive_min or 0 }}">{{ d3.drive_min or 0 }}m</strong></span>
+            </div>
+            <div class="rt-prog-track"><div class="rt-prog-fill" style="width:{{ d3.progress_pct or 0 }}%;"></div></div>
+            <div class="rt-metrics">
+              <span>Drops: <strong>{{ d3.drops or 0 }}</strong></span>
+              <span>Appts: <strong>{{ d3.appointments or 0 }}</strong></span>
+              <span>Callbacks: <strong>{{ d3.callbacks or 0 }}</strong></span>
+              <span>Left: <strong>{{ d3.drops_left or 0 }}</strong></span>
+              <span>Talk: <strong>{{ d3.talk_min or 0 }}m</strong></span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="rt-role-row">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>Inspectors (D5)</strong>
+          <a class="btn secondary" href="/d2/d5-stage">+ Add Route</a>
+        </div>
+        {% for d5 in (d5_live_routes if d5_live_routes is defined else []) %}
+          <div class="rt-role-row">
+            <div style="display:flex;justify-content:space-between;gap:8px;">
+              <a href="/d2/d5-live?id={{ d5.id }}"><strong>{{ d5.name }}</strong></a>
+              <span>Drive: <strong class="cc-climb-drive" data-base="{{ d5.drive_min or 0 }}">{{ d5.drive_min or 0 }}m</strong></span>
+            </div>
+            <div class="rt-prog-track"><div class="rt-prog-fill" style="width:{{ d5.progress_pct or 0 }}%;"></div></div>
+            <div class="rt-metrics">
+              <span>Sold: <strong>{{ d5.sold or 0 }}</strong></span>
+              <span>Not Sold: <strong>{{ d5.not_sold or 0 }}</strong></span>
+              <span>Reset Appts: <strong>{{ d5.reset_appts or 0 }}</strong></span>
+              <span>Callbacks: <strong>{{ d5.callbacks or 0 }}</strong></span>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <div class="rt-role-row">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>Desk (D7)</strong>
+          <a class="btn secondary" href="/d7/live">+ Add Desk</a>
+        </div>
+        {% for d7 in (d7_live_desks if d7_live_desks is defined else []) %}
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <a href="/d7/live?desk={{ d7.id }}"><strong>{{ d7.name }}</strong></a>
+            <span class="rt-metrics">
+              <span>Callbacks Set: <strong>{{ d7.callbacks_set or 0 }}</strong></span>
+              <span>Appts Set: <strong>{{ d7.appts_set or 0 }}</strong></span>
+              <span>Calls Made: <strong>{{ d7.calls_made or 0 }}</strong></span>
+            </span>
+          </div>
+        {% endfor %}
+        <div class="rt-metrics" style="border-top:1px solid #1e293b;padding-top:6px;">
+          <span>Callbacks Set: <strong>{{ d7_totals.callbacks_set if d7_totals is defined else 0 }}</strong></span>
+          <span>Appointments Set: <strong>{{ d7_totals.appts_set if d7_totals is defined else 0 }}</strong></span>
+          <span>Calls Made: <strong>{{ d7_totals.calls_made if d7_totals is defined else 0 }}</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="rt-right">
+      <div class="card" style="padding:12px;">
+        <div style="font-size:0.84rem;color:#94a3b8;margin-bottom:8px;">Active Role Cards (<span id="cc-role-label">D3</span>) — Scroll left/right</div>
+        <div class="rt-cards-scroll" id="cc-role-cards">
+          <div class="rt-role-row"><strong>Route Card Preview</strong><span style="font-size:0.82rem;color:#cbd5e1;">Synced to selected D3 / D5 / D7 toggle.</span></div>
+        </div>
+      </div>
+      <div class="rt-pdf-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong>Base Leads Printout, Drop Letters &amp; Notice PDF Preview</strong>
+          <button type="button" class="btn secondary" onclick="window.print()">Print</button>
+        </div>
+        <iframe id="cc-pdf-preview" src="/d2/stage/print-preview.pdf" title="PDF Preview" style="width:100%;height:210px;border:1px solid #334155;border-radius:8px;background:#0b1120;"></iframe>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+function ccSwitchRolePane(role) {
+  const lbl = document.getElementById('cc-role-label');
+  const frame = document.getElementById('cc-pdf-preview');
+  if (lbl) lbl.textContent = role.toUpperCase();
+  if (frame) frame.src = '/d2/stage/print-preview.pdf?role=' + encodeURIComponent(role);
+}
+setInterval(() => {
+  document.querySelectorAll('.cc-climb-drive').forEach((el) => {
+    const cur = parseInt(el.textContent, 10) || 0;
+    el.textContent = (cur + 1) + 'm';
+  });
+}, 60000);
+</script>
+
 </body>
 </html>

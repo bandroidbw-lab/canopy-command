@@ -50,3 +50,147 @@
     </div>
 </div>
 {% endblock %}
+<style>
+  .cc-vehicle-moving .cc-card-expanded { min-height: 56vh; font-size: 1.05rem; }
+  .cc-fold-divider { margin: 18px 0; padding: 8px 12px; border-top: 2px dashed #334155; color: #94a3b8; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+</style>
+
+<div id="cc-above-fold-anchor"></div>
+<div class="cc-fold-divider">Below the Fold — Live Map &amp; Route Recovery</div>
+<div id="cc-below-fold-anchor"></div>
+
+<script>
+(function () {
+  if (window.__ccGpsAutoFlipBound) return;
+  window.__ccGpsAutoFlipBound = true;
+
+  const MOVE_SPEED_MPS = 2.2;      // ~5 mph
+  const STOP_SPEED_MPS = 1.0;      // ~2 mph
+  const STOP_DEBOUNCE_MS = 6000;
+  const MANUAL_OVERRIDE_MS = 20000;
+  const MOVE_DIST_METERS = 15;
+
+  let watchId = null;
+  let lastCoords = null;
+  let stopTimer = null;
+  let manualUntil = 0;
+  let isMoving = false;
+
+  function findMapContainer() {
+    return document.querySelector('#gps-map, #route-map, .map-panel, .route-map-wrap, [data-map-fold]');
+  }
+
+  function findLeadCard() {
+    return document.querySelector('#lead-card, .lead-card, .route-card-wrap, .lead-card-screen-only');
+  }
+
+  function setFoldState(moving) {
+    if (Date.now() < manualUntil) return;
+    isMoving = moving;
+    const mapEl = findMapContainer();
+    const cardEl = findLeadCard();
+    document.body.classList.toggle('cc-vehicle-moving', moving);
+    if (cardEl) cardEl.classList.toggle('cc-card-expanded', moving);
+    if (!mapEl) return;
+
+    if (moving) {
+      mapEl.classList.add('cc-map-below-fold');
+      const foldAnchor = document.getElementById('cc-below-fold-anchor');
+      if (foldAnchor && mapEl.parentElement !== foldAnchor) {
+        foldAnchor.appendChild(mapEl);
+      }
+    } else {
+      mapEl.classList.remove('cc-map-below-fold');
+      const topAnchor = document.getElementById('cc-above-fold-anchor');
+      if (topAnchor && mapEl.parentElement !== topAnchor) {
+        topAnchor.prepend(mapEl);
+      }
+    }
+  }
+
+  function haversineMeters(a, b) {
+    const R = 6371000;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(b.latitude - a.latitude);
+    const dLon = toRad(b.longitude - a.longitude);
+    const lat1 = toRad(a.latitude);
+    const lat2 = toRad(b.latitude);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+
+  function sendPing(coords, status) {
+    const payload = JSON.stringify({
+      lat: coords.latitude,
+      lng: coords.longitude,
+      speed_mps: coords.speed ?? null,
+      heading: coords.heading ?? null,
+      accuracy_m: coords.accuracy ?? null,
+      status: status || (isMoving ? 'moving' : 'stopped'),
+      ts: new Date().toISOString()
+    });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/gps/ping', new Blob([payload], { type: 'application/json' }));
+    }
+  }
+
+  function stopTracking(reason) {
+    if (watchId !== null && navigator.geolocation) {
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+    }
+    if (stopTimer) {
+      clearTimeout(stopTimer);
+      stopTimer = null;
+    }
+    const payload = JSON.stringify({ status: 'offline', reason: reason || 'logout', ts: new Date().toISOString() });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('/api/gps/offline', new Blob([payload], { type: 'application/json' }));
+    }
+  }
+
+  function startTracking() {
+    if (!navigator.geolocation || watchId !== null) return;
+    watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const c = pos.coords;
+        let speed = typeof c.speed === 'number' && !Number.isNaN(c.speed) ? c.speed : null;
+        if (speed === null && lastCoords) {
+          const dt = Math.max((pos.timestamp - lastCoords.ts) / 1000, 1);
+          const dist = haversineMeters(lastCoords, c);
+          if (dist >= MOVE_DIST_METERS) speed = dist / dt;
+          else speed = 0;
+        }
+        lastCoords = { latitude: c.latitude, longitude: c.longitude, ts: pos.timestamp };
+
+        if (speed !== null && speed >= MOVE_SPEED_MPS) {
+          if (stopTimer) { clearTimeout(stopTimer); stopTimer = null; }
+          if (!isMoving) setFoldState(true);
+        } else if (speed !== null && speed <= STOP_SPEED_MPS && isMoving && !stopTimer) {
+          stopTimer = setTimeout(() => {
+            stopTimer = null;
+            setFoldState(false);
+          }, STOP_DEBOUNCE_MS);
+        }
+        sendPing(c, isMoving ? 'moving' : 'stopped');
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+    );
+  }
+
+  ['pointerdown', 'wheel', 'touchstart'].forEach((evt) => {
+    window.addEventListener(evt, () => { manualUntil = Date.now() + MANUAL_OVERRIDE_MS; }, { passive: true });
+  });
+
+  document.querySelectorAll('a[href*="logout"], form[action*="logout"], .logout-btn').forEach((el) => {
+    el.addEventListener('click', () => stopTracking('logout'));
+    el.addEventListener('submit', () => stopTracking('logout'));
+  });
+  window.addEventListener('pagehide', () => stopTracking('pagehide'));
+
+  if (document.body.dataset.clockedIn !== 'false') {
+    startTracking();
+  }
+})();
+</script>
