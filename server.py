@@ -4308,6 +4308,7 @@ def cc_api_gps_ping():
         "speed_mps": data.get("speed_mps"), "status": data.get("status", "online"),
         "ts": data.get("ts"),
     }
+    _cc_sync_gps_save(uid, st) if 'uid' in locals() and 'st' in locals() else None
     return _cc_jsonify({"ok": True, "state": GPS_LIVE_STATE[uid]})
 
 @app.route("/api/gps/offline", methods=["POST"])
@@ -4318,12 +4319,14 @@ def cc_api_gps_offline():
     prev = GPS_LIVE_STATE.get(uid, {})
     prev.update({"online": False, "status": "offline", "reason": data.get("reason", "logout"), "last_ts": data.get("ts")})
     GPS_LIVE_STATE[uid] = prev
+    _cc_sync_gps_save(uid, st) if 'uid' in locals() and 'st' in locals() else None
     return _cc_jsonify({"ok": True, "state": prev})
 
 @app.route("/d5/override-d3", methods=["POST"])
 def cc_d5_override_d3():
     slot_id = _cc_request.form.get("slot_id", "")
     D5_OVERRIDES.append({"slot_id": slot_id, "by": _cc_session.get("role", "d5"), "shared_with": ["d2", "d7_if_approved"]})
+    _cc_sync_d5_override_save(slot_id, 'd5') if 'slot_id' in locals() else None
     return _cc_jsonify({"ok": True, "overrides": D5_OVERRIDES[-20:]})
 
 @app.route("/d2/stage/print-preview.pdf")
@@ -4508,3 +4511,25 @@ def _cc_sync_d5_override_save(slot_id, override_by):
         "override_by": str(override_by),
         "shared_with": ["d2", "d7_if_approved"],
     })
+
+
+# --- CANOPY_COMMAND_GPS_OVERRIDE_AFTER_HOOK ---
+@app.after_request
+def cc_after_gps_override_supabase_sync(resp):
+    try:
+        if resp.status_code != 200:
+            return resp
+        p = _cc_request.path or ""
+        if p in ("/api/gps/ping", "/api/gps/offline"):
+            payload = resp.get_json(silent=True) or {}
+            st = payload.get("state")
+            if isinstance(st, dict):
+                uid = str(st.get("user_id") or _cc_session.get("user_id") or st.get("role") or "d3_default")
+                _cc_sync_gps_save(uid, st)
+        elif p == "/d5/override-d3":
+            data = _cc_request.get_json(silent=True) or _cc_request.form
+            slot_id = str((data or {}).get("slot_id") or (data or {}).get("id") or "default_slot")
+            _cc_sync_d5_override_save(slot_id, str(_cc_session.get("role") or "d5"))
+    except Exception:
+        pass
+    return resp
