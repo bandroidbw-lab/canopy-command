@@ -4368,7 +4368,7 @@ def cc_d2_issue_role_pin():
     expires_at = int(_cc_time.time()) + 86400  # 24 hours
     st = ROLE_ACCESS_STATE.get(uid, {})
     st.update({"role": role, "pin": pin, "pin_expires_at": expires_at, "blocked": st.get("blocked", False)})
-    ROLE_ACCESS_STATE[uid] = st
+    _cc_sync_role_access_save(uid, st)
     return _cc_jsonify({"ok": True, "user_id": uid, "state": st})
 
 @app.route("/d2/stage/role-block", methods=["POST"])
@@ -4385,7 +4385,7 @@ def cc_d2_toggle_role_block():
     if blocked:
         st["pin"] = None
         st["pin_expires_at"] = 0
-    ROLE_ACCESS_STATE[uid] = st
+    _cc_sync_role_access_save(uid, st)
     return _cc_jsonify({"ok": True, "user_id": uid, "state": st})
 
 
@@ -4402,7 +4402,7 @@ def cc_enforce_login_access_state():
     ).strip()
     if not uid:
         return None
-    st = ROLE_ACCESS_STATE.get(uid)
+    st = _cc_sync_role_access_load(uid)
     if not st:
         return None
     if st.get("blocked"):
@@ -4419,3 +4419,92 @@ def cc_enforce_login_access_state():
             ROLE_ACCESS_STATE[uid] = st
             return "24-hour PIN expired. Ask D2 to reset your PIN on Routing.", 403
     return None
+
+
+# --- CANOPY_COMMAND_SUPABASE_SYNC_HELPERS ---
+import os as _cc_sb_os
+import json as _cc_sb_json
+from urllib.parse import quote as _cc_url_quote
+
+def _cc_sb_cfg():
+    url = (_cc_sb_os.environ.get("SUPABASE_URL") or "").rstrip("/")
+    key = _cc_sb_os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or _cc_sb_os.environ.get("SUPABASE_KEY") or ""
+    if not url or not key:
+        return None, None
+    hdrs = {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        "Prefer": "resolution=merge-duplicates",
+    }
+    return url, hdrs
+
+def _cc_sb_upsert(table, payload):
+    url, hdrs = _cc_sb_cfg()
+    if not url:
+        return False
+    try:
+        r = _requests.post(
+            f"{url}/rest/v1/{table}",
+            headers=hdrs,
+            data=_cc_sb_json.dumps(payload),
+            timeout=4,
+        )
+        return r.status_code in (200, 201, 204)
+    except Exception:
+        return False
+
+def _cc_sb_get_one(table, pk_col, pk_val):
+    url, hdrs = _cc_sb_cfg()
+    if not url:
+        return None
+    try:
+        q = _cc_url_quote(str(pk_val), safe="")
+        r = _requests.get(
+            f"{url}/rest/v1/{table}?{pk_col}=eq.{q}&limit=1",
+            headers=hdrs,
+            timeout=4,
+        )
+        if r.status_code == 200 and r.json():
+            return r.json()[0]
+    except Exception:
+        pass
+    return None
+
+def _cc_sync_role_access_save(uid, st):
+    ROLE_ACCESS_STATE[uid] = st
+    _cc_sb_upsert("role_access_state", {
+        "user_id": uid,
+        "role": st.get("role") or "d3",
+        "pin": st.get("pin"),
+        "pin_expires_at": int(st.get("pin_expires_at") or 0),
+        "blocked": bool(st.get("blocked", False)),
+    })
+
+def _cc_sync_role_access_load(uid):
+    row = _cc_sb_get_one("role_access_state", "user_id", uid)
+    if row:
+        ROLE_ACCESS_STATE[uid] = row
+        return row
+    return ROLE_ACCESS_STATE.get(uid)
+
+def _cc_sync_gps_save(uid, st):
+    GPS_LIVE_STATE[uid] = st
+    _cc_sb_upsert("gps_live_state", {
+        "user_id": uid,
+        "role": st.get("role") or "d3",
+        "online": bool(st.get("online", False)),
+        "status": st.get("status") or "offline",
+        "lat": st.get("lat"),
+        "lng": st.get("lng"),
+        "speed_mps": st.get("speed_mps"),
+        "reason": st.get("reason"),
+        "last_ts": st.get("last_ts") or st.get("ts"),
+    })
+
+def _cc_sync_d5_override_save(slot_id, override_by):
+    _cc_sb_upsert("d5_overrides", {
+        "slot_id": str(slot_id),
+        "override_by": str(override_by),
+        "shared_with": ["d2", "d7_if_approved"],
+    })
