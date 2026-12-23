@@ -4326,7 +4326,6 @@ def cc_api_gps_offline():
 def cc_d5_override_d3():
     slot_id = _cc_request.form.get("slot_id", "")
     D5_OVERRIDES.append({"slot_id": slot_id, "by": _cc_session.get("role", "d5"), "shared_with": ["d2", "d7_if_approved"]})
-    _cc_sync_d5_override_save(slot_id, 'd5') if 'slot_id' in locals() else None
     return _cc_jsonify({"ok": True, "overrides": D5_OVERRIDES[-20:]})
 
 @app.route("/d2/stage/print-preview.pdf")
