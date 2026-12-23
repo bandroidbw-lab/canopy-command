@@ -165,7 +165,6 @@
           <strong style="color:#e2e8f0;font-size:0.88rem;">Route GPS Map &middot; {{ stage_scope.city }} ({{ stage_scope.zip }})</strong>
           <button type="button" class="btn secondary" id="gps-close-btn" style="display:none;">Close Map</button>
         </div>
-        <div id="gps-pin-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;font-size:0.82rem;color:#cbd5e1;"></div>
       </div>
     </section>
 
@@ -360,8 +359,6 @@
         hazard: "Verified canopy hazard / concern tree flagged for inspection."
       }];
 
-      const pinList = document.getElementById("gps-pin-list");
-      pinList.innerHTML = stops.map(s => `<div style="background:#162032;border:1px solid #334155;border-radius:8px;padding:8px;"><strong>Stop ${s.stop}</strong><br/>${s.address}<br/><span style="color:#94a3b8;">ZIP ${s.zip}</span></div>`).join("");
 
       const gpsBox = document.getElementById("gps-map-box");
       const gpsExpand = document.getElementById("gps-expand-btn");
