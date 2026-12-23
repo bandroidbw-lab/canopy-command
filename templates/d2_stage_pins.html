@@ -145,29 +145,6 @@
       {% endif %}
     </section>
 
-    <section class="card">
-      <h3 style="margin:0 0 6px;color:#38bdf8;">Route Pins &amp; Carry-Over Metrics</h3>
-      <div style="font-size:0.86rem;color:#cbd5e1;">Routing handles individual property addresses automatically for <strong>{{ stage_scope.city }}</strong> ({{ stage_scope.zip }}{% if stage_scope.radius_mi %} &middot; {{ stage_scope.radius_mi }} mi{% endif %}).</div>
-    </section>
-
-    <section class="card no-print" style="margin-top:14px;">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-        <div style="font-size:0.86rem;color:#cbd5e1;">
-          <strong>Route Metrics:</strong>
-          Est. Drive Time <span id="route-drive-time">0 min</span> &middot;
-          Distance <span id="route-miles">0.0 mi</span> &middot;
-          <a href="/d2/buy-leads" style="color:#38bdf8;text-decoration:none;font-weight:700;">Buy More Leads</a>
-        </div>
-        <button type="button" class="btn secondary" id="gps-expand-btn">Expand GPS Map</button>
-      </div>
-      <div id="gps-map-box" class="gps-box" style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong style="color:#e2e8f0;font-size:0.88rem;">Route GPS Map &middot; {{ stage_scope.city }} ({{ stage_scope.zip }})</strong>
-          <button type="button" class="btn secondary" id="gps-close-btn" style="display:none;">Close Map</button>
-        </div>
-      </div>
-    </section>
-
     <section class="card lead-card-screen-only" style="margin-top:14px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
