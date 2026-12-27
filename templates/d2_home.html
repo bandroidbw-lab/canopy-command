@@ -197,6 +197,25 @@
       .d2-split-right { gap: 20px; }
     }
 
+  
+    .cc-home-stack { max-width:520px; margin:0 auto; padding:14px 12px 24px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+    .cc-hero-row { width:100%; display:grid; grid-template-columns:minmax(78px,104px) 1fr minmax(78px,104px); gap:8px; align-items:center; }
+    .cc-clock-box { text-align:center; min-width:0; }
+    .cc-clock-time { font-size:clamp(1.25rem,5.5vw,2rem); font-weight:800; line-height:1.1; white-space:nowrap; }
+    .cc-clock-date { font-size:clamp(0.72rem,3vw,0.88rem); color:#94a3b8; margin-top:4px; }
+    .cc-tumbler { display:flex; flex-direction:column; align-items:center; gap:3px; width:100%; }
+    .cc-tumbler button { width:100%; padding:2px 0; font-size:0.65rem; border-radius:6px; border:1px solid #334155; background:#0f172a; color:#94a3b8; cursor:pointer; }
+    .cc-tumbler-win { width:100%; height:84px; overflow:hidden; border-radius:10px; border:1px solid #1e293b; background:#0b1220; }
+    .cc-tumbler-track { display:flex; flex-direction:column; transition:transform 550ms cubic-bezier(0.22,1,0.36,1); }
+    .cc-tumbler-slot { height:42px; flex:0 0 42px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:0.72rem; line-height:1.15; border-bottom:1px solid rgba(148,163,184,0.12); }
+    .cc-tumbler-slot:last-child { border-bottom:none; }
+    #d2-scoreboard.cc-sb-compact { width:100%; max-width:420px; padding:6px 8px !important; border-radius:10px; }
+    #d2-scoreboard.cc-sb-compact .d2-scoreboard-grid { grid-template-columns:repeat(5,minmax(0,1fr)) !important; gap:4px !important; max-width:none !important; }
+    #d2-scoreboard.cc-sb-compact .d2-score-tile span:last-child { font-size:0.95rem !important; }
+    .cc-btn-stack { width:100%; max-width:280px; display:flex; flex-direction:column; gap:10px; margin-top:4px; }
+    .cc-action-link { display:flex; align-items:center; justify-content:center; min-height:44px; padding:10px 16px; border-radius:10px; font-weight:800; font-size:1rem; text-decoration:none; color:#f8fafc; background:#1e293b; border:1px solid #334155; }
+    .cc-action-link--buy { background:#2563eb; border-color:#60a5fa; }
+
   </style>
 </head>
 <body>
@@ -207,10 +226,6 @@
       <button type="button" id="ham-close" class="ham-btn">&times;</button>
     </div>
     <a href="/d2/home">Home</a>
-    <a href="/d2/buy-leads">Buy Leads</a>
-    <a href="/d2/stage">Routing</a>
-    <a href="/d2/buy-leads?focus=add_canvasser">Add a Canvasser</a>
-    <a href="/d2/d5-stage">Add an Inspector</a>
     <a href="/d2/reports">Reports</a>
     <a href="/d2/account">Account</a>
     <a href="/d2/help">Help</a>
@@ -294,7 +309,25 @@
     {% set v_pend = (v_light == 'pending') %}
     
 
-    <section id="d2-scoreboard" aria-label="Scoreboard" style="background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;">
+    <main class="cc-home-stack">
+    <section class="cc-hero-row" aria-label="Time and weather tumblers">
+      <div class="cc-tumbler" data-kind="hours">
+        <button type="button" data-dir="-1" aria-label="Earlier 2 hours">&#9650;</button>
+        <div class="cc-tumbler-win"><div class="cc-tumbler-track" id="ccHourTrack"></div></div>
+        <button type="button" data-dir="1" aria-label="Later 2 hours">&#9660;</button>
+      </div>
+      <div class="cc-clock-box">
+        <div class="cc-clock-time" id="ccClockTime">--:--</div>
+        <div class="cc-clock-date" id="ccClockDate">---</div>
+      </div>
+      <div class="cc-tumbler" data-kind="days">
+        <button type="button" data-dir="-1" aria-label="Previous 2 days">&#9650;</button>
+        <div class="cc-tumbler-win"><div class="cc-tumbler-track" id="ccDayTrack"></div></div>
+        <button type="button" data-dir="1" aria-label="Next 2 days">&#9660;</button>
+      </div>
+    </section>
+
+    <section id="d2-scoreboard" class="cc-sb-compact" aria-label="Scoreboard" style="background:#0b1220;border:1px solid #1e293b;border-radius:12px;padding:12px 14px;">
       <div style="position:relative;display:flex;align-items:center;justify-content:center;margin-bottom:8px;"><span style="font-size:0.75rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Scoreboard</span><span style="position:absolute;right:0;font-size:0.74rem;color:#64748b;">Today&rsquo;s territory totals</span></div>
       {% set t_obj = tenant if tenant is defined and tenant else {} %}
       {% set sb = t_obj.get('scoreboard') if t_obj.get('scoreboard') is mapping else {} %}
@@ -328,108 +361,14 @@
         </div>
       </div>
     </section>
-  </div><main class="wrap">
-        <section class="card d2-split-actions" aria-label="D2 Command Actions">
-      <div class="d2-split-left">
-        <div style="font-weight:800;font-size:1rem;color:#38bdf8;margin-bottom:6px;">Command Ready</div>
-        <div>Stack leads across multiple ZIPs or your Anchor Address, or skip straight to <strong>Routing</strong> anytime.</div>
-        <div style="margin-top:8px;font-size:0.82rem;color:#94a3b8;">All live views (D3, Inspectors D5, and Desk D7) now live on the <strong>Routing</strong> page.</div>
-      </div>
-      <div class="d2-split-right">
-        <a class="d2-big-btn d2-big-buy" href="/d2/buy-leads">Buy Leads</a>
-        <a class="d2-big-btn d2-big-route" href="/d2/stage">Routing</a>
-      </div>
-    </section>
-    <div class="d2-live-view-wrap">
-      <section id="d2-live-view" class="d2-live-view-card" aria-label="Live View">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-          <span style="font-size:0.88rem;font-weight:800;letter-spacing:0.05em;text-transform:uppercase;color:#38bdf8;">Live View</span>
-        </div>
-        {% set _t = tenant if tenant is defined and tenant else {} %}
-        {% set _c = canvasser_stats if canvasser_stats is defined and canvasser_stats else {} %}
-        {% set _i = inspector_stats if inspector_stats is defined and inspector_stats else {} %}
-        {% set drops_v = _c.get('drops', _t.get('drops_today', _t.get('doors_today', 0))) %}
-        {% set appts_v = _c.get('appointments_set', _t.get('appointments_set_today', _t.get('inspections_today', 0))) %}
-        {% set c_cb_v = _c.get('callbacks', _t.get('canvasser_callbacks_today', 0)) %}
-        {% set sold_v = _i.get('sold', _t.get('sold_today', 0)) %}
-        {% set i_cb_v = _i.get('callbacks', _t.get('inspector_callbacks_today', 0)) %}
-        {% set resets_v = _i.get('resets', _t.get('resets_today', 0)) %}
-        <div class="d2-role-blocks">
-          <div class="d2-role-block">
-            <a href="/d2/d3-live" class="d2-role-btn">Canvasser</a>
-            <div class="d2-role-metrics-line">
-              <span>Drops: <strong>{{ drops_v }}</strong></span>
-              <span>Appointments Set: <strong>{{ appts_v }}</strong></span>
-              <span>Callbacks: <strong>{{ c_cb_v }}</strong></span>
-            </div>
-          </div>
-          <div class="d2-role-block">
-            <a href="/d2/d5-live" class="d2-role-btn">Inspector</a>
-            <div class="d2-role-metrics-line">
-              <span>Staged: <strong>{{ _i.get('staged', 0) }}</strong></span>
-              <span>Sold: <strong>{{ sold_v }}</strong></span>
-              <span>Callbacks: <strong>{{ i_cb_v }}</strong></span>
-              <span>Resets: <strong>{{ resets_v }}</strong></span>
-            </div>
-          </div>
 
-          {% set _d_stats = _t.get('desk_stats') if _t.get('desk_stats') is mapping else {} %}
-          {% set _d_acc = _t.get('d7_access') if _t.get('d7_access') is mapping else {} %}
-          {% set _d_perms = _d_acc.get('permissions') if _d_acc.get('permissions') is mapping else {} %}
-          <div class="d2-role-block" id="d2-desk-live-row">
-            <a href="/d7/live" class="d2-role-btn">Desk</a>
-            <div class="d2-role-metrics-line">
-              <span>Calls: <strong>{{ _d_stats.get('calls', 0) }}</strong></span>
-              <span>Callbacks: <strong>{{ _d_stats.get('callbacks', 0) }}</strong></span>
-              <span>Appointments Set: <strong>{{ _d_stats.get('appointments_set', 0) }}</strong></span>
-              <span>Sold: <strong>{{ _d_stats.get('sold', 0) }}</strong></span>
-            </div>
-            <details style="margin-top:6px;font-size:0.78rem;">
-              <summary style="cursor:pointer;color:#38bdf8;font-weight:700;">Desk Controls</summary>
-              <form method="post" action="/d2/d7-access" id="d2-d7-access-form" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;">
-                <input type="hidden" name="slug" value="{{ _t.get('slug', '') }}" />
-                <label><input type="checkbox" name="blocked" {% if _d_acc.get('blocked') %}checked{% endif %} /> Block D7</label>
-                <label><input type="checkbox" name="can_followup" {% if _d_perms.get('can_followup', True) %}checked{% endif %} /> Follow-up</label>
-                <label><input type="checkbox" name="can_buy_leads" {% if _d_perms.get('can_buy_leads') %}checked{% endif %} /> Buy Leads</label>
-                <label><input type="checkbox" name="can_route" {% if _d_perms.get('can_route') %}checked{% endif %} /> Route</label>
-                <label><input type="checkbox" name="can_assign_crews" {% if _d_perms.get('can_assign_crews') %}checked{% endif %} /> Crews</label>
-                <button type="submit" style="padding:3px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f8fafc;cursor:pointer;">Save</button>
-              </form>
-            </details>
-          </div>
-
-        {% if stacked_routes %}
-        <div class="d2-stacked-operatives" style="display:grid;gap:8px;margin-top:10px;">
-          {% for r in stacked_routes %}
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#0f172a;border:1px solid #334155;border-radius:8px;padding:8px 12px;font-size:0.84rem;">
-            <div>
-              <strong style="color:#f8fafc;">{{ r.get("label") }}</strong>
-              <span style="color:#94a3b8;">&middot; {{ r.get("territory") }}{% if r.get("total_time") %} &middot; Drive {{ r.get("drive_time") }} &middot; Total {{ r.get("total_time") }}{% endif %}</span>
-              {% if r.get("pin") %}<span style="color:#38bdf8;margin-left:8px;">PIN {{ r.get("pin") }}</span>{% endif %}
-            </div>
-            {% if r.get("role") == "D3" %}
-            <div style="display:flex;gap:12px;">
-              <span>Drops: <strong>{{ r.get("remaining_drops", r.get("lead_qty", 0)) }}</strong></span>
-              <span>Appointments Set: <strong>{{ r.get("appointments_set", 0) }}</strong></span>
-              <span>Callbacks: <strong>{{ r.get("callbacks", 0) }}</strong></span>
-            </div>
-            {% else %}
-            <div style="display:flex;gap:12px;">
-              <span>Staged: <strong>{{ r.get("staged_count", 0) }}</strong></span>
-              <span>Sold: <strong>{{ r.get("sold", 0) }}</strong></span>
-              <span>Callbacks: <strong>{{ r.get("callbacks", 0) }}</strong></span>
-              <span>Resets: <strong>{{ r.get("resets", 0) }}</strong></span>
-            </div>
-            {% endif %}
-          </div>
-          {% endfor %}
-        </div>
-        {% endif %}
-        </div>
-      </section>
-    </div>
-
-    </main>
+    <nav class="cc-btn-stack" aria-label="Primary actions">
+      <a class="cc-action-link cc-action-link--buy" href="/d2/buy-leads">Buy</a>
+      <a class="cc-action-link" href="/d2/d3-live">Canvasser</a>
+      <a class="cc-action-link" href="/d2/d5-live">Inspector</a>
+      <a class="cc-action-link" href="/d7/live">Desk</a>
+    </nav>
+  </main>
 
   <script>
     const ho = document.getElementById("ham-open"), hc = document.getElementById("ham-close"), hd = document.getElementById("ham-drawer"), hb = document.getElementById("ham-backdrop");
@@ -474,5 +413,54 @@
       setInterval(tick, 15000);
     })();
   </script>
+
+<script>
+(function () {
+  const TZ = "America/New_York";
+  const hours = [
+    { l: "8 AM", t: "48°" }, { l: "9 AM", t: "50°" }, { l: "10 AM", t: "51°" }, { l: "11 AM", t: "52°" },
+    { l: "12 PM", t: "53°" }, { l: "1 PM", t: "54°" }, { l: "2 PM", t: "53°" }, { l: "3 PM", t: "51°" }
+  ];
+  const days = [
+    { l: "Sun", t: "52°/38°" }, { l: "Mon", t: "50°/36°" }, { l: "Tue", t: "49°/35°" }, { l: "Wed", t: "52°/38°" },
+    { l: "Thu", t: "50°/38°" }, { l: "Fri", t: "52°/38°" }, { l: "Sat", t: "50°/38°" }, { l: "Sun+", t: "51°/37°" }
+  ];
+  const state = { hours: 0, days: 0 };
+  function paint(track, list, off) {
+    if (!track) return;
+    const pair = [list[(off % list.length + list.length) % list.length], list[(off + 1) % list.length]];
+    track.style.transform = "rotateX(34deg)";
+    requestAnimationFrame(() => {
+      track.innerHTML = pair.map(x => `<div class="cc-tumbler-slot"><strong>${x.l}</strong><span>${x.t}</span></div>`).join("");
+      requestAnimationFrame(() => { track.style.transform = "rotateX(0deg)"; });
+    });
+  }
+  function tick() {
+    const now = new Date();
+    const tEl = document.getElementById("ccClockTime");
+    const dEl = document.getElementById("ccClockDate");
+    if (tEl) tEl.textContent = now.toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+    if (dEl) dEl.textContent = now.toLocaleDateString("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" });
+  }
+  document.querySelectorAll(".cc-tumbler button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const kind = btn.closest(".cc-tumbler").dataset.kind;
+      const dir = Number(btn.dataset.dir);
+      if (kind === "hours") {
+        state.hours = (state.hours + dir * 2 + hours.length) % hours.length;
+        paint(document.getElementById("ccHourTrack"), hours, state.hours);
+      } else {
+        state.days = (state.days + dir * 2 + days.length) % days.length;
+        paint(document.getElementById("ccDayTrack"), days, state.days);
+      }
+    });
+  });
+  tick();
+  setInterval(tick, 15000);
+  paint(document.getElementById("ccHourTrack"), hours, 0);
+  paint(document.getElementById("ccDayTrack"), days, 0);
+})();
+</script>
+
 </body>
 </html>
