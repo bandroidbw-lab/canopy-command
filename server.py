@@ -2668,7 +2668,77 @@ def d2_buy_leads():
         "hazard_count": a_haz,
         "concern_count": a_con,
     }
+    vault_state = _d2_vault_state_for_tenant(t)
+    if request.method == "POST":
+        payload = request.get_json(silent=True) or request.form or {}
+        mode = str(payload.get("mode") or "anchor").strip().lower()
+        qty = max(1, min(500, int(payload.get("qty") or 10)))
+        street = str(payload.get("street") or "").strip()
+        city_in = str(payload.get("city") or "").strip()
+        state_in = str(payload.get("state") or "NC").strip()
+        zip_in = re.sub(r"\D+", "", str(payload.get("zip") or ""))[:5]
+        if mode == "zip":
+            target_zip = zip_in or "28150"
+            row = _mk_row(target_zip)
+            haz_cnt = min(qty, row["hazard_count"]) if row["hazard_count"] else qty
+            trim_cnt = max(0, qty - haz_cnt)
+            item = {
+                "id": f"zip-{target_zip}-{int(time.time() * 1000)}",
+                "kind": "zip",
+                "zip": target_zip,
+                "leads": qty,
+                "hazard": haz_cnt,
+                "trims": trim_cnt,
+                "hint_zip": _closest_route_zip(target_zip, city_map.get(target_zip, "")),
+            }
+        else:
+            target_zip = zip_in or a_zip or "28150"
+            haz_cnt = max(1, int(round(qty * 0.6)))
+            trim_cnt = max(0, qty - haz_cnt)
+            item = {
+                "id": f"anchor-{target_zip}-{int(time.time() * 1000)}",
+                "kind": "anchor",
+                "address": street or anchor_addr or "Anchor Address",
+                "city": city_in or a_city,
+                "state": state_in or "NC",
+                "zip": target_zip,
+                "leads": qty,
+                "hazard": haz_cnt,
+                "trims": trim_cnt,
+                "hint_zip": _closest_route_zip(target_zip, city_in or a_city),
+            }
+        billing_eval = _evaluate_d2_cod_billing(qty, t)
+        tid = str(t.get("id") or t.get("slug") or t.get("short_name") or "baileys").strip().lower()
+        store = _load_vault_store()
+        vault_state["items"].append(item)
+        rd = vault_state.get("re_drops") or {}
+        missed_delta = max(0, int(payload.get("missed_delta") or 0))
+        if missed_delta:
+            rd["count"] = int(rd.get("count") or 0) + missed_delta
+            rd["hint_zip"] = item["hint_zip"]
+            vault_state["re_drops"] = rd
+        vault_state["sticky_zip"] = item["hint_zip"]
+        store[tid] = vault_state
+        _save_vault_store(store)
+        if request.is_json:
+            return jsonify({
+                "ok": True,
+                "item": item,
+                "re_drops": vault_state["re_drops"],
+                "sticky_zip": vault_state["sticky_zip"],
+                "billing": billing_eval,
+            })
+        return redirect(url_for("d2_buy_leads"))
+
     cod_preview = _evaluate_d2_cod_billing(a_tot, t)
+    vault_items_newest_first = list(reversed(vault_state.get("items") or []))
+    route_zips = [
+        {"zip": "28150", "city": "Shelby", "hazard": h_map.get("28150", 0), "trims": c_map.get("28150", 0)},
+        {"zip": "28152", "city": "Shelby", "hazard": h_map.get("28152", 0), "trims": c_map.get("28152", 0)},
+        {"zip": "28073", "city": "Grover", "hazard": h_map.get("28073", 0), "trims": c_map.get("28073", 0)},
+        {"zip": "28086", "city": "Kings Mountain", "hazard": h_map.get("28086", 0), "trims": c_map.get("28086", 0)},
+        {"zip": "28090", "city": "Lawndale", "hazard": h_map.get("28090", 0), "trims": c_map.get("28090", 0)},
+    ]
     return render_template(
         "d2_buy_leads.html",
         tenant=t,
@@ -2676,6 +2746,10 @@ def d2_buy_leads():
         shelby_rows=shelby_rows,
         adjoining_rows=adjoining_rows,
         cod_preview=cod_preview,
+        vault_items=vault_items_newest_first,
+        re_drops=vault_state.get("re_drops") or {"count": 0, "hint_zip": "28150"},
+        sticky_zip=vault_state.get("sticky_zip") or "28150",
+        route_zips=route_zips,
     )
 
 @app.route("/d2/cancel-preview")
@@ -2686,6 +2760,67 @@ def d2_cancel_preview():
     return jsonify(_build_d2_final_settlement(t))
 
 
+
+import json as _vault_json
+import time
+
+_VAULT_STORE_FILE = Path(__file__).resolve().parent / "data" / "d2_vault_store.json"
+_ROUTE_PROXIMITY_MAP = {
+    "28150": "28150",
+    "28152": "28152",
+    "28073": "28073",
+    "28086": "28086",
+    "28090": "28090",
+}
+
+def _load_vault_store():
+    try:
+        if _VAULT_STORE_FILE.exists():
+            data = _vault_json.loads(_VAULT_STORE_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {}
+
+def _save_vault_store(data):
+    try:
+        _VAULT_STORE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _VAULT_STORE_FILE.write_text(_vault_json.dumps(data, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+def _closest_route_zip(zip_code: str, city_name: str = "") -> str:
+    z = re.sub(r"\D+", "", str(zip_code or ""))[:5]
+    if z in _ROUTE_PROXIMITY_MAP:
+        return z
+    c = (city_name or "").strip().lower()
+    if "grover" in c:
+        return "28073"
+    if "kings" in c or "mountain" in c:
+        return "28086"
+    if "lawndale" in c:
+        return "28090"
+    if z.startswith("281"):
+        return "28152" if z.endswith("2") else "28150"
+    return "28150"
+
+def _d2_vault_state_for_tenant(tenant_obj: dict) -> dict:
+    tid = str(tenant_obj.get("id") or tenant_obj.get("slug") or tenant_obj.get("short_name") or "baileys").strip().lower()
+    store = _load_vault_store()
+    entry = store.get(tid)
+    if not isinstance(entry, dict):
+        entry = {
+            "items": [],
+            "re_drops": {"id": "redrops-main", "kind": "redrops", "count": 0, "hint_zip": "28150", "updated_at": ""},
+            "sticky_zip": "28150",
+        }
+        store[tid] = entry
+        _save_vault_store(store)
+    entry.setdefault("items", [])
+    entry.setdefault("re_drops", {"id": "redrops-main", "kind": "redrops", "count": 0, "hint_zip": "28150", "updated_at": ""})
+    entry.setdefault("sticky_zip", "28150")
+    return entry
 
 def _parse_appt_sort_key(time_str):
     s = str(time_str or "").strip().upper()
