@@ -2918,10 +2918,10 @@ def _save_vault_store(data):
     try:
         body = _vault_json.dumps(payload).encode("utf-8")
         req = _vault_urlreq.Request(f"{table_url}?on_conflict=tenant_key", data=body, headers=hdrs, method="POST")
-        with _vault_urlreq.urlopen(req, timeout=5):
-            pass
-    except Exception:
-        pass
+        with _vault_urlreq.urlopen(req, timeout=5) as resp:
+            resp.read()
+    except Exception as exc:
+        print(f"[vault_save] supabase upsert failed: {exc}")
 
 def _d2_tenant_reserved_zips(tenant_id):
     tkey = _vault_tenant_key(tenant_id)
