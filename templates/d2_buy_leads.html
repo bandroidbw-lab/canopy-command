@@ -154,7 +154,8 @@
 
     <section class="workspace-box" id="workspace-box" aria-label="Purchase Workspace">
       <div id="workspace-zip-header" style="display:none;font-weight:800;font-size:1rem;color:#38bdf8;"></div>
-      <div id="anchor-inputs-wrap">
+
+      <div id="anchor-inputs-wrap" style="display:none;">
         <div class="addr-grid">
           <input type="text" id="addr-street" list="addr-helper-list" placeholder="Street address" value="{{ anchor_state.anchor_address if anchor_state else '' }}" />
           <input type="text" id="addr-city" placeholder="City" />
@@ -168,22 +169,43 @@
           <option value="101 N Piedmont Ave, Kings Mountain, NC 28086">
           <option value="120 S Main St, Lawndale, NC 28090">
         </datalist>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button type="button" class="btn secondary" id="addr-submit-btn">Submit Address</button>
+        </div>
       </div>
 
-      <div class="totals-line">
+      <div class="totals-line" id="anchor-inv-line" style="display:none;">
         <div style="display:flex;flex-wrap:wrap;gap:12px;">
-          <span><strong>Leads:</strong> <span id="ws-leads">10</span></span>
-          <span><strong>Hazard:</strong> <span id="ws-hazard">6</span></span>
-          <span><strong>Trims:</strong> <span id="ws-trims">4</span></span>
-          <span><strong>Drive Time:</strong> <span id="ws-drive">30 min</span></span>
+          <span><strong>Anchor:</strong> <span id="anchor-inv-zip">28150</span> (5 mi max radius)</span>
+          <span><strong>Hazards:</strong> <span id="anchor-hazard">0</span></span>
+          <span><strong>Trims:</strong> <span id="anchor-trims">0</span></span>
+          <span><strong>Total Available:</strong> <span id="anchor-leads">0</span></span>
+          <span><strong>Total Drive Time:</strong> <span id="anchor-drive">0 min</span></span>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <div class="qty-ctrl">
-            <button type="button" id="ws-qty-minus" aria-label="Decrease quantity">-</button>
-            <input type="number" id="ws-qty" value="10" min="1" max="500" />
-            <button type="button" id="ws-qty-plus" aria-label="Increase quantity">+</button>
+            <button type="button" id="anchor-qty-minus" aria-label="Decrease anchor leads">-</button>
+            <input type="number" id="anchor-qty" value="10" min="1" max="500" />
+            <button type="button" id="anchor-qty-plus" aria-label="Increase anchor leads">+</button>
           </div>
-          <button type="button" class="btn" id="ws-buy-btn">Buy</button>
+          <button type="button" class="btn ws-buy-btn" data-flow="anchor" id="anchor-buy-btn">Buy</button>
+        </div>
+      </div>
+
+      <div class="totals-line" id="zip-inv-line" style="display:none;">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;">
+          <span><strong>ZIP Hazard:</strong> <span id="zip-inv-code">28150</span></span>
+          <span><strong>Hazards:</strong> <span id="zip-hazard">0</span></span>
+          <span><strong>Total Leads:</strong> <span id="zip-leads">0</span></span>
+          <span><strong>Total Drive Time:</strong> <span id="zip-drive">0 min</span></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="qty-ctrl">
+            <button type="button" id="zip-qty-minus" aria-label="Decrease ZIP leads">-</button>
+            <input type="number" id="zip-qty" value="10" min="1" max="500" />
+            <button type="button" id="zip-qty-plus" aria-label="Increase ZIP leads">+</button>
+          </div>
+          <button type="button" class="btn ws-buy-btn" data-flow="zip" id="zip-buy-btn">Buy</button>
         </div>
       </div>
     </section>
@@ -212,66 +234,72 @@
       const vaultList = document.getElementById("vault-list");
       const anchorWrap = document.getElementById("anchor-inputs-wrap");
       const zipHeader = document.getElementById("workspace-zip-header");
-      const qtyInput = document.getElementById("ws-qty");
-      const streetInput = document.getElementById("addr-street");
-      const cityInput = document.getElementById("addr-city");
-      const stateInput = document.getElementById("addr-state");
-      const zipInput = document.getElementById("addr-zip");
-      const confirmBackdrop = document.getElementById("confirm-backdrop");
-      const confirmSummary = document.getElementById("confirm-summary");
+      let activeFlow = "zip";
+      let anchorSubmitted = false;
 
-      const KNOWN_ADDRS = {
-        "200 s lafayette st": { city: "Shelby", state: "NC", zip: "28150" },
-        "410 e dixon blvd": { city: "Shelby", state: "NC", zip: "28152" },
-        "115 main st": { city: "Grover", state: "NC", zip: "28073" },
-        "101 n piedmont ave": { city: "Kings Mountain", state: "NC", zip: "28086" },
-        "120 s main st": { city: "Lawndale", state: "NC", zip: "28090" }
-      };
+      const anchorLine = document.getElementById("anchor-inv-line");
+      const zipLine = document.getElementById("zip-inv-line");
+      const anchorQty = document.getElementById("anchor-qty");
+      const zipQty = document.getElementById("zip-qty");
 
-      function applyStickyHint() {
-        document.querySelectorAll(".route-pill").forEach(pill => {
-          pill.classList.toggle("sticky-hint", pill.dataset.zip === stickyZip);
-        });
+      function getCheckedRoute() {
+        return document.querySelector(".route-chk:checked");
       }
 
-      function syncRowViewButtons() {
-        document.querySelectorAll(".vault-row").forEach(row => {
-          const chk = row.querySelector(".vault-chk");
-          const btn = row.querySelector(".view-btn");
-          if (btn) btn.classList.toggle("active", !!(chk && chk.checked));
-        });
+      function getPoolCounts(routeEl) {
+        if (!routeEl) return { leads: 0, hazard: 0, trims: 0 };
+        const haz = parseInt(routeEl.dataset.hazard || "0", 10);
+        const trims = parseInt(routeEl.dataset.trims || "0", 10);
+        return { leads: haz + trims, hazard: haz, trims: trims };
+      }
+
+      function updateTotals() {
+        const checkedRoute = getCheckedRoute();
+        const pool = getPoolCounts(checkedRoute);
+        const maxQty = Math.max(1, pool.leads || 500);
+
+        const zq = Math.max(1, Math.min(maxQty, parseInt(zipQty.value || "10", 10)));
+        zipQty.value = zq;
+        zipQty.max = maxQty;
+        document.getElementById("zip-leads").textContent = pool.leads.toLocaleString();
+        document.getElementById("zip-hazard").textContent = pool.hazard.toLocaleString();
+        document.getElementById("zip-drive").textContent = (zq * 3) + " min";
+
+        const aq = Math.max(1, Math.min(maxQty, parseInt(anchorQty.value || "10", 10)));
+        anchorQty.value = aq;
+        anchorQty.max = maxQty;
+        document.getElementById("anchor-leads").textContent = pool.leads.toLocaleString();
+        document.getElementById("anchor-hazard").textContent = pool.hazard.toLocaleString();
+        document.getElementById("anchor-trims").textContent = pool.trims.toLocaleString();
+        document.getElementById("anchor-drive").textContent = (aq * 3) + " min";
       }
 
       function syncWorkspaceMode() {
-        const checkedRoute = document.querySelector(".route-chk:checked");
+        const checkedRoute = getCheckedRoute();
         document.querySelectorAll(".route-pill").forEach(pill => {
           const chk = pill.querySelector(".route-chk");
           pill.classList.toggle("checked", !!(chk && chk.checked));
         });
+
         if (checkedRoute) {
-          anchorWrap.style.display = "none";
-          streetInput.value = "";
-          cityInput.value = "";
-          zipInput.value = "";
+          const z = checkedRoute.dataset.zip;
           zipHeader.style.display = "block";
-          zipHeader.textContent = "Selected ZIP: " + checkedRoute.dataset.zip;
+          zipHeader.textContent = "Selected ZIP: " + z;
+          document.getElementById("zip-inv-code").textContent = z;
+          document.getElementById("anchor-inv-zip").textContent = z;
+          if (!zipInput.value) zipInput.value = z;
+          anchorWrap.style.display = "block";
+          zipLine.style.display = "flex";
+          anchorLine.style.display = anchorSubmitted ? "flex" : "none";
         } else {
           zipHeader.style.display = "none";
           zipHeader.textContent = "";
-          anchorWrap.style.display = "block";
+          anchorWrap.style.display = "none";
+          zipLine.style.display = "none";
+          anchorLine.style.display = "none";
+          anchorSubmitted = false;
         }
         updateTotals();
-      }
-
-      function updateTotals() {
-        const qty = Math.max(1, Math.min(500, parseInt(qtyInput.value || "10", 10)));
-        qtyInput.value = qty;
-        const haz = Math.max(1, Math.round(qty * 0.6));
-        const trims = Math.max(0, qty - haz);
-        document.getElementById("ws-leads").textContent = qty;
-        document.getElementById("ws-hazard").textContent = haz;
-        document.getElementById("ws-trims").textContent = trims;
-        document.getElementById("ws-drive").textContent = (qty * 3) + " min";
       }
 
       document.addEventListener("change", (e) => {
@@ -284,6 +312,115 @@
           if (target.classList.contains("vault-chk") && target.dataset.hintZip) {
             stickyZip = target.dataset.hintZip;
             applyStickyHint();
+          }
+          if (target.classList.contains("route-chk")) {
+            anchorSubmitted = false;
+          }
+        }
+        syncRowViewButtons();
+        syncWorkspaceMode();
+      });
+
+      function tryRecognizeAddress() {
+        const raw = (streetInput.value || "").trim();
+        const key = raw.split(",")[0].trim().toLowerCase();
+        const hit = KNOWN_ADDRS[key];
+        if (hit) {
+          streetInput.value = raw.split(",")[0].trim();
+          cityInput.value = hit.city;
+          stateInput.value = hit.state;
+          zipInput.value = hit.zip;
+        }
+      }
+      streetInput.addEventListener("change", tryRecognizeAddress);
+      streetInput.addEventListener("blur", tryRecognizeAddress);
+
+      const addrSubmitBtn = document.getElementById("addr-submit-btn");
+      if (addrSubmitBtn) {
+        addrSubmitBtn.onclick = () => {
+          tryRecognizeAddress();
+          anchorSubmitted = true;
+          syncWorkspaceMode();
+        };
+      }
+
+      document.getElementById("zip-qty-minus").onclick = () => { zipQty.value = Math.max(1, parseInt(zipQty.value || "10", 10) - 1); updateTotals(); };
+      document.getElementById("zip-qty-plus").onclick = () => { zipQty.value = Math.min(Math.max(1, getPoolCounts(getCheckedRoute()).leads), parseInt(zipQty.value || "10", 10) + 1); updateTotals(); };
+      zipQty.addEventListener("input", updateTotals);
+
+      document.getElementById("anchor-qty-minus").onclick = () => { anchorQty.value = Math.max(1, parseInt(anchorQty.value || "10", 10) - 1); updateTotals(); };
+      document.getElementById("anchor-qty-plus").onclick = () => { anchorQty.value = Math.min(Math.max(1, getPoolCounts(getCheckedRoute()).leads), parseInt(anchorQty.value || "10", 10) + 1); updateTotals(); };
+      anchorQty.addEventListener("input", updateTotals);
+
+      document.querySelectorAll(".ws-buy-btn").forEach(btn => {
+        btn.onclick = () => {
+          const checkedRoute = getCheckedRoute();
+          activeFlow = btn.dataset.flow || "zip";
+          const z = (checkedRoute && checkedRoute.dataset.zip) || (zipInput.value || "28150").trim();
+          const qty = activeFlow === "anchor"
+            ? Math.max(1, parseInt(anchorQty.value || "10", 10))
+            : Math.max(1, parseInt(zipQty.value || "10", 10));
+          const addr = (streetInput.value || "Anchor Address").trim();
+          confirmSummary.textContent = activeFlow === "zip"
+            ? `Buy ${qty} leads for ZIP ${z}?`
+            : `Buy ${qty} leads for ${addr} (${z})?`;
+          confirmBackdrop.classList.add("open");
+        };
+      });
+
+      document.getElementById("confirm-cancel").onclick = () => confirmBackdrop.classList.remove("open");
+      document.getElementById("confirm-ok").onclick = async () => {
+        confirmBackdrop.classList.remove("open");
+        const checkedRoute = getCheckedRoute();
+        const z = (checkedRoute && checkedRoute.dataset.zip) || (zipInput.value || "28150").trim();
+        const qty = activeFlow === "anchor"
+          ? Math.max(1, parseInt(anchorQty.value || "10", 10))
+          : Math.max(1, parseInt(zipQty.value || "10", 10));
+        const payload = activeFlow === "zip"
+          ? { mode: "zip", zip: z, qty }
+          : {
+              mode: "anchor",
+              street: streetInput.value.trim(),
+              city: cityInput.value.trim(),
+              state: (stateInput.value || "NC").trim(),
+              zip: z,
+              qty
+            };
+        const res = await fetch("/d2/buy-leads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data || !data.ok || !data.item) return;
+
+        document.querySelectorAll(".single-chk").forEach(c => { c.checked = false; });
+        const item = data.item;
+        const row = document.createElement("div");
+        row.className = "vault-row";
+        row.dataset.kind = item.kind;
+        row.dataset.hintZip = item.hint_zip || item.zip || "28150";
+        const href = item.kind === "zip"
+          ? `/d2/stage?scope=zip&zip=${encodeURIComponent(item.zip)}`
+          : `/d2/stage?scope=anchor&zip=${encodeURIComponent(item.zip)}`;
+        const label = item.kind === "zip"
+          ? `<strong>${item.zip}</strong><span class="vault-meta"><span class="vault-tip" data-tip="Hazard Trees">${item.hazard}</span></span>`
+          : `<strong>${item.address} ${item.zip}</strong><span class="vault-meta">${item.leads} (${item.hazard} / <span class="vault-tip" data-tip="Predicted hazard trees within 3 to 4 years">${item.trims}</span>)</span>`;
+        row.innerHTML = `<div class="vault-row-left"><input type="checkbox" class="single-chk vault-chk" data-kind="${item.kind}" data-zip="${item.zip}" data-hint-zip="${item.hint_zip || item.zip}" checked />${label}</div><a class="view-btn active" href="${href}">View</a>`;
+        const redropsRow = vaultList.querySelector('[data-kind="redrops"]');
+        if (redropsRow && redropsRow.nextSibling) {
+          vaultList.insertBefore(row, redropsRow.nextSibling);
+        } else {
+          vaultList.appendChild(row);
+        }
+        stickyZip = item.hint_zip || stickyZip;
+        applyStickyHint();
+        syncRowViewButtons();
+        syncWorkspaceMode();
+      };
+
+      applyStickyHint();
           }
         }
         syncRowViewButtons();
