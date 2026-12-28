@@ -308,6 +308,15 @@
         updateTotals();
       }
 
+      
+      document.addEventListener("click", (e) => {
+        const chk = e.target && e.target.closest ? e.target.closest(".single-chk") : null;
+        if (!chk) return;
+        document.querySelectorAll(".single-chk").forEach((other) => {
+          if (other !== chk) other.checked = false;
+        });
+      }, true);
+
       document.addEventListener("change", (e) => {
         const target = e.target;
         if (!target || !target.classList || !target.classList.contains("single-chk")) return;
@@ -432,24 +441,6 @@
         syncRowViewButtons();
         syncWorkspaceMode();
       });
-
-      function tryRecognizeAddress() {
-        const raw = (streetInput.value || "").trim();
-        const key = raw.split(",")[0].trim().toLowerCase();
-        const hit = KNOWN_ADDRS[key];
-        if (hit) {
-          streetInput.value = raw.split(",")[0].trim();
-          cityInput.value = hit.city;
-          stateInput.value = hit.state;
-          zipInput.value = hit.zip;
-        }
-      }
-      streetInput.addEventListener("change", tryRecognizeAddress);
-      streetInput.addEventListener("blur", tryRecognizeAddress);
-
-      document.getElementById("ws-qty-minus").onclick = () => { qtyInput.value = Math.max(1, parseInt(qtyInput.value || "10", 10) - 1); updateTotals(); };
-      document.getElementById("ws-qty-plus").onclick = () => { qtyInput.value = Math.min(500, parseInt(qtyInput.value || "10", 10) + 1); updateTotals(); };
-      qtyInput.addEventListener("input", updateTotals);
 
       document.getElementById("ws-buy-btn").onclick = () => {
         const checkedRoute = document.querySelector(".route-chk:checked");
