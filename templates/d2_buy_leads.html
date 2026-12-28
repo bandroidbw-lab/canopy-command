@@ -98,18 +98,6 @@
   <main class="cc-wrap">
     <section class="vault-frame" aria-label="Vault">
       <div class="vault-list" id="vault-list">
-        {% set rd = re_drops or {"count": 0, "hint_zip": "28150"} %}
-        <div class="vault-row" data-kind="redrops" data-hint-zip="{{ rd.hint_zip or '28150' }}">
-          <div class="vault-row-left">
-            <input type="checkbox" class="single-chk vault-chk" data-kind="redrops" data-hint-zip="{{ rd.hint_zip or '28150' }}" />
-            <strong>Re-drops</strong>
-            <span class="vault-meta">
-              <span class="vault-tip" data-tip="Missed Drops">{{ rd.count or 0 }}</span>
-            </span>
-          </div>
-          <a class="view-btn" href="/d2/stage?scope=redrops">View</a>
-        </div>
-
         {% for item in (vault_items or []) %}
           {% if item.kind == 'zip' %}
             <div class="vault-row" data-kind="zip" data-zip="{{ item.zip }}" data-hint-zip="{{ item.hint_zip or item.zip }}">
@@ -135,6 +123,20 @@
             </div>
           {% endif %}
         {% endfor %}
+
+        {% set rd = re_drops or {"count": 0, "hint_zip": "28150"} %}
+        <div class="vault-row" data-kind="redrops" data-hint-zip="{{ rd.hint_zip or '28150' }}">
+          <div class="vault-row-left">
+            <input type="checkbox" class="single-chk vault-chk" data-kind="redrops" data-hint-zip="{{ rd.hint_zip or '28150' }}" />
+            <strong>Re-drops</strong>
+            <span class="vault-meta">
+              <span class="vault-tip" data-tip="Missed Drops">{{ rd.count or 0 }}</span>
+            </span>
+          </div>
+          <a class="view-btn" href="/d2/stage?scope=redrops">View</a>
+        </div>
+
+        
       </div>
       
       <p class="vault-prompt" id="vault-prompt">Check a box</p>
@@ -411,8 +413,8 @@
           : `<strong>${item.address} ${item.zip}</strong><span class="vault-meta">${item.leads} (${item.hazard} / <span class="vault-tip" data-tip="Predicted hazard trees within 3 to 4 years">${item.trims}</span>)</span>`;
         row.innerHTML = `<div class="vault-row-left"><input type="checkbox" class="single-chk vault-chk" data-kind="${item.kind}" data-zip="${item.zip}" data-hint-zip="${item.hint_zip || item.zip}" checked />${label}</div><a class="view-btn active" href="${href}">View</a>`;
         const redropsRow = vaultList.querySelector('[data-kind="redrops"]');
-        if (redropsRow && redropsRow.nextSibling) {
-          vaultList.insertBefore(row, redropsRow.nextSibling);
+        if (redropsRow) {
+          vaultList.insertBefore(row, redropsRow);
         } else {
           vaultList.appendChild(row);
         }
@@ -497,8 +499,8 @@
           : `<strong>${item.address} ${item.zip}</strong><span class="vault-meta">${item.leads} (${item.hazard} / <span class="vault-tip" data-tip="Predicted hazard trees within 3 to 4 years">${item.trims}</span>)</span>`;
         row.innerHTML = `<div class="vault-row-left"><input type="checkbox" class="single-chk vault-chk" data-kind="${item.kind}" data-zip="${item.zip}" data-hint-zip="${item.hint_zip || item.zip}" checked />${label}</div><a class="view-btn active" href="${href}">View</a>`;
         const redropsRow = vaultList.querySelector('[data-kind="redrops"]');
-        if (redropsRow && redropsRow.nextSibling) {
-          vaultList.insertBefore(row, redropsRow.nextSibling);
+        if (redropsRow) {
+          vaultList.insertBefore(row, redropsRow);
         } else {
           vaultList.appendChild(row);
         }
