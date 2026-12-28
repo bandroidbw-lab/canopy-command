@@ -163,7 +163,7 @@
       <h2 class="anchor-title" id="anchor-title">JOB ADDRESS</h2>
       <div id="anchor-inputs-wrap">
         <div class="addr-grid">
-          <input type="text" id="addr-street" list="addr-helper-list" placeholder="Street address" value="{{ anchor_state.anchor_address if anchor_state else '' }}" />
+          <input type="text" id="addr-street" list="addr-helper-list" placeholder="Street address" value="{{ job_anchor_address or \'\' }}" />
           <input type="text" id="addr-city" placeholder="City" />
           <input type="text" id="addr-state" placeholder="State" value="NC" maxlength="2" />
           <input type="text" id="addr-zip" placeholder="ZIP" maxlength="5" />

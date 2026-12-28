@@ -2646,7 +2646,9 @@ def d2_buy_leads():
     shelby_rows = [_mk_row(z) for z in ("28150", "28152")]
     adjoining_rows = [_mk_row(z) for z in ("28073", "28086", "28090")]
 
-    anchor_addr = (request.args.get("anchor_address") or t.get("anchor_address") or "").strip()
+    tenant_vitals = vault_state.get("vitals") if "vault_state" in locals() and isinstance(vault_state.get("vitals"), dict) else {}
+    job_anchor_addr = (request.args.get("job_address") or request.args.get("anchor_address") or "").strip()
+    anchor_addr = job_anchor_addr
     radius_mi = (request.args.get("radius_mi") or "3").strip()
     try:
         r_float = float(radius_mi)
@@ -2743,6 +2745,8 @@ def d2_buy_leads():
         "d2_buy_leads.html",
         tenant=t,
         anchor_state=anchor_state,
+        job_anchor_address=job_anchor_addr,
+        tenant_vitals=tenant_vitals,
         shelby_rows=shelby_rows,
         adjoining_rows=adjoining_rows,
         cod_preview=cod_preview,
