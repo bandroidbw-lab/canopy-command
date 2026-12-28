@@ -37,13 +37,15 @@
     }
     .btn-route-jump { background: #0f766e !important; border: 1px solid #2dd4bf !important; color: #f0fdfa !important; font-weight: 800; }
 
-  </style>
+  
+      .anchor-title { text-align: center; font-size: 1.08rem; font-weight: 800; color: #e2e8f0; letter-spacing: 0.04em; margin: 0 0 8px; }
+</style>
 
     <style>
       .cc-wrap { max-width: 780px; margin: 16px auto 48px; padding: 0 12px; display: grid; gap: 18px; }
       .vault-frame { border: 2px solid #d4af37; border-radius: 14px; background: #111827; padding: 14px 16px; box-shadow: 0 0 0 1px rgba(212,175,55,0.22), 0 10px 26px rgba(2,6,23,0.45); }
-      .vault-title { font-size: 1.12rem; font-weight: 800; color: #f8fafc; letter-spacing: 0.02em;  ; text-align: center; margin: 10px 0 0; }
-      .vault-prompt { text-align: center; color: #cbd5e1; font-size: 0.92rem; margin: 8px 0 0; }
+      .vault-title { font-size: 1.12rem; font-weight: 800; color: #f8fafc; letter-spacing: 0.02em; text-align: center; margin: 0 0 4px; }
+      .vault-prompt { text-align: center; color: #cbd5e1; font-size: 0.92rem; margin: 0 0 12px; }
       .vault-list { display: grid; gap: 8px; margin-top: 8px; }
       .vault-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #0f172a; border: 1px solid #334155; font-size: 0.9rem; }
       .vault-row-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
@@ -97,6 +99,8 @@
   </header>
   <main class="cc-wrap">
     <section class="vault-frame" aria-label="Vault">
+      <h1 class="vault-title">Vault</h1>
+      <p class="vault-prompt" id="vault-prompt">Check a box</p>
       <div class="vault-list" id="vault-list">
         {% for item in (vault_items or []) %}
           {% if item.kind == 'zip' %}
@@ -138,9 +142,6 @@
 
         
       </div>
-      
-      <p class="vault-prompt" id="vault-prompt">Check a box</p>
-      <h1 class="vault-title">Vault</h1>
     </section>
 
     <section class="routes-box" aria-label="Hazard Tree Routes">
@@ -159,6 +160,7 @@
     <section class="workspace-box" id="workspace-box" aria-label="Purchase Workspace">
       <div id="workspace-zip-header" style="display:none;font-weight:800;font-size:1rem;color:#38bdf8;"></div>
 
+      <h2 class="anchor-title" id="anchor-title">JOB ADDRESS</h2>
       <div id="anchor-inputs-wrap">
         <div class="addr-grid">
           <input type="text" id="addr-street" list="addr-helper-list" placeholder="Street address" value="{{ anchor_state.anchor_address if anchor_state else '' }}" />
