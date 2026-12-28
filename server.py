@@ -2396,6 +2396,46 @@ def _purge_johnny_tenant(tenants_dict):
     return removed
 
 @app.route("/d6/tenants", methods=["GET", "POST"])
+
+def _sync_d6_vitals_to_vault_state(tenant_key: str, tenant_rec: dict) -> None:
+    if not isinstance(tenant_rec, dict):
+        return
+    if "_load_vault_store" not in globals() or "_save_vault_store" not in globals() or "_vault_tenant_key" not in globals():
+        return
+    raw_key = (
+        tenant_key
+        or tenant_rec.get("tenant_id")
+        or tenant_rec.get("username")
+        or tenant_rec.get("short_name")
+        or "baileys"
+    )
+    tkey = _vault_tenant_key(raw_key)
+    store = _load_vault_store()
+    entry = store.get(tkey)
+    if not isinstance(entry, dict):
+        entry = _vault_default_record() if "_vault_default_record" in globals() else {
+            "items": [],
+            "re_drops": {"id": "redrops-main", "kind": "redrops", "count": 0, "hint_zip": "28150", "updated_at": ""},
+            "sticky_zip": "28150",
+            "vitals": {},
+        }
+    vitals = dict(entry.get("vitals") or {})
+    vitals.update({
+        "company_legal_name": (tenant_rec.get("company_legal_name") or "").strip(),
+        "short_name": (tenant_rec.get("short_name") or "").strip(),
+        "vitals_address": (tenant_rec.get("vitals_address") or "").strip(),
+        "city": (tenant_rec.get("city") or "").strip(),
+        "state": (tenant_rec.get("state") or "").strip().upper(),
+        "zips": list(tenant_rec.get("zips") or tenant_rec.get("assigned_zips") or []),
+        "tier": (tenant_rec.get("tier") or "Pilot").strip(),
+    })
+    entry["vitals"] = vitals
+    store[tkey] = entry
+    try:
+        _save_vault_store(store)
+    except Exception:
+        pass
+
 def d6_tenants():
     if 'ensure_demo_and_partner_defaults' in globals():
         ensure_demo_and_partner_defaults(TENANTS)
@@ -2437,6 +2477,7 @@ def d6_tenants():
                 "is_founding_partner": tier.lower() in ("pre-release partner", "founding partner", "founding pre-release partner"),
             }
             TENANTS[uname] = new_rec
+            _sync_d6_vitals_to_vault_state(uname, new_rec)
             flash_msg = f"Saved tenant {new_rec['short_name']} ({tier}) with ZIPs: {', '.join(zips_list) if zips_list else '0'}."
         elif act == "update_tenant":
             tkey = (request.form.get("tenant_key") or "").strip()
@@ -2456,6 +2497,7 @@ def d6_tenants():
                         save_tenant_to_supabase(tkey or target_t.get("username") or "", target_t)
                     except Exception:
                         pass
+                _sync_d6_vitals_to_vault_state(tkey or target_t.get("username") or "", target_t)
                 flash_msg = f"Updated vitals for {target_t.get('short_name') or tkey}."
         elif act == "purge_johnny":
             did_remove = _purge_johnny_tenant(TENANTS)
