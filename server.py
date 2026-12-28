@@ -2763,15 +2763,201 @@ def d2_cancel_preview():
 
 import json as _vault_json
 import time
+import urllib.parse as _vault_urlparse
+import urllib.request as _vault_urlreq
 
 _VAULT_STORE_FILE = Path(__file__).resolve().parent / "data" / "d2_vault_store.json"
-_ROUTE_PROXIMITY_MAP = {
-    "28150": "28150",
-    "28152": "28152",
-    "28073": "28073",
-    "28086": "28086",
-    "28090": "28090",
+_VAULT_DEFAULT_REDROPS = {
+    "id": "redrops-main",
+    "kind": "redrops",
+    "count": 0,
+    "hint_zip": "28150",
+    "updated_at": "",
 }
+
+def _vault_tenant_key(tid):
+    raw = str(tid or "baileys").strip().lower()
+    cleaned = "".join(ch for ch in raw if ch.isalnum())
+    return cleaned or "baileys"
+
+def _vault_default_record(sticky_zip="28150"):
+    return {
+        "items": [],
+        "re_drops": dict(_VAULT_DEFAULT_REDROPS, hint_zip=sticky_zip or "28150"),
+        "sticky_zip": sticky_zip or "28150",
+        "vitals": {},
+    }
+
+def _vault_supabase_cfg():
+    if "_supabase_tenant_headers" not in globals():
+        return None, None
+    endpoint, headers = _supabase_tenant_headers()
+    if not endpoint or not headers:
+        return None, None
+    base = endpoint.split("/rest/v1/")[0] if "/rest/v1/" in endpoint else endpoint.rstrip("/")
+    hdrs = dict(headers)
+    hdrs["Content-Type"] = "application/json"
+    hdrs["Prefer"] = "resolution=merge-duplicates,return=representation"
+    return base, hdrs
+
+def _vault_read_file():
+    try:
+        if _VAULT_STORE_FILE.exists():
+            data = _vault_json.loads(_VAULT_STORE_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {}
+
+def _vault_write_file(data):
+    try:
+        _VAULT_STORE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _VAULT_STORE_FILE.write_text(_vault_json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
+def _load_vault_store():
+    store = _vault_read_file()
+    base, hdrs = _vault_supabase_cfg()
+    if not base:
+        return store
+    table_url = f"{base}/rest/v1/d2_vault_state"
+    try:
+        req = _vault_urlreq.Request(f"{table_url}?select=*", headers=hdrs, method="GET")
+        with _vault_urlreq.urlopen(req, timeout=5) as resp:
+            rows = _vault_json.loads(resp.read().decode("utf-8"))
+        if isinstance(rows, list):
+            for row in rows:
+                tkey = _vault_tenant_key(row.get("tenant_key"))
+                rec = {
+                    "items": row.get("items") if isinstance(row.get("items"), list) else [],
+                    "re_drops": row.get("re_drops") if isinstance(row.get("re_drops"), dict) else dict(_VAULT_DEFAULT_REDROPS),
+                    "sticky_zip": str(row.get("sticky_zip") or "28150"),
+                    "vitals": row.get("vitals") if isinstance(row.get("vitals"), dict) else {},
+                }
+                store[tkey] = rec
+                if tkey == "baileys":
+                    store["bailey's"] = rec
+    except Exception:
+        pass
+    return store
+
+def _save_vault_store(data):
+    if not isinstance(data, dict):
+        return
+    _vault_write_file(data)
+    base, hdrs = _vault_supabase_cfg()
+    if not base:
+        return
+    table_url = f"{base}/rest/v1/d2_vault_state"
+    payload = []
+    seen = set()
+    for raw_key, rec in data.items():
+        if not isinstance(rec, dict):
+            continue
+        tkey = _vault_tenant_key(raw_key)
+        if tkey in seen:
+            continue
+        seen.add(tkey)
+        payload.append({
+            "tenant_key": tkey,
+            "items": rec.get("items") if isinstance(rec.get("items"), list) else [],
+            "re_drops": rec.get("re_drops") if isinstance(rec.get("re_drops"), dict) else dict(_VAULT_DEFAULT_REDROPS),
+            "sticky_zip": str(rec.get("sticky_zip") or "28150"),
+            "vitals": rec.get("vitals") if isinstance(rec.get("vitals"), dict) else {},
+        })
+    if not payload:
+        return
+    try:
+        body = _vault_json.dumps(payload).encode("utf-8")
+        req = _vault_urlreq.Request(f"{table_url}?on_conflict=tenant_key", data=body, headers=hdrs, method="POST")
+        with _vault_urlreq.urlopen(req, timeout=5):
+            pass
+    except Exception:
+        pass
+
+def _d2_tenant_reserved_zips(tenant_id):
+    tkey = _vault_tenant_key(tenant_id)
+    tenants = globals().get("TENANTS") or {}
+    t_obj = tenants.get(tenant_id) or tenants.get(tkey) or {}
+    raw_zips = []
+    for attr in ("reserved_zips", "assigned_zips", "territory_zips", "route_zips", "zips"):
+        vals = t_obj.get(attr) if isinstance(t_obj, dict) else None
+        if isinstance(vals, (list, tuple, set)):
+            raw_zips.extend(str(z).strip()[:5] for z in vals if str(z).strip())
+    locked_elsewhere = set()
+    if "_all_d2_locked_zips" in globals():
+        try:
+            locked_elsewhere = set(str(z).strip()[:5] for z in _all_d2_locked_zips(exclude_tenant_id=tkey))
+        except Exception:
+            locked_elsewhere = set()
+    seen = []
+    for z in raw_zips:
+        if z and z not in locked_elsewhere and z not in seen:
+            seen.append(z)
+    return seen
+
+def _d2_fetch_db_leads(tenant_id, zips):
+    tkey = _vault_tenant_key(tenant_id)
+    z_list = [str(z).strip()[:5] for z in (zips or []) if str(z).strip()]
+    if not z_list:
+        return [], []
+    base, hdrs = _vault_supabase_cfg()
+    if not base:
+        return None, None
+    in_vals = ",".join(f'"{z}"' for z in z_list)
+    q = (
+        f"{base}/rest/v1/d2_leads"
+        f"?tenant_key=eq.{_vault_urlparse.quote(tkey)}"
+        f"&zip=in.({_vault_urlparse.quote(in_vals)})"
+        f"&select=id,zip,kind,address,city,state,raw"
+    )
+    try:
+        req = _vault_urlreq.Request(q, headers=hdrs, method="GET")
+        with _vault_urlreq.urlopen(req, timeout=5) as resp:
+            rows = _vault_json.loads(resp.read().decode("utf-8"))
+        if not isinstance(rows, list):
+            return None, None
+        h_rows = [r for r in rows if r.get("kind") == "hazard"]
+        c_rows = [r for r in rows if r.get("kind") == "trim"]
+        return h_rows, c_rows
+    except Exception:
+        return None, None
+
+def _d2_tenant_vitals_and_counts(tenant_id, zips=None):
+    tkey = _vault_tenant_key(tenant_id)
+    reserved_zips = _d2_tenant_reserved_zips(tkey)
+    active_zips = [str(z).strip()[:5] for z in (zips if zips is not None else reserved_zips) if str(z).strip()]
+    active_zips = [z for z in active_zips if z in set(reserved_zips)] if zips is None else active_zips
+
+    h_rows, c_rows = _d2_fetch_db_leads(tkey, active_zips)
+    if h_rows is None or c_rows is None:
+        if "_d2_inventory_counts_for_zips" in globals() and active_zips:
+            try:
+                h_rows, c_rows = _d2_inventory_counts_for_zips(active_zips)
+            except Exception:
+                h_rows, c_rows = [], []
+        else:
+            h_rows, c_rows = [], []
+
+    store = _load_vault_store()
+    rec = store.get(tkey) or store.get(tenant_id) or _vault_default_record()
+    stored_vitals = rec.get("vitals") if isinstance(rec.get("vitals"), dict) else {}
+
+    vitals = {
+        **stored_vitals,
+        "tenant_key": tkey,
+        "reserved_zips": reserved_zips,
+        "active_zips": active_zips,
+        "hazard_count": len(h_rows),
+        "trim_count": len(c_rows),
+        "total_leads": len(h_rows) + len(c_rows),
+        "vault_items_count": len(rec.get("items") or []),
+        "re_drops_count": int((rec.get("re_drops") or {}).get("count") or 0),
+        "sticky_zip": rec.get("sticky_zip") or (reserved_zips[0] if reserved_zips else "28150"),
+    }
+    return vitals, h_rows, c_rows
 
 def _load_vault_store():
     try:
