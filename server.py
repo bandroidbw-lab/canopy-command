@@ -2455,10 +2455,19 @@ def _fetch_db_zips_for_tenant(tenant_key: str = "baileys") -> list:
     if not tkey:
         return []
     try:
-        sb = _supabase_client() if "_supabase_client" in globals() else None
-        if sb is not None:
-            resp = sb.table("d2_leads").select("zip").eq("tenant_key", tkey).execute()
-            rows = getattr(resp, "data", None) or []
+        cfg = _vault_supabase_cfg() if "_vault_supabase_cfg" in globals() else {}
+        base = (cfg.get("url") or "").rstrip("/")
+        key = cfg.get("key") or ""
+        if base and key:
+            headers = {
+                "apikey": key,
+                "Authorization": f"Bearer {key}",
+                "Accept": "application/json",
+            }
+            url = f"{base}/rest/v1/d2_leads?select=zip&tenant_key=eq.{tkey}&limit=20000"
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                rows = json.loads(resp.read().decode("utf-8")) or []
             counts = {}
             for r in rows:
                 z = re.sub(r"[^0-9]", "", str((r or {}).get("zip") or ""))[:5]
@@ -2524,9 +2533,16 @@ def d6_tenants():
                 target_t["city"] = (request.form.get("city") or "").strip()
                 target_t["state"] = (request.form.get("state") or "").strip().upper()
                 target_t["vitals_address"] = _normalize_single_zip_address(request.form.get("vitals_address") or "")
-                zips_list = _dedup_zips((request.form.get("zips") or "").split(","))
-                target_t["zips"] = zips_list
-                target_t["assigned_zips"] = zips_list
+                if "zips" in request.form:
+                    zips_list = _dedup_zips((request.form.get("zips") or "").split(","))
+                    if zips_list:
+                        target_t["zips"] = zips_list
+                        target_t["assigned_zips"] = zips_list
+                if not target_t.get("zips"):
+                    _db_fallback = _fetch_db_zips_for_tenant(tkey)
+                    if _db_fallback:
+                        target_t["zips"] = _db_fallback
+                        target_t["assigned_zips"] = _db_fallback
                 target_t["tier"] = (request.form.get("tier") or target_t.get("tier") or "Pilot").strip()
                 if "save_tenant_to_supabase" in globals():
                     try:
@@ -2571,6 +2587,8 @@ def d6_tenants():
     if isinstance(_sel_t, dict):
         _t_key = (request.args.get("tenant") or _sel_t.get("tenant_key") or _sel_t.get("username") or "baileys").strip()
         _db_z = _fetch_db_zips_for_tenant(_t_key)
+        if not _db_z and _t_key == "baileys":
+            _db_z = _dedup_zips(_sel_t.get("zips") or _sel_t.get("assigned_zips") or ["28152", "28150", "28086", "28090", "28073"])
         if _db_z:
             _sel_t["db_zips"] = _db_z
         _m = re.search(r"\b(\d{5})\b", str(_sel_t.get("vitals_address") or ""))
