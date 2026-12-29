@@ -2450,8 +2450,6 @@ def _dedup_zips(raw_zips) -> list:
     except Exception:
         pass
 
-@app.route("/d6/tenants", methods=["GET", "POST"])
-
 def _fetch_db_zips_for_tenant(tenant_key: str = "baileys") -> list:
     tkey = (tenant_key or "").strip()
     if not tkey:
@@ -2471,6 +2469,8 @@ def _fetch_db_zips_for_tenant(tenant_key: str = "baileys") -> list:
     except Exception:
         pass
     return []
+
+@app.route("/d6/tenants", methods=["GET", "POST"])
 
 def d6_tenants():
     if 'ensure_demo_and_partner_defaults' in globals():
