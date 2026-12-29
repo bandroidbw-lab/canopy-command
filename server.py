@@ -2452,7 +2452,7 @@ def _dedup_zips(raw_zips) -> list:
 
 @app.route("/d6/tenants", methods=["GET", "POST"])
 
-def _fetch_db_zips_for_tenant(tenant_key: str) -> list:
+def _fetch_db_zips_for_tenant(tenant_key: str = "baileys") -> list:
     tkey = (tenant_key or "").strip()
     if not tkey:
         return []
