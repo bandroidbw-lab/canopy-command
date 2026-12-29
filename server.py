@@ -2395,8 +2395,6 @@ def _purge_johnny_tenant(tenants_dict):
             pass
     return removed
 
-@app.route("/d6/tenants", methods=["GET", "POST"])
-
 def _sync_d6_vitals_to_vault_state(tenant_key: str, tenant_rec: dict) -> None:
     if not isinstance(tenant_rec, dict):
         return
@@ -2436,6 +2434,7 @@ def _sync_d6_vitals_to_vault_state(tenant_key: str, tenant_rec: dict) -> None:
     except Exception:
         pass
 
+@app.route("/d6/tenants", methods=["GET", "POST"])
 def d6_tenants():
     if 'ensure_demo_and_partner_defaults' in globals():
         ensure_demo_and_partner_defaults(TENANTS)
