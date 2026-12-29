@@ -284,9 +284,10 @@
           <div>
             <h3 style="margin:0;">{{ sel_tenant.short_name or sel_tenant.company_legal_name or t_slug }}</h3>
             <div style="font-size:0.85rem;color:var(--muted);">
+              {% set _db_zips = sel_tenant.db_zips or (sel_tenant.zips or sel_tenant.assigned_zips or []) | unique | list %}
               Tier: {{ sel_tenant.tier or 'Pilot' }}
               {% if sel_tenant.city or sel_tenant.state %}&bull; Location: {{ sel_tenant.city }}{% if sel_tenant.city and sel_tenant.state %}, {% endif %}{{ sel_tenant.state }}{% endif %}
-              &bull; ZIPs: {{ (sel_tenant.zips or sel_tenant.assigned_zips or []) | join(', ') }}
+              &bull; ZIPs: {{ _db_zips | join(', ') }}
             </div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -334,8 +335,9 @@
                 <input type="text" name="vitals_address" value="{{ sel_tenant.vitals_address or '' }}" style="width:100%;" />
               </div>
               <div>
-                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">ZIP Codes</label><br/>
-                <input type="text" name="zips" value="{{ (sel_tenant.zips or sel_tenant.assigned_zips or []) | join(', ') }}" style="width:100%;" />
+                <label style="color:#f8fafc;font-size:0.78rem;font-weight:700;display:inline-block;margin-bottom:3px;">ZIP Code</label><br/>
+                {% set _shop_zip = sel_tenant.shop_zip or (sel_tenant.vitals_address.split()[-1] if sel_tenant.vitals_address and sel_tenant.vitals_address.split()[-1]|length == 5 else '28152') %}
+                <input type="text" name="shop_zip" value="{{ _shop_zip }}" maxlength="5" style="width:100%;" />
               </div>
             </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end;">

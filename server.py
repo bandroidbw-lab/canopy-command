@@ -2451,6 +2451,27 @@ def _dedup_zips(raw_zips) -> list:
         pass
 
 @app.route("/d6/tenants", methods=["GET", "POST"])
+
+def _fetch_db_zips_for_tenant(tenant_key: str) -> list:
+    tkey = (tenant_key or "").strip()
+    if not tkey:
+        return []
+    try:
+        sb = _supabase_client() if "_supabase_client" in globals() else None
+        if sb is not None:
+            resp = sb.table("d2_leads").select("zip").eq("tenant_key", tkey).execute()
+            rows = getattr(resp, "data", None) or []
+            counts = {}
+            for r in rows:
+                z = re.sub(r"[^0-9]", "", str((r or {}).get("zip") or ""))[:5]
+                if len(z) == 5:
+                    counts[z] = counts.get(z, 0) + 1
+            if counts:
+                return [z for z, _ in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))]
+    except Exception:
+        pass
+    return []
+
 def d6_tenants():
     if 'ensure_demo_and_partner_defaults' in globals():
         ensure_demo_and_partner_defaults(TENANTS)
@@ -2545,6 +2566,13 @@ def d6_tenants():
         "missed_texts": 0,
         "revenue": 0,
     }
+
+    if isinstance(sel_tenant, dict):
+        _db_z = _fetch_db_zips_for_tenant(t_slug)
+        if _db_z:
+            sel_tenant["db_zips"] = _db_z
+        _m = re.search(r"\b(\d{5})\b", str(sel_tenant.get("vitals_address") or ""))
+        sel_tenant["shop_zip"] = _m.group(1) if _m else "28152"
 
     return render_template(
         "d6_tenants.html",
