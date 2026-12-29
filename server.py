@@ -127,14 +127,14 @@ def ensure_demo_and_partner_defaults(tenants_dict):
         "short_name": "Bailey's",
         "company_name": "Baileys Complete Tree Service",
         "company_legal_name": "Baileys Complete Tree Service",
-        "vitals_address": "1138 Bridges Street, Shelby, NC 28150",
+        "vitals_address": "1138 Bridges Street, Shelby, NC 28152",
         "city": "Shelby",
         "state": "NC",
-        "service_area": "Shelby, NC (28150, 28151, 28152)",
-        "zips": ["28150", "28151", "28152"],
-        "assigned_zips": ["28150", "28151", "28152"],
-        "reserved_zips": ["28150", "28151", "28152"],
-        "adjoining_zips": ["28073", "28086", "28090"],
+        "service_area": "Shelby, NC (28152)",
+        "zips": ["28152", "28150", "28086", "28090", "28073"],
+        "assigned_zips": ["28152", "28150", "28086", "28090", "28073"],
+        "reserved_zips": ["28152", "28150", "28086", "28090", "28073"],
+        "adjoining_zips": ["28150", "28086", "28090", "28073"],
         "tier": "Pre-Release Partner",
         "is_founding_partner": True,
         "amount_due": 0,
@@ -159,9 +159,9 @@ def ensure_demo_and_partner_defaults(tenants_dict):
     baileys.setdefault("short_name", "Bailey's")
     baileys.setdefault("company_name", "Bailey's Complete Tree Service")
     baileys.setdefault("company_legal_name", "Bailey's Complete Tree Service")
-    baileys.setdefault("vitals_address", "1138 Bridges Street, Shelby, NC 28150")
-    baileys.setdefault("zips", ["28150", "28151", "28152"])
-    baileys.setdefault("adjoining_zips", ["28073", "28086", "28090"])
+    baileys.setdefault("vitals_address", "1138 Bridges Street, Shelby, NC 28152")
+    baileys.setdefault("zips", ["28152", "28150", "28086", "28090", "28073"])
+    baileys.setdefault("adjoining_zips", ["28150", "28086", "28090", "28073"])
     baileys.setdefault("email", "baileystreeservicetoday@gmail.com")
     baileys.setdefault("is_founding_partner", True)
     baileys.setdefault("amount_due", 0)
@@ -2417,14 +2417,30 @@ def _sync_d6_vitals_to_vault_state(tenant_key: str, tenant_rec: dict) -> None:
             "sticky_zip": "28150",
             "vitals": {},
         }
+
+def _normalize_single_zip_address(addr: str) -> str:
+    s = re.sub(r"\s+", " ", (addr or "").strip())
+    # Collapse any trailing list of ZIPs after state/ZIP to a single 5-digit ZIP
+    s = re.sub(r"(\b[A-Z]{2}\s+\d{5})(?:\s*,\s*\d{5})+$", r"\1", s)
+    return s
+
+def _dedup_zips(raw_zips) -> list:
+    out, seen = [], set()
+    for z in raw_zips:
+        code = re.sub(r"[^0-9]", "", str(z or ""))[:5]
+        if len(code) == 5 and code not in seen:
+            seen.add(code)
+            out.append(code)
+    return out
+
     vitals = dict(entry.get("vitals") or {})
     vitals.update({
         "company_legal_name": (tenant_rec.get("company_legal_name") or "").strip(),
         "short_name": (tenant_rec.get("short_name") or "").strip(),
-        "vitals_address": (tenant_rec.get("vitals_address") or "").strip(),
+        "vitals_address": _normalize_single_zip_address(tenant_rec.get("vitals_address") or ""),
         "city": (tenant_rec.get("city") or "").strip(),
         "state": (tenant_rec.get("state") or "").strip().upper(),
-        "zips": list(tenant_rec.get("zips") or tenant_rec.get("assigned_zips") or []),
+        "zips": _dedup_zips(tenant_rec.get("zips") or tenant_rec.get("assigned_zips") or []),
         "tier": (tenant_rec.get("tier") or "Pilot").strip(),
     })
     entry["vitals"] = vitals
@@ -2457,7 +2473,7 @@ def d6_tenants():
             state = (request.form.get("state") or "").strip().upper()
             vaddr = (request.form.get("vitals_address") or "").strip()
             raw_zips = (request.form.get("zips") or "").strip()
-            zips_list = [z.strip() for z in raw_zips.split(",") if z.strip()]
+            zips_list = _dedup_zips(raw_zips.split(","))
             # If a single-ZIP partition exists for that ZIP, attach its freshness cap
             matched_part = next((p for p in reversed(d1_parts) if str(p.get("zip_code") or "").strip() in zips_list), None)
             tier = (request.form.get("tier") or "Pilot").strip()
@@ -2486,8 +2502,8 @@ def d6_tenants():
                 target_t["company_legal_name"] = (request.form.get("company_legal_name") or target_t.get("company_legal_name") or "").strip()
                 target_t["city"] = (request.form.get("city") or "").strip()
                 target_t["state"] = (request.form.get("state") or "").strip().upper()
-                target_t["vitals_address"] = (request.form.get("vitals_address") or "").strip()
-                zips_list = [z.strip() for z in (request.form.get("zips") or "").split(",") if z.strip()]
+                target_t["vitals_address"] = _normalize_single_zip_address(request.form.get("vitals_address") or "")
+                zips_list = _dedup_zips((request.form.get("zips") or "").split(","))
                 target_t["zips"] = zips_list
                 target_t["assigned_zips"] = zips_list
                 target_t["tier"] = (request.form.get("tier") or target_t.get("tier") or "Pilot").strip()

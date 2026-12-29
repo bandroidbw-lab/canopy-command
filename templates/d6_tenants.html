@@ -140,10 +140,10 @@
               </a>
               <div style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">
                 ID: <strong>{{ t.tenant_id or tid_val }}</strong> &middot;
-                Tier: <strong>{{ t.tier or 'Pilot' }}</strong> &middot;
-                Location: <strong>{{ t.city or '-' }}{% if t.city and t.state %}, {% endif %}{{ t.state or '' }}</strong> &middot;
-                ZIPs: <strong>{{ (t.zips or t.assigned_zips or []) | join(', ') or '-' }}</strong>
-                {% if t.vitals_address %} &middot; Address: <strong>{{ t.vitals_address }}</strong>{% endif %}
+                Tier: <strong>{{ t.tier or 'Pilot' }}</strong>
+                {% set _card_zips = (t.zips or t.assigned_zips or []) | unique | list %}
+                {% if _card_zips %} &middot; Territory ZIPs: <strong>{{ _card_zips | join(', ') }}</strong>{% endif %}
+                &middot; Shop: <strong>{{ t.vitals_address or ((t.city or '-') ~ (', ' ~ t.state if t.city and t.state else '')) }}</strong>
               </div>
             </div>
           {% endfor %}
