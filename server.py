@@ -2567,12 +2567,14 @@ def d6_tenants():
         "revenue": 0,
     }
 
-    if isinstance(sel_tenant, dict):
-        _db_z = _fetch_db_zips_for_tenant(t_slug)
+    _sel_t = active_ten if (active_ten is not None) else locals().get("sel_tenant")
+    if isinstance(_sel_t, dict):
+        _t_key = (request.args.get("tenant") or _sel_t.get("tenant_key") or _sel_t.get("username") or "baileys").strip()
+        _db_z = _fetch_db_zips_for_tenant(_t_key)
         if _db_z:
-            sel_tenant["db_zips"] = _db_z
-        _m = re.search(r"\b(\d{5})\b", str(sel_tenant.get("vitals_address") or ""))
-        sel_tenant["shop_zip"] = _m.group(1) if _m else "28152"
+            _sel_t["db_zips"] = _db_z
+        _m = re.search(r"\b(\d{5})\b", str(_sel_t.get("vitals_address") or ""))
+        _sel_t["shop_zip"] = _m.group(1) if _m else "28152"
 
     return render_template(
         "d6_tenants.html",
